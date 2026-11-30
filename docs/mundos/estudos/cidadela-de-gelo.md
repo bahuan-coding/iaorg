@@ -38,7 +38,7 @@ O norte gelado dos jogos de estratégia de fantasia sombria (com Warcraft III: T
 | Neve | `#e6eef6` |
 | Fogo azul (lanternas, lareira) | `#9fdcff` |
 | **Farol do norte (único quente)** | `#ffb24a` |
-| Aurora | `#5dffc0` `#7f8bff` |
+| Aurora | `#5dffc0` `#7f8bff` `#4fd8ff` |
 
 Cores dos commits (quem assiste aprende a ler): feat `#ffc65a` ouro novo, fix `#5fe8b0` verde-gelo, refactor `#b48cff` violeta, perf `#4fe3ff` ciano, test `#6f9bff` azul de vigia, docs `#f2e6b8` pergaminho, chore `#c9a27a` couro.
 
@@ -61,9 +61,9 @@ Cores dos commits (quem assiste aprende a ler): feat `#ffc65a` ouro novo, fix `#
 | `commit` fix | Cristal verde → desliza baixo até a muralha → lascas de gelo e o selo do muro acende; um fio leva a luz ao farol | Uma brecha foi consertada |
 | `commit` refactor | Cristal violeta → três orbes trançados → giram em volta do farol | O mesmo fogo, reorganizado |
 | `commit` perf | Cristal ciano → raio reto e orbe rápido → três anéis em sequência no farol | O farol ficou mais rápido |
-| `commit` test | Cristal azul → voa para a torre de vigia → a lanterna da torre dispara uma coluna | Mais um vigia no posto |
-| `commit` docs | Pergaminho pálido plana devagar → pedra das crônicas → as runas acendem | A história foi escrita na pedra |
-| `commit` chore | Cristal couro → depósito no adarve → nuvem de neve varrida | Manutenção: lenha estocada, neve tirada |
+| `commit` test | Cristal azul → voa para a torre de vigia → a lanterna da torre dispara uma coluna; um fio leva a luz ao farol | Mais um vigia no posto |
+| `commit` docs | Pergaminho pálido plana devagar → pedra das crônicas → as runas acendem; um fio leva a luz ao farol | A história foi escrita na pedra |
+| `commit` chore | Cristal couro → depósito no adarve → nuvem de neve varrida; um fio leva a luz ao farol | Manutenção: lenha estocada, neve tirada |
 | (tamanho) | p, m, g mudam o tamanho do cristal, do orbe e do clarão | O tamanho da mudança |
 | `push` | Fio branco-azulado da mesa ao topo do farol | O trabalho saiu da mesa e chegou ao farol |
 | `pr` | Fio da mesa ao estrado do conselho e anel no estrado | Levado ao conselho para revisão |

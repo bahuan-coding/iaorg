@@ -891,13 +891,13 @@ O escritório pode virar outro universo. As pessoas e os agentes continuam nos m
 
 | Mundo | O commit vira | O objetivo aparece como |
 |---|---|---|
-| Cidadela de Gelo | uma carga que sobe a muralha até o farol | o farol do norte, que acende |
+| Cidadela de Gelo | um cristal que se forma na mesa e voa até o farol (ou à muralha, se for correção) | a torre do farol, que acende faixa por faixa |
 | Biblioteca Arcana | uma página que voa até o livro | o Grande Tomo, que se enche |
-| Catedral das Cinzas | uma brasa levada à forja | o sino, que se acende |
-| Arena das Três Rotas | uma onda que desce uma das rotas | o núcleo do outro lado, cujo escudo cai |
-| Ilhas de Artilharia | um disparo em arco, desviado pelo vento | a ilha-alvo, que se constrói |
-| Salão da Montanha | uma centelha que vai da forja ao mapa | as fogueiras de sinal nos picos, uma a uma |
-| Posto Orbital | uma carga levada por um drone ao reator | o anel orbital, que se completa |
+| Catedral das Cinzas | uma peça forjada na mesa e levada a um lugar da catedral, conforme o tipo | o sino, cujo bronze acende |
+| Arena das Três Rotas | um esquadrão que sai do portão e marcha por uma das rotas | o núcleo do outro lado: as torres caem e o escudo encolhe |
+| Ilhas de Artilharia | um disparo de morteiro em arco, desviado pelo vento | a torre da ilha-alvo, que cresce andar por andar |
+| Salão da Montanha | uma peça forjada na bancada, que acende a forja e manda uma centelha aos picos | as fogueiras de sinal nos picos, uma a uma |
+| Posto Orbital | uma carga levada por um drone até o reator | o anel orbital, que se completa segmento por segmento |
 
 São mundos originais, de gênero: nenhum usa nome, personagem, símbolo, lugar ou mapa de obra existente. Cada um tem um estudo em [`docs/mundos/estudos/`](docs/mundos/estudos).
 
