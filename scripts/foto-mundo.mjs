@@ -1,6 +1,9 @@
 // Fotografa um mundo no Chrome sem tela, para conferir o cenário e os efeitos sem abrir o navegador.
 // Uso: node scripts/foto-mundo.mjs <mundo> [--cena=calmo|commit|eventos] [--espera=4000] [--saida=arquivo.png]
 //        [--zoom=1] [--alvo=x,z] [--n=10] [--largura=1600] [--altura=900] [--porta=4173] [--rotulos=1]
+//        [--v=<vitrine>] [--ate=<tipo de evento>] [--js=<expressão para imprimir antes da foto>]
+// --v fotografa a vitrine pública de uma empresa (precisa do servidor do IAORG na --porta, não do mundo-dev);
+// --ate espera o primeiro evento desse tipo chegar (até 60 s) e só então conta a --espera.
 // Precisa do servidor de desenvolvimento no ar (node scripts/mundo-dev.mjs). Mostra também os erros do console da página.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,7 +17,7 @@ const op = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => 
 if (!mundo) { console.error('Uso: node scripts/foto-mundo.mjs <mundo> [--cena=commit] [--espera=4000] [--saida=foto.png]'); process.exit(2); }
 const W = +op.largura || 1600, H = +op.altura || 900;
 const saida = path.resolve(op.saida || `foto-${mundo}-${op.cena || 'demo'}.png`);
-const qs = new URLSearchParams({ mundo, foto: op.rotulos === '0' ? '2' : '1', n: op.n || '10', ...(op.cena ? { cena: op.cena } : {}), ...(op.zoom ? { zoom: op.zoom } : {}), ...(op.alvo ? { alvo: op.alvo } : {}) });
+const qs = new URLSearchParams({ mundo, foto: op.rotulos === '0' ? '2' : '1', n: op.n || '10', ...(op.cena ? { cena: op.cena } : {}), ...(op.v ? { v: op.v } : {}), ...(op.zoom ? { zoom: op.zoom } : {}), ...(op.alvo ? { alvo: op.alvo } : {}) });
 const url = `http://127.0.0.1:${op.porta || 4173}/mundo.html?${qs}`;
 const chrome = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 if (!chrome) { console.error('Chrome não encontrado: defina CHROME_BIN.'); process.exit(2); }
@@ -62,8 +65,19 @@ try {
   }
   if (!pronto) erros.push('ERRO a página não ficou pronta em 40 s');
   else if (pronto !== mundo) erros.push(`ERRO o mundo "${mundo}" não carregou: a página ficou em "${pronto}" (veja os erros acima)`);
+  if (op.ate) {
+    const t1 = Date.now();
+    let visto = false;
+    while (Date.now() - t1 < 60_000) {
+      const r = await s('Runtime.evaluate', { expression: `!!window.__mundo?.vistos?.[${JSON.stringify(op.ate)}]`, returnByValue: true });
+      if (r.result.value) { visto = true; break; }
+      await dormir(100);
+    }
+    if (!visto) erros.push(`ERRO nenhum evento "${op.ate}" chegou em 60 s`);
+  }
   await dormir(+op.espera || 4000);
   const info = await s('Runtime.evaluate', { returnByValue: true, expression: '(() => { const o = window.__mundo.office, r = o.renderer.info; return JSON.stringify({ mundo: o.worldId, chamadas: r.render.calls, triangulos: r.render.triangles, geometrias: r.memory.geometries, texturas: r.memory.textures, eventos: window.__mundo.eventos }); })()' });
+  if (op.js) { const r = await s('Runtime.evaluate', { expression: op.js, returnByValue: true }); console.log(`js: ${JSON.stringify(r.result.value ?? r.exceptionDetails?.exception?.description ?? null)}`); }
   const { data } = await s('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(saida, Buffer.from(data, 'base64'));
   console.log(`foto: ${saida}`);

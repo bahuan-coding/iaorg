@@ -65,6 +65,7 @@ function aplicar(id, ev) {
   const a = porId.get(id);
   if (!a || !ev?.tipo) return;
   estado.eventos++;
+  (estado.vistos ||= {})[ev.tipo] = (estado.vistos[ev.tipo] || 0) + 1; // a câmera (scripts/foto-mundo.mjs --ate=commit) espera por isto
   if (a.kind === 'human') {
     if (ev.tipo === 'sessao_fim') office.setStation(id, null);
     else office.setStation(id, { on: true, kind: ev.tipo, label: rotulo(ev) });

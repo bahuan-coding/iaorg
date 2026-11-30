@@ -631,10 +631,14 @@ export class Office {
     const av = this.avatars.get(id);
     if (!av) return;
     const was = !!av.station?.on;
+    const antes = av.station?.label || '';
     av.station = st?.on ? st : null;
     av.label.element.classList.toggle('live', !!av.station);
     this.paintDot(av);
-    if (av.station?.label) { av.bubbleEl.textContent = av.station.label; av.bubbleEl.classList.add('show'); av.bubbleUntil = performance.now() + 7000; }
+    // Balão só quando a atividade muda ou num evento raro: ler, buscar e editar chegam várias vezes por minuto
+    // e não devem tapar as estações vizinhas com o mesmo texto de novo.
+    const raro = ['commit', 'teste', 'push', 'pr', 'sessao_inicio', 'tarefa_concluida', 'tarefa_bloqueada'].includes(av.station?.kind);
+    if (av.station?.label && (raro || av.station.label !== antes)) { av.bubbleEl.textContent = av.station.label; av.bubbleEl.classList.add('show'); av.bubbleUntil = performance.now() + (raro ? 6000 : 3500); }
     if (was !== !!av.station) this.route(av);
   }
 
@@ -932,7 +936,9 @@ export class Office {
       const lookKey = JSON.stringify([look, a.color]);
       if (av.lookKey !== lookKey) { av.lookKey = lookKey; this.loadModel(av, { ...a, look }); }
       av.nameEl.textContent = a.role ? `${a.name} — ${a.role}` : a.name;
-      av.arqEl.textContent = a.arquetipo?.titulo || '';
+      // na vitrine o nome já é a classe ("Guardião"): não repete
+      const arq = a.arquetipo?.titulo || '';
+      av.arqEl.textContent = arq && arq.toLowerCase() !== String(a.name || '').toLowerCase() ? arq : '';
       av.arqEl.title = a.arquetipo?.significado || '';
       av.shirt.color.set(a.color);
       const el = av.label.element;
