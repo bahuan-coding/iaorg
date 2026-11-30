@@ -37,6 +37,7 @@ Você dá uma ordem e a equipe faz o trabalho:
 11. [Segurança e papéis](#11-segurança-e-papéis)
 12. [Configuração (`.env`)](#12-configuração-env)
 13. [Desenvolvimento e testes](#13-desenvolvimento-e-testes)
+14. [Mundos, estação ao vivo e vitrine pública](#14-mundos-estação-ao-vivo-e-vitrine-pública)
 
 ---
 
@@ -840,7 +841,7 @@ A oficina precisa do `runner` e do Docker. Sem eles, use a stack completa do Doc
 Os testes rodam sem rede e sem custo, como no CI:
 
 ```bash
-for t in access customer routines whatsapp-ads social-images economy workbench; do node scripts/test-$t.mjs; done
+for t in access customer routines whatsapp-ads social-images economy workbench station vitrine; do node scripts/test-$t.mjs; done
 ```
 
 | Script | O que cobre |
@@ -852,6 +853,8 @@ for t in access customer routines whatsapp-ads social-images economy workbench; 
 | `test-social-images.mjs` | Upload-Post e imagens com IA (fetch falso) |
 | `test-economy.mjs` | economia de tokens: modelo da conversa, base enxuta, cache, limite de trabalho na conversa e memória da empresa |
 | `test-workbench.mjs` | oficina: kits, entrega e bloqueios |
+| `test-station.mjs` | estação ao vivo: o que o hook do Claude Code envia em cada nível, recusas da API e arquétipos |
+| `test-vitrine.mjs` | vitrine pública: uma empresa cheia de texto sensível e nada dele no retrato nem nos eventos |
 | `test-knowledge.mjs <arquivo>` | divisão de um arquivo da base em trechos |
 | `test-cache.mjs <empresa> <agente>` | cache real do prompt (gasta poucos centavos) |
 
@@ -872,6 +875,88 @@ docker compose up -d --build keycloak
 Ao mudar o CSS, **renomeie o arquivo** (por exemplo, `iaorg-v6.css` → `iaorg-v7.css`) e atualize `styles=` no `theme.properties`. O Keycloak manda o navegador guardar `/resources` por 30 dias.
 
 O `template.ftl` é uma cópia do tema padrão do Keycloak 26.4. Compare-o com o original ao atualizar o Keycloak.
+
+---
+
+## 14. Mundos, estação ao vivo e vitrine pública
+
+O escritório pode virar outro universo. As pessoas e os agentes continuam nos mesmos lugares, e o trabalho de verdade vira cena: cada commit, teste e entrega aparece como uma animação que se aprende a ler. A cor diz o tipo de commit, o tamanho diz o tamanho da mudança e o destino diz para onde o trabalho foi. O objetivo da empresa vira o monumento do mundo, que se completa conforme as tarefas são concluídas.
+
+| | | |
+|---|---|---|
+| ![Cidadela de Gelo](docs/chegada/fotos/cidadela-de-gelo.jpg) | ![Catedral das Cinzas](docs/chegada/fotos/catedral-das-cinzas.jpg) | ![Arena das Três Rotas](docs/chegada/fotos/arena-das-tres-rotas.jpg) |
+| ![Ilhas de Artilharia](docs/chegada/fotos/ilhas-de-artilharia.jpg) | ![Salão da Montanha](docs/chegada/fotos/salao-da-montanha.jpg) | ![Posto Orbital](docs/chegada/fotos/posto-orbital.jpg) |
+
+### 14.1 Os mundos
+
+| Mundo | O commit vira | O objetivo aparece como |
+|---|---|---|
+| Cidadela de Gelo | uma carga que sobe a muralha até o farol | o farol do norte, que acende |
+| Biblioteca Arcana | uma página que voa até o livro | o Grande Tomo, que se enche |
+| Catedral das Cinzas | uma brasa levada à forja | o sino, que se acende |
+| Arena das Três Rotas | uma onda que desce uma das rotas | o núcleo do outro lado, cujo escudo cai |
+| Ilhas de Artilharia | um disparo em arco, desviado pelo vento | a ilha-alvo, que se constrói |
+| Salão da Montanha | uma centelha que vai da forja ao mapa | as fogueiras de sinal nos picos, uma a uma |
+| Posto Orbital | uma carga levada por um drone ao reator | o anel orbital, que se completa |
+
+São mundos originais, de gênero: nenhum usa nome, personagem, símbolo, lugar ou mapa de obra existente. Cada um tem um estudo em [`docs/mundos/estudos/`](docs/mundos/estudos).
+
+- **Escolher:** Ajustes → **Mundo do escritório** (administradores). O escritório original continua sendo o padrão.
+- **Ver sem login:** `/mundo.html?mundo=<id>` mostra um time simulado. `/mundo.html?repo=dono/nome` encena os commits públicos de um repositório do GitHub.
+
+### 14.2 Personagens pelo commit
+
+A classe de cada pessoa sai do tipo de commit que ela mais faz, não do cargo. A patente sai do volume: Veterano a partir de 25 commits, Mestre a partir de 100 e Lendário a partir de 400.
+
+| Mais faz | Classe |
+|---|---|
+| `feat` (funcionalidade nova) | Arquimago |
+| `fix` (correção) | Guardião |
+| `refactor` | Lâmina |
+| `perf` (desempenho) | Batedor |
+| `test` | Sentinela |
+| `docs` | Escriba |
+| `chore` (infraestrutura, dependências) | Desbravador |
+
+Com menos de 3 commits, a pessoa é Aprendiz. A regra é pública e fica em [`public/arquetipos.js`](public/arquetipos.js). O sistema mostra o que cada pessoa faz, nunca um ranking de quem faz mais.
+
+### 14.3 Estação ao vivo (Claude Code)
+
+Quem trabalha com o Claude Code pode ligar a própria estação. A partir daí, o personagem dessa pessoa trabalha no escritório no mesmo ritmo: lê, escreve, roda testes e faz commit.
+
+1. Crie um token em Ajustes → **Acesso por IA (MCP)**.
+2. Instale o plugin ([seção 5.1](#51-conectar-o-claude-code-ao-iaorg)).
+3. No Claude Code, digite `/iaorg:estacao ligar`.
+
+A estação começa desligada, e só a própria pessoa liga, na própria máquina. São três níveis:
+- `presenca`: só que a estação está ligada e ativa;
+- `atividade` (padrão): o tipo de atividade e, no commit, o tipo e o tamanho;
+- `detalhe`: também o assunto do commit, o repositório e o arquivo, que aparecem só dentro da empresa.
+
+**Nunca sai, em nível nenhum:** o texto dos pedidos ao Claude, o conteúdo dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente. Para parar, use `/iaorg:estacao desligar` ou marque **Pausar a estação** em Minha mesa → Minha estação ao vivo. O contrato completo está em [`docs/estacao/CONTRATO.md`](docs/estacao/CONTRATO.md).
+
+### 14.4 Vitrine pública
+
+A vitrine é uma página sem login, em `/v/<endereço>`, que mostra a empresa trabalhando num mundo. Ela serve para mostrar a equipe sem expor estratégia.
+
+- **Mostra:** a classe de cada pessoa (ou o primeiro nome, se o dono escolher), o status, o tipo de cada evento e o progresso do objetivo.
+- **Nunca mostra:** tarefas, mensagens, nomes de repositório ou de arquivo, assuntos de commit, o objetivo interno e qualquer texto livre. O título do objetivo só aparece se o dono escrever um texto público para ele.
+- **Configurar:** Ajustes → **Vitrine pública** (administradores). Cada pessoa decide, em Minha mesa, se aparece ou não.
+
+### 14.5 Criar um mundo
+
+1. Leia o [contrato dos mundos](docs/mundos/CONTRATO.md) e copie [`public/worlds/_modelo.js`](public/worlds/_modelo.js).
+2. Suba o servidor de desenvolvimento, sem login e sem banco:
+
+   ```bash
+   node scripts/mundo-dev.mjs
+   ```
+
+3. Fotografe o mundo sem abrir o navegador. O comando também mostra os erros do console e as medidas da cena:
+
+   ```bash
+   node scripts/foto-mundo.mjs <id> --cena=commit --espera=4300
+   ```
 
 ---
 

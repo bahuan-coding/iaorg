@@ -1,6 +1,6 @@
 # Retomar daqui
 
-Estado em 30/11/2026, 20h25. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
+Estado em 30/11/2026, 20h45. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
 
 ## Onde está tudo
 
@@ -22,23 +22,28 @@ Estado em 30/11/2026, 20h25. Quem abrir esta sessão em outra conta lê este arq
 
 Os testes `scripts/test-station.mjs` e `scripts/test-vitrine.mjs` passam, e os 7 testes antigos do projeto também.
 
-## O que estava rodando às 20h25
+## O que mudou depois das 20h25
 
-Sete equipes de mundo (Opus 5.5, esforço máximo), cada uma mexendo só nos dois arquivos do seu mundo e sem gravar no git:
+- O aplicativo reiniciou às 20h20 e derrubou as oito equipes (as sete de mundo e a auditoria) antes de qualquer mudança em arquivo. Nada se perdeu do que estava gravado. A pasta temporária foi apagada junto.
+- Gravado depois: correções do motor (`a938b0f`: etiqueta sem classe repetida, balão só quando a atividade muda, câmera com `--v`, `--ate` e `--js`), a seção 14 do `README.md`, os testes novos no CI e as fotos de registro em `docs/chegada/fotos/`.
+- **Ponta a ponta conferida às 20h15:** empresa de demonstração, servidor real, o simulador da estação com commits de verdade (10 eventos, todos 204) e três pessoas trabalhando ao vivo pela API. A vitrine recebeu só código opaco, tipo de evento e, no commit, tipo e tamanho. O Claude Code de linha de comando desta máquina não está logado (`claude auth status`), então uma sessão real com modelo não rodou; o validador oficial (`claude plugin validate plugins/iaorg`) aprova o plugin e reconhece os 7 hooks.
 
-- **Segunda rodada (direção de arte + estudo escrito):** `cidadela-de-gelo`, `catedral-das-cinzas`, `arena-das-tres-rotas`, `ilhas-de-artilharia`, `salao-da-montanha`, `posto-orbital`. Fotos em `/tmp/claude-1000/fotos/<id>/r2/`.
-- **Do zero:** `biblioteca-arcana` (a primeira equipe foi interrompida antes de escrever o arquivo). Fotos em `/tmp/claude-1000/fotos/biblioteca-arcana/`.
+## O que estava rodando às 20h45 (conta gtempaccount, 5 pontos)
 
-Se a conta caiu no meio: o arquivo de cada mundo fica como a equipe deixou. Para cada um, `node --check public/worlds/<id>.js` e as três fotos (`calmo`, `commit`, `eventos`); se passar, grave; se não, relance a equipe com o mesmo pedido, acrescido de "o arquivo já existe; continue a partir dele".
+- **Biblioteca Arcana do zero** (Opus, esforço máximo): `public/worlds/biblioteca-arcana.js` e `docs/mundos/estudos/biblioteca-arcana.md`. Fotos em `/tmp/claude-1000/fotos/biblioteca-arcana/`.
+- **Auditoria da estação e da vitrine** (Opus, esforço máximo): pode mexer em `server/station.js`, `server/vitrine.js`, `plugins/iaorg/**`, `public/mundos-ui.js`, `scripts/test-station.mjs`, `scripts/test-vitrine.mjs`, `scripts/simular-estacao.mjs`, `scripts/empresa-demo.mjs`, `docs/estacao/CONTRATO.md`.
+- **Estudos escritos dos outros mundos** (Sonnet): `docs/mundos/estudos/<id>.md` de catedral, arena, ilhas, salão e posto; e a conferência do estudo da cidadela.
+
+Se a conta caiu no meio: conferir cada arquivo acima (`node --check`, os testes, as fotos) e gravar o que passar. Relançar o que faltar com o mesmo pedido, acrescido de "o arquivo já existe; continue a partir dele".
 
 ## O que falta, em ordem
 
-1. **Simulação com o Claude de verdade** (feita por quem coordena): servidor com a empresa de demonstração (`scripts/empresa-demo.mjs`), `claude -p --plugin-dir plugins/iaorg` num repositório de teste fazendo um commit, e conferir que o personagem encenou.
-2. **Auditoria independente** da estação e da vitrine (privacidade e abuso), com correções e testes de regressão.
-3. **Conferir os sete mundos** quando as equipes terminarem (fotos), gravar e enviar.
-4. **Motor:** os balões da estação aparecem a cada evento e poluem as estações; mostrar balão só nos eventos raros (commit, teste, push, PR, início).
-5. **Documentação:** seção "Mundos" no `README.md` e os testes novos no `.github/workflows/ci.yml`.
-6. `fila-indiana fim iaorg "<resultado>"`.
+1. Receber as três entregas acima, conferir e gravar.
+2. **Refazer a foto da vitrine ao vivo** depois da auditoria: `DATA_DIR=<pasta> APP_SECRET=dev node scripts/empresa-demo.mjs`, o servidor na porta 3100 com o mesmo `DATA_DIR`, e `node scripts/foto-mundo.mjs cidadela-de-gelo --v=demo --porta=3100 --ate=commit --espera=1400` enquanto três pessoas mandam eventos para `POST /api/estacao/evento` (os tokens saem do `empresa-demo.mjs`).
+3. **Conferir a tabela do README (seção 14.1)** contra os estudos escritos: o que cada mundo faz no commit e no objetivo.
+4. **Segunda rodada de direção de arte nos seis mundos** (uma equipe por mundo, Opus): ver as fotos em `docs/chegada/fotos/`. Defeito comum: efeitos aditivos que se sobrepõem estouram em bolas brancas. O pedido de cada equipe está no histórico desta sessão; em resumo: fotografar as cinco cenas, criticar como diretor de arte, corrigir de 2 a 4 rodadas, mexer só nos arquivos do próprio mundo.
+5. **Prova com uma sessão real do Claude Code:** precisa do Claude Code de linha de comando logado nesta máquina (decisão registrada para o André).
+6. `fila-indiana fim iaorg "<resultado>"` e fazer o que a saída mandar.
 
 ## Como conferir o que já existe
 
