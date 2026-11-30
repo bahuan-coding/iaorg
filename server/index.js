@@ -18,6 +18,8 @@ import { mountFunctions } from './functions.js';
 import { mountMcp } from './mcp.js';
 import { mountDashboard, backfillLedger } from './dashboard.js';
 import { mountBrand } from './brand.js';
+import { mountStation } from './station.js';
+import { mountVitrine } from './vitrine.js';
 import { createToken, tokensOf, revokeToken, maxLevelFor, LEVEL_LABEL } from './tokens.js';
 import { templateList, roleCatalog, ROLE_CATALOG, ROLE_AREAS } from './templates.js';
 import { MODELS, testKey } from './llm.js';
@@ -53,6 +55,7 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(ROOT, 'public/index.html'));
 });
 app.get('/site', page('landing.html'));
+app.get('/mundo', page('mundo.html')); // mundos: demonstração, reprise de repositório e vitrine pública
 app.get('/curso', page('curso.html'));
 app.get(['/privacidade', '/privacy'], page('privacidade.html'));
 app.get(['/termos', '/terms'], page('termos.html'));
@@ -569,6 +572,8 @@ mountMcp(app);
 // Painel: folha de pagamento dos agentes (custo, produção, eficiência por período)
 mountDashboard(app, { requireCompany, need, runtimeFor });
 mountBrand(app, { requireCompany, need, refresh });
+mountStation(app, { requireCompany, need, refresh, bad, wrap });
+mountVitrine(app, { requireCompany, need, refresh, bad, wrap });
 
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return bad(res, `Arquivo grande demais: o limite é ${Math.round((err.limit || 5242880) / 1048576)} MB.`, 413);

@@ -171,6 +171,14 @@ function connect() {
         if (tab === 'desk' && !isEditing($('#panel-desk'))) renderDesk();
         if (cardAgent) renderCard();
         break;
+      case 'estacao': { // estação ao vivo de uma pessoa (Claude Code ligado): o personagem acompanha o trabalho
+        const a = byId(msg.id);
+        if (a) a.estacao = msg.estacao || null;
+        office.setStation(msg.id, msg.estacao || null);
+        if (msg.ev) office.evento(msg.id, msg.ev);
+        renderCrew();
+        break;
+      }
       case 'notify': if (msg.to === S.me?.id) toast(msg.text); break;
       case 'function': // uma função rodou: atualiza o log dela se estiver aberto
         if (tab === 'activity' && msg.id === currentLogAgent() && !isEditing($('#panel-activity'))) { clearTimeout(logTimer); logTimer = setTimeout(renderActivity, 800); }
@@ -212,7 +220,8 @@ function applySnapshot(data) {
   const prev = S;
   for (const t of data.tasks) {
     const before = prevStatus.get(t.id);
-    if (before && before !== 'done' && t.status === 'done') freshDone.add(t.id);
+    if (before && before !== 'done' && t.status === 'done') { freshDone.add(t.id); office.evento(t.assigneeId, { tipo: 'tarefa_concluida' }); }
+    if (before && before !== 'blocked' && t.status === 'blocked') office.evento(t.assigneeId, { tipo: 'tarefa_bloqueada' });
   }
   prevStatus = new Map(data.tasks.map((t) => [t.id, t.status]));
   S = data;
@@ -224,8 +233,13 @@ function applySnapshot(data) {
     $('#brandMark').title = `${S.company.name} · trocar de empresa`;
     office.setCompany(S.company.name, logoUrl);
   }
-  const key = (list) => list.map((a) => [a.id, a.name, a.role, a.color, a.kind, a.online, JSON.stringify(a.look || '')].join('|')).join();
+  const key = (list) => list.map((a) => [a.id, a.name, a.role, a.color, a.kind, a.online, JSON.stringify(a.look || ''), a.arquetipo?.titulo || '', a.estacao?.on ? 1 : 0].join('|')).join();
   if (key(prev.agents || []) !== key(S.agents)) { office.syncAgents(S.agents, S.me?.id); renderGoalTo(); }
+  // mundo do escritório (Ajustes) e o objetivo atual como monumento do mundo
+  const mundo = S.company.settings?.mundo || 'escritorio';
+  if (mundo !== office.worldId) office.setWorld(mundo).then(() => office.syncAgents(S.agents, S.me?.id));
+  const obra = currentObra();
+  office.setObjetivo(obra ? { titulo: obra.goal.content, progresso: obra.tasks.length ? obra.done / obra.tasks.length : 0 } : null);
   office.updateBoard(S.tasks);
   syncWork();
   syncTrading();
