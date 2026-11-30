@@ -19,6 +19,12 @@ Estado em 30/11/2026, 19h40. Quem abrir esta sessão em outra conta lê este arq
 
 Sete times de mundo em paralelo (Opus 5.5), um por arquivo, sem permissão de gravar no git:
 `cidadela-de-gelo`, `biblioteca-arcana`, `catedral-das-cinzas`, `arena-das-tres-rotas`, `ilhas-de-artilharia`, `salao-da-montanha`, `posto-orbital`. As fotos de cada time ficam em `/tmp/claude-1000/fotos/<id>/`.
+Dois times a mais, lançados às 19h50 (também Opus 5.5, também sem gravar no git):
+- **Estação ao vivo:** `server/station.js`, `plugins/iaorg/hooks/`, `plugins/iaorg/skills/estacao/`, `scripts/empresa-demo.mjs`, `scripts/simular-estacao.mjs`, `scripts/test-station.mjs`.
+- **Vitrine e telas:** `server/vitrine.js`, `public/mundos-ui.js`, duas chamadas em `public/app.js`, `scripts/test-vitrine.mjs`.
+
+As ligações do item 2 da lista abaixo **já estão feitas e enviadas** (commit `0c096f8`).
+
 Se a conta caiu no meio, o arquivo de cada mundo fica como o time deixou: pode estar incompleto. O time é relançado com o mesmo pedido, acrescido de "o arquivo já existe; continue a partir dele".
 
 ## O que falta, em ordem
