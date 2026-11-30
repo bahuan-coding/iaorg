@@ -1,0 +1,31 @@
+/* Visualizador dos mundos (/mundo.html): a cena ocupa tudo; o texto fica nos cantos, em chapa grafite. */
+body.mundo { margin: 0; height: 100vh; overflow: hidden; background: #10131a; color: #fff; font: 400 14px/1.45 var(--font); }
+body.mundo #cena { position: absolute; inset: 0; }
+body.mundo #cena canvas { display: block; }
+.m-topo { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 14px; pointer-events: none; z-index: 4; }
+.m-topo > * { pointer-events: auto; }
+.m-marca { display: flex; align-items: center; gap: 8px; background: var(--ink); color: #fff; text-decoration: none; padding: 8px 12px; border: 2px solid var(--ink); font: 800 18px/1 var(--font-sign); letter-spacing: .06em; }
+.m-titulo { display: flex; flex-direction: column; gap: 3px; background: rgba(28, 29, 28, .82); padding: 7px 12px; min-width: 0; }
+.m-titulo b { font: 700 20px/1 var(--font-sign); letter-spacing: .05em; text-transform: uppercase; }
+.m-titulo span { font-size: 12px; color: #d8d6cf; max-width: 60ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-escolha { margin-left: auto; display: flex; align-items: center; gap: 8px; background: var(--ink); padding: 6px 10px; }
+.m-escolha span { font: 700 12px/1 var(--font-sign); letter-spacing: .12em; text-transform: uppercase; color: var(--rail-text); }
+.m-escolha select { height: 30px; background: var(--white); color: var(--ink); border: 2px solid var(--ink); border-radius: 0; font: 600 13px/1 var(--font); padding: 0 8px; }
+.m-escolha select:focus-visible { outline: 2px solid var(--ink); box-shadow: 0 0 0 5px var(--sign); }
+.m-legenda { position: absolute; right: 12px; bottom: 12px; z-index: 4; display: grid; gap: 4px; background: rgba(28, 29, 28, .82); padding: 10px 12px; max-width: 250px; }
+.m-legenda h2 { margin: 0 0 4px; font: 700 12px/1 var(--font-sign); letter-spacing: .12em; text-transform: uppercase; color: var(--rail-text); }
+.m-legenda div { display: grid; grid-template-columns: 9px 1fr; gap: 8px; align-items: baseline; font-size: 12px; }
+.m-legenda i { width: 9px; height: 9px; border: 1px solid rgba(255, 255, 255, .6); }
+.m-legenda b { font: 700 13px/1.1 var(--font-sign); letter-spacing: .06em; text-transform: uppercase; }
+.m-legenda small { color: #c9c7c0; font-size: 11px; }
+.m-diario { position: absolute; left: 12px; bottom: 12px; z-index: 4; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; width: min(360px, 60vw); }
+.m-diario li { background: rgba(28, 29, 28, .82); padding: 5px 9px; font-size: 12px; display: flex; gap: 8px; align-items: baseline; animation: m-entra 240ms var(--ease-out); }
+.m-diario li i { width: 8px; height: 8px; flex: none; }
+.m-diario li time { margin-left: auto; color: #a9a7a0; font: 600 11px/1 var(--font-sign); font-variant-numeric: tabular-nums; }
+.m-modo { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); margin: 0; z-index: 4; background: var(--sign); color: var(--ink); font: 700 12px/1 var(--font-sign); letter-spacing: .1em; text-transform: uppercase; padding: 5px 9px; }
+.m-modo:empty { display: none; }
+@keyframes m-entra { from { opacity: 0; transform: translateY(6px); } }
+body.mundo .walk-hud, body.mundo .joy { display: none !important; }
+body.mundo.foto .m-topo, body.mundo.foto .m-legenda, body.mundo.foto .m-diario, body.mundo.foto .m-modo { display: none; }
+@media (max-width: 700px) { .m-legenda { display: none; } .m-titulo span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .m-diario li { animation: none; } }

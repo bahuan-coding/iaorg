@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/brand/iaorg-mark.svg">
+  <title>IAORG — Mundos</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/mundo.css" />
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body class="mundo">
+  <main id="cena" class="walk-off" aria-label="Mundo ao vivo"></main>
+  <header class="m-topo">
+    <a class="m-marca" href="/site" title="IAORG"><img src="/brand/iaorg-mark.svg" alt="" width="22" height="22"><b>IAORG</b></a>
+    <div class="m-titulo"><b id="mNome">Mundo</b><span id="mResumo"></span></div>
+    <label class="m-escolha"><span>Mundo</span><select id="mMundo" aria-label="Trocar de mundo"></select></label>
+  </header>
+  <aside class="m-legenda" id="mLegenda" aria-label="Classes dos personagens"></aside>
+  <ol class="m-diario" id="mDiario" aria-live="off" aria-label="O que está acontecendo"></ol>
+  <p class="m-modo" id="mModo"></p>
+  <script type="module" src="/mundo.js"></script>
+</body>
+</html>

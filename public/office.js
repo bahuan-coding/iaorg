@@ -6,6 +6,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { buildCharacter } from './avatars.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { City } from './city.js';
+import { carregarMundo } from './worlds/index.js';
+import { PLANTA } from './worlds/planta.js';
+import * as kit from './worlds/kit.js';
 
 // Móveis KayKit Furniture Bits (CC0). Mesma escala dos personagens KayKit (0,86) e virados para +z.
 const FURN = '/assets/kaykit/furniture';
@@ -117,6 +120,11 @@ export class Office {
     this.controls.screenSpacePanning = true;
     this.controls.target.set(0, 0, 0);
 
+    // Cenário-base (o escritório na cobertura). Um mundo temático esconde este grupo e põe o dele no lugar.
+    this.env = new THREE.Group();
+    this.scene.add(this.env);
+    this.world = null;
+    this.worldId = 'escritorio';
     this.buildLights();
     this.buildWorld();
     this.city = new City(this.scene, { sun: this.sun, hemi: this.hemi, fill: this.fill, renderer: this.renderer });
@@ -164,7 +172,7 @@ export class Office {
   }
 
   buildWorld() {
-    const s = this.scene;
+    const s = this.env;
     // Piso do escritório (cobertura da torre; a cidade fica lá embaixo, em city.js)
     const floor = box(46, 0.2, 32, mat('#eef0ed'));
     floor.position.y = -0.1;
@@ -269,7 +277,7 @@ export class Office {
     this.buildFacade();
 
     this.desksGroup = new THREE.Group();
-    s.add(this.desksGroup);
+    this.scene.add(this.desksGroup);
     this.setCompany('IAORG');
   }
 
@@ -292,7 +300,7 @@ export class Office {
       return b;
     });
     g.position.set(x, 0, z);
-    this.scene.add(g);
+    this.env.add(g);
     this.pool = { g, x, z };
   }
 
@@ -308,17 +316,17 @@ export class Office {
     }
     void net;
     g.position.set(x, 0, z);
-    this.scene.add(g);
+    this.env.add(g);
     this.ppBall = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.2 }));
     this.ppBall.visible = false; this.ppBall.castShadow = true;
-    this.scene.add(this.ppBall);
+    this.env.add(this.ppBall);
     this.pp = { x, z };
   }
 
   // Fachada: placa luminosa no alto da parede de vidro, porta de saída para o terraço e o letreiro
   // vertical da empresa na lateral da torre (aceso também à noite).
   buildFacade() {
-    const s = this.scene;
+    const s = this.env;
     const graphite = mat('#1c1d1c', { roughness: 0.45 });
     // placa luminosa sobre a parede do fundo (virada para dentro, que é o lado que a câmera vê)
     this.facadeCanvas = document.createElement('canvas'); this.facadeCanvas.width = 1024; this.facadeCanvas.height = 192;
@@ -359,7 +367,7 @@ export class Office {
     pot.position.set(x, 0.3, z);
     const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 0), mat('#4f7a43', { flatShading: true }));
     leaves.position.set(x, 1.05, z); leaves.scale.y = 1.4; leaves.castShadow = true;
-    this.scene.add(pot, leaves);
+    this.env.add(pot, leaves);
   }
 
   sofa(x, z, rot) {
@@ -374,7 +382,7 @@ export class Office {
     const a2 = a1.clone(); a2.position.x = 1.4;
     g.add(seat, c1, c2, back, a1, a2);
     g.position.set(x, 0, z); g.rotation.y = rot;
-    this.scene.add(g);
+    this.env.add(g);
     return g;
   }
 
@@ -385,7 +393,7 @@ export class Office {
       const o = g.scene.clone(true);
       o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.y = ry;
-      this.scene.add(o);
+      this.env.add(o);
       return o;
     };
     // os sofás antigos olham para -z na rotação 0; os KayKit olham para +z → somar meia volta
@@ -437,7 +445,8 @@ export class Office {
 
   buildDesks(n) {
     this.desksGroup.clear();
-    for (const d of this.desks || []) d.tex.dispose();
+    for (const d of this.desks || []) { d.tex.dispose(); try { d.mundo?.descartar?.(); } catch { /* estação do mundo anterior */ } }
+    this.deskCount = n;
     this.desks = [];
     const wood = mat('#efe9df', { roughness: 0.55 });
     const metal = mat('#3a3b38', { roughness: 0.4, metalness: 0.5 });
@@ -445,6 +454,7 @@ export class Office {
     const chairMat = mat('#2b2c2a', { roughness: 0.6 });
     for (let i = 0; i < n; i++) {
       const { desk, seat } = this.deskSlot(i);
+      if (this.world?.estacao) { this.desks.push(this.worldDesk(i, desk, seat)); continue; }
       const top = rbox(2.6, 0.08, 1.2, wood, 0.04); top.position.set(desk.x, 1.0, desk.z);
       const l1 = rbox(0.07, 1, 1.0, metal, 0.03); l1.position.set(desk.x - 1.15, 0.5, desk.z);
       const l2 = l1.clone(); l2.position.x = desk.x + 1.15;
@@ -479,6 +489,22 @@ export class Office {
       this.desks.push(d);
       this.drawScreen(d, 'off', 0);
     }
+  }
+
+  // Estação de trabalho vestida pelo mundo ativo (bancada, atril, forja…). A tela continua sendo o mesmo
+  // canvas do escritório: se o mundo devolver uma malha `tela`, o trabalho aparece nela.
+  worldDesk(i, desk, seat) {
+    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 144;
+    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
+    let est = null;
+    try { est = this.world.estacao(i, { mesa: desk.clone(), assento: seat.clone() }); } catch (e) { console.warn('[mundo] estação', i, e); }
+    const g = est?.grupo || new THREE.Group();
+    this.desksGroup.add(g);
+    if (est?.tela) { est.tela.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); }
+    const glow = est?.brilho || new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
+    if (!est?.brilho) { glow.visible = false; this.desksGroup.add(glow); }
+    const chair = est?.cadeira || new THREE.Group();
+    return { canvas, ctx: canvas.getContext('2d'), tex, screen: est?.tela || null, glow, chair, mode: null, lines: [], scroll: 0, last: 0, on: 0, mundo: est };
   }
 
   // Desenha a tela do monitor: desligada, "pensando" ou trabalhando (código rolando + plano/progresso).
@@ -557,6 +583,90 @@ export class Office {
     if (was !== !!av.work) this.route(av);
   }
 
+  // ---------------- mundos, estação ao vivo e eventos ----------------
+  /** Troca o cenário: 'escritorio' (padrão) ou o id de um mundo de public/worlds. Devolve o id que ficou ativo. */
+  async setWorld(id) {
+    const want = id || 'escritorio';
+    if (want === this.worldId) return this.worldId;
+    const token = (this.worldToken = (this.worldToken || 0) + 1);
+    let def = null;
+    if (want !== 'escritorio') {
+      try { def = await carregarMundo(want); } catch (e) { console.warn('[mundo] não carregou', want, e); }
+      if (token !== this.worldToken) return this.worldId;
+    }
+    if (this.world) { try { this.world.descartar?.(); } catch (e) { console.warn('[mundo] descartar', e); } this.world.grupo?.removeFromParent(); this.world = null; }
+    this._worldErr = false;
+    const { sun, hemi, fill } = this;
+    if (def) {
+      try {
+        const a = def.ambiente || {};
+        const inst = def.criar({ THREE, kit, planta: PLANTA, cena: this.scene, renderer: this.renderer, luzes: { sol: sun, ceu: hemi, preenchimento: fill }, reduzido: REDUCED_MOTION.matches, empresa: this.companyName || '' });
+        this.env.visible = false; this.city.group.visible = false;
+        for (const l of this.city.officeLights || []) l.visible = false;
+        this.scene.background.set(a.ceu || '#10131a');
+        this.scene.fog.color.set(a.nevoa?.cor || a.ceu || '#10131a'); this.scene.fog.near = a.nevoa?.perto ?? 60; this.scene.fog.far = a.nevoa?.longe ?? 260;
+        sun.color.set(a.sol?.cor || '#ffffff'); sun.intensity = a.sol?.forca ?? 1.2; sun.position.set(...(a.sol?.pos || [25, 40, 15]));
+        hemi.color.set(a.hemisferio?.ceu || '#ffffff'); hemi.groundColor.set(a.hemisferio?.chao || '#444444'); hemi.intensity = a.hemisferio?.forca ?? 0.8;
+        fill.color.set(a.preenchimento?.cor || '#dfe8ff'); fill.intensity = a.preenchimento?.forca ?? 0.3;
+        this.renderer.toneMappingExposure = a.exposicao ?? 1.05;
+        this.scene.add(inst.grupo);
+        this.world = inst; this.worldId = def.id;
+      } catch (e) { console.warn('[mundo] criar', want, e); def = null; }
+    }
+    if (!def) {
+      this.worldId = 'escritorio';
+      this.env.visible = true; this.city.group.visible = true;
+      for (const l of this.city.officeLights || []) l.visible = true;
+      this.scene.fog.near = 170; this.scene.fog.far = 650;
+      sun.color.set('#fff6e6'); fill.color.set('#dfe8ff');
+      this.city.applySky(); // devolve céu, sol e exposição do horário
+    }
+    this.buildDesks(this.deskCount || this.avatars.size);
+    if (this.objetivo) this.setObjetivo(this.objetivo);
+    return this.worldId;
+  }
+
+  /** Estação ao vivo de uma pessoa (Claude Code ligado). st = { on, kind, label } ou null para desligar. */
+  setStation(id, st) {
+    const av = this.avatars.get(id);
+    if (!av) return;
+    const was = !!av.station?.on;
+    av.station = st?.on ? st : null;
+    av.label.element.classList.toggle('live', !!av.station);
+    this.paintDot(av);
+    if (av.station?.label) { av.bubbleEl.textContent = av.station.label; av.bubbleEl.classList.add('show'); av.bubbleUntil = performance.now() + 7000; }
+    if (was !== !!av.station) this.route(av);
+  }
+
+  /** O que o mundo recebe sobre quem causou um evento (posições vivas, cor e arquétipo). */
+  quemDe(av) {
+    const slot = this.deskSlot(av.deskIndex);
+    return {
+      id: av.agent.id, nome: av.agent.name, cor: av.agent.color, humano: !!av.human, arquetipo: av.agent.arquetipo?.id || null,
+      pos: av.group.position, estacao: slot.desk.clone(), assento: slot.seat.clone(), sentado: !!av.seated, indice: av.deskIndex,
+      tocar: (clip, o) => { if (!av.seated && !av.path.length) av.model?.play(clip, { once: true, ...o }); },
+    };
+  }
+
+  /** Algo aconteceu com alguém (commit, teste, entrega…): o mundo ativo encena. ev = { tipo, ... } (docs/mundos/CONTRATO.md). */
+  evento(id, ev) {
+    const av = this.avatars.get(id);
+    if (!av || !ev?.tipo) return;
+    if (this.world?.evento) { try { this.world.evento(this.quemDe(av), ev); } catch (e) { console.warn('[mundo] evento', ev.tipo, e); } return; }
+    // escritório-padrão: sinal discreto no amarelo de sinalização (o canteiro não tem magia)
+    this.fx ||= new kit.Efeitos(this.scene, { reduzido: REDUCED_MOTION.matches });
+    const p = this.deskSlot(av.deskIndex).desk;
+    if (ev.tipo === 'commit') { this.fx.anel(p, { cor: '#f2c200', ate: 2.4 }); this.fx.glifo({ x: p.x, y: 2.4, z: p.z }, ev.commit?.tipo || 'commit', { cor: '#f2c200' }); }
+    else if (ev.tipo === 'teste') this.fx.glifo({ x: p.x, y: 2.4, z: p.z }, ev.ok === false ? 'falhou' : 'passou', { cor: ev.ok === false ? '#b8401c' : '#4fbf8a' });
+    else if (ev.tipo === 'sessao_inicio') this.fx.anel(p, { cor: '#4fbf8a', ate: 2 });
+  }
+
+  /** Objetivo estratégico em destaque: o mundo mostra como monumento. o = { titulo, progresso 0..1 } ou null. */
+  setObjetivo(o) {
+    this.objetivo = o || null;
+    try { this.world?.objetivo?.(o || null); } catch (e) { console.warn('[mundo] objetivo', e); }
+  }
+
   paintDot(av) {
     const s = this.effective(av);
     av.dotEl.style.background = STATUS_COLOR[s] || STATUS_COLOR.idle;
@@ -566,6 +676,7 @@ export class Office {
 
   // Placa do palco: logo (se houver) + nome da empresa.
   setCompany(name, logoUrl) {
+    this.companyName = name;
     const draw = (img) => {
       const c = this.signCanvas, g = c.getContext('2d');
       g.clearRect(0, 0, c.width, c.height);
@@ -666,7 +777,7 @@ export class Office {
     const [labC, labT] = canvas(1024, 40);
     face(7.8, 0.3, labT, -22.14, 0.15);
     const bars = new THREE.Group(); g.add(bars);
-    this.scene.add(g);
+    this.env.add(g);
     this.market = { g, screenC, screenT, tickC, tickT, labC, labT, bars, data: null };
   }
 
@@ -816,9 +927,13 @@ export class Office {
       av.deskIndex = i;
       av.human = a.kind === 'human';
       // personagem 3D: carrega (ou recarrega quando a aparência ou a cor mudam)
-      const lookKey = JSON.stringify([a.look || null, a.color]);
-      if (av.lookKey !== lookKey) { av.lookKey = lookKey; this.loadModel(av, a); }
-      av.nameEl.textContent = `${a.name} — ${a.role}`;
+      // quem nunca escolheu personagem ganha o do arquétipo (o que os commits dizem sobre a pessoa)
+      const look = a.look || (a.arquetipo?.personagem ? { char: a.arquetipo.personagem } : null);
+      const lookKey = JSON.stringify([look, a.color]);
+      if (av.lookKey !== lookKey) { av.lookKey = lookKey; this.loadModel(av, { ...a, look }); }
+      av.nameEl.textContent = a.role ? `${a.name} — ${a.role}` : a.name;
+      av.arqEl.textContent = a.arquetipo?.titulo || '';
+      av.arqEl.title = a.arquetipo?.significado || '';
       av.shirt.color.set(a.color);
       const el = av.label.element;
       el.classList.toggle('human', av.human);
@@ -829,6 +944,7 @@ export class Office {
         this.ghost(av, !a.online);
         av.status = null;
         this.setAgentState(a.id, { status: a.online ? 'online' : 'away' });
+        this.setStation(a.id, a.estacao || null);
       } else if (a.runtime) this.setAgentState(a.id, a.runtime);
     });
   }
@@ -892,7 +1008,7 @@ export class Office {
     // Etiqueta "Nome — Cargo" + balão de fala
     const el = document.createElement('div');
     el.className = 'agent-label';
-    el.innerHTML = '<div class="bubble"></div><div class="tag"><span class="dot"></span><span class="name"></span></div>';
+    el.innerHTML = '<div class="bubble"></div><div class="tag"><span class="dot"></span><span class="name"></span><span class="arq"></span></div>';
     el.addEventListener('click', () => this.clickHandlers.forEach((fn) => fn(a.id)));
     const label = new CSS2DObject(el);
     label.center.set(0.5, 1); // ancorado pela base: a etiqueta fica acima do ponto, não centralizada nele
@@ -905,7 +1021,7 @@ export class Office {
 
     const av = {
       group, rig, torso, head, hairMesh, shirt, legL, legR, armL, armR, ring, aura, blob, label, sit: 0, props, act: null,
-      nameEl: el.querySelector('.name'), dotEl: el.querySelector('.dot'), bubbleEl: el.querySelector('.bubble'), tagEl: el.querySelector('.tag'),
+      nameEl: el.querySelector('.name'), arqEl: el.querySelector('.arq'), dotEl: el.querySelector('.dot'), bubbleEl: el.querySelector('.bubble'), tagEl: el.querySelector('.tag'),
       path: [], status: 'idle', seated: false, idleUntil: 0, phase: Math.random() * 10, with: null, bubbleUntil: 0,
     };
     this.avatars.set(a.id, av);
@@ -987,6 +1103,7 @@ export class Office {
     const av = this.avatars.get(id);
     if (!av) return;
     if (av.human && status !== 'online' && status !== 'away') status = av.status || 'away';
+    if (av.human && av.station?.on) status = 'online';
     const changed = av.status !== status || av.with !== withId;
     av.status = status; av.with = withId;
     this.paintDot(av);
@@ -1001,6 +1118,8 @@ export class Office {
   // Status que manda no corpo: trabalho na oficina prevalece sobre o status do ciclo rápido.
   effective(av) {
     if (av.work?.active && !['meeting', 'presenting'].includes(av.status)) return 'working';
+    // Pessoa com a estação ao vivo (Claude Code ligado): o corpo acompanha o que ela está fazendo.
+    if (av.human && av.station?.on) return av.station.kind === 'pensando' || av.station.kind === 'pedido' ? 'thinking' : av.station.kind === 'ocioso' ? av.status : 'working';
     return av.status;
   }
   wantsDesk(av) {
@@ -1465,7 +1584,8 @@ export class Office {
       const act = !walking && !av.path.length && av.act && eff === 'idle' && !av.goSeat ? av.act.id : null;
       const sitting = av.seated || (act && av.act.seated);
       av.sit = THREE.MathUtils.lerp(av.sit, sitting ? 1 : 0, 1 - Math.exp(-dt * 6));
-      for (const [name, prop] of Object.entries(av.props)) prop.visible = act === { phone: 'phone', controller: 'game', mug: 'coffee', paddle: 'pingpong', cue: 'pool' }[name];
+      // num mundo temático só a caneca faz sentido na mão (celular, controle, taco e raquete são do escritório)
+      for (const [name, prop] of Object.entries(av.props)) prop.visible = act === { phone: 'phone', controller: 'game', mug: 'coffee', paddle: 'pingpong', cue: 'pool' }[name] && (!this.world || name === 'mug');
       if (act === 'game') this.gaming = true;
       // em dupla: só joga quando os dois chegaram; até lá espera na mesa segurando o taco/raquete
       const playing = (act === 'pool' || act === 'pingpong') ? this.pairReady(av) : !!act;
@@ -1543,14 +1663,15 @@ export class Office {
       if (av.model) this.animateModel(av, { walking, sitting, busy, eff, act, playing, run: av.hurry || (av === this.meAv && this.player.keys.has('shift')), dt, now });
 
       // aura de trabalho no chão
-      const auraOn = busy && !av.human;
+      const live = av.human && !!av.station?.on;
+      const auraOn = busy && (!av.human || live);
       av.aura.material.opacity = THREE.MathUtils.lerp(av.aura.material.opacity, auraOn ? 0.35 + Math.sin(now / 380) * 0.18 : 0, k);
       av.aura.material.color.set(eff === 'thinking' ? '#8f7fd0' : '#f2c200');
       av.aura.scale.setScalar(1 + (auraOn ? (Math.sin(now / 380) + 1) * 0.06 : 0));
 
       // mesa: cadeira gira para receber quem senta; monitor liga e mostra o trabalho
       const desk = this.desks?.[av.deskIndex];
-      if (desk && !av.human) {
+      if (desk && (!av.human || live)) {
         const atPc = av.seated || (act === 'desk');
         desk.chair.rotation.y = THREE.MathUtils.lerp(desk.chair.rotation.y, atPc ? 0 : 0.5, k * 0.6);
         const mode = av.seated && (eff === 'working' || av.pending) ? 'work' : av.seated && eff === 'thinking' ? 'think' : act === 'desk' ? 'browse' : 'off';
@@ -1558,9 +1679,9 @@ export class Office {
         desk.glow.material.opacity = desk.on * 0.18 * (0.85 + Math.sin(now / 90) * 0.05);
         if (mode !== desk.mode || (mode !== 'off' && now - (desk.drawn || 0) > 110)) {
           desk.mode = mode; desk.drawn = now;
-          this.drawScreen(desk, mode, now, av.work || { label: av.bubbleEl.textContent });
+          this.drawScreen(desk, mode, now, av.work || { label: (live && av.station.label) || av.bubbleEl.textContent });
         }
-      } else if (desk && av.human && desk.mode !== 'off') {
+      } else if (desk && av.human && !live && desk.mode !== 'off') {
         desk.mode = 'off';
         this.drawScreen(desk, 'off', now);
       }
@@ -1578,7 +1699,7 @@ export class Office {
     }
     // bolinha de pingue-pongue: vai e volta (contra a parede se só tiver um jogando)
     if (this.ppBall) {
-      const n = this.ppPlayers?.size || 0;
+      const n = this.world ? 0 : this.ppPlayers?.size || 0;
       this.ppBall.visible = n > 0;
       if (n) {
         const solo = n === 1 ? [...this.ppPlayers][0] : null;
@@ -1591,7 +1712,9 @@ export class Office {
       }
     }
     // cidade: trânsito e luz do dia/noite
-    this.city.update(dt, now);
+    this.fx?.atualizar(dt);
+    if (this.world) { try { this.world.atualizar?.(dt, now); } catch (e) { if (!this._worldErr) { this._worldErr = true; console.warn('[mundo] atualizar', e); } } }
+    else this.city.update(dt, now);
 
     // Câmera acompanha meu personagem enquanto ando (zoom e giro continuam livres).
     if (this.player.active && this.meAv) {
