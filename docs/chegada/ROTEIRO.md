@@ -15,20 +15,23 @@ O IAORG já mostra uma empresa de agentes de IA e pessoas trabalhando num escrit
 5. **Original.** Mundos de gênero, nunca cópia de obra existente. O projeto é público e com licença MIT.
 6. **Uma biblioteca, não só um produto.** Qualquer desenvolvedor do mundo aponta para o próprio repositório e vê o próprio time num mundo, sem criar conta.
 
-## Onde estamos (30/11/2026)
+## Onde estamos (30/11/2026, 20h30)
 
 | Parte | Estado | Onde |
 |---|---|---|
 | Motor de mundos trocáveis no escritório | **feito e enviado** | `public/office.js`, `public/worlds/` |
 | Kit visual (materiais, formas, partículas, efeitos) | **feito e enviado** | `public/worlds/kit.js` |
-| Contrato dos mundos e mundo de referência | **feito e enviado** | `docs/mundos/CONTRATO.md`, `public/worlds/_modelo.js` |
+| Contrato dos mundos, mundo de referência e pedido de direção de arte | **feito e enviado** | `docs/mundos/` |
 | Arquétipos pelo tipo de commit | **feito e enviado** | `public/arquetipos.js` |
-| Visualizador público com time simulado e reprise de repositório do GitHub | **feito e enviado** | `/mundo.html` |
-| Câmera automática para conferir mundos | **feito e enviado** | `scripts/foto-mundo.mjs` |
-| Sete mundos, um time de especialistas por universo | **em construção** | `public/worlds/<id>.js`, `docs/mundos/estudos/` |
-| Contrato da estação ao vivo e da vitrine | **escrito** | `docs/estacao/CONTRATO.md` |
-| Estação ao vivo do Claude Code | a fazer (fase 2) | |
-| Vitrine pública e telas de ajuste | a fazer (fase 3) | |
+| Visualizador público: time simulado, reprise de repositório do GitHub, vitrine | **feito e enviado** | `/mundo.html` |
+| Câmera automática e demonstração ao vivo sem login | **feito e enviado** | `scripts/foto-mundo.mjs`, `scripts/demo-ao-vivo.mjs` |
+| Seis mundos, primeira versão, com estudo escrito | **feito e enviado** | `public/worlds/`, `docs/mundos/estudos/` |
+| Biblioteca Arcana | em construção | `public/worlds/biblioteca-arcana.js` |
+| Estação ao vivo do Claude Code (plugin 0.2.0, API, testes, simulador) | **feito e enviado**; auditoria em curso | `server/station.js`, `plugins/iaorg/` |
+| Vitrine pública e telas de ajuste | **feito e enviado**; auditoria em curso | `server/vitrine.js`, `public/mundos-ui.js` |
+| Ponta a ponta com o simulador e três pessoas ao vivo | **conferido** | |
+| Prova com uma sessão real do Claude Code | depende do login da linha de comando | |
+| Segunda rodada de direção de arte nos seis mundos | a fazer | `docs/mundos/DIRECAO-DE-ARTE.md` |
 
 O ponto exato de retomada está em [`RETOMAR.md`](RETOMAR.md).
 

@@ -39,9 +39,9 @@ Se a conta caiu no meio: conferir cada arquivo acima (`node --check`, os testes,
 ## O que falta, em ordem
 
 1. Receber as três entregas acima, conferir e gravar.
-2. **Refazer a foto da vitrine ao vivo** depois da auditoria: `DATA_DIR=<pasta> APP_SECRET=dev node scripts/empresa-demo.mjs`, o servidor na porta 3100 com o mesmo `DATA_DIR`, e `node scripts/foto-mundo.mjs cidadela-de-gelo --v=demo --porta=3100 --ate=commit --espera=1400` enquanto três pessoas mandam eventos para `POST /api/estacao/evento` (os tokens saem do `empresa-demo.mjs`).
+2. **Refazer a foto da vitrine ao vivo** depois da auditoria: `node scripts/demo-ao-vivo.mjs --foto=docs/chegada/fotos/vitrine-ao-vivo.png` (depois, converter para JPG).
 3. **Conferir a tabela do README (seção 14.1)** contra os estudos escritos: o que cada mundo faz no commit e no objetivo.
-4. **Segunda rodada de direção de arte nos seis mundos** (uma equipe por mundo, Opus): ver as fotos em `docs/chegada/fotos/`. Defeito comum: efeitos aditivos que se sobrepõem estouram em bolas brancas. O pedido de cada equipe está no histórico desta sessão; em resumo: fotografar as cinco cenas, criticar como diretor de arte, corrigir de 2 a 4 rodadas, mexer só nos arquivos do próprio mundo.
+4. **Segunda rodada de direção de arte nos seis mundos** (uma equipe por mundo, Opus), com o pedido e a lista de `docs/mundos/DIRECAO-DE-ARTE.md`.
 5. **Prova com uma sessão real do Claude Code:** precisa do Claude Code de linha de comando logado nesta máquina (decisão registrada para o André).
 6. `fila-indiana fim iaorg "<resultado>"` e fazer o que a saída mandar.
 
