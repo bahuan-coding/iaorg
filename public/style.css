@@ -1311,3 +1311,48 @@ details.integ[open] .integ-chev .i { transform: rotate(180deg); }
 .agent-label.live .tag { box-shadow: 0 0 0 2px var(--sign); }
 .agent-label.live .dot { animation: dot-pulse 1.2s var(--ease-out) infinite; }
 @media (prefers-reduced-motion: reduce) { .agent-label.live .dot { animation: none; } }
+
+/* mundos do escritório, vitrine pública e estação ao vivo (mundos-ui.js) */
+#mundosRoot { gap: 26px; }
+.mu-sec { display: flex; flex-direction: column; gap: 10px; }
+.mu-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.mu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.mu-card { display: flex; flex-direction: column; border: 2px solid var(--hair); background: var(--white); transition: border-color 150ms var(--ease-out); }
+.mu-card:hover { border-color: var(--ink); }
+.mu-card.on { border-color: var(--ink); background: var(--paper); }
+.mu-pick { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 12px; cursor: pointer; flex: 1; }
+.mu-pick:focus-visible { box-shadow: inset 0 0 0 4px var(--sign); }
+.mu-pick b { font: 700 16px/1.05 var(--font-sign); text-transform: uppercase; letter-spacing: .05em; }
+.mu-uso { align-self: flex-start; margin-top: 4px; padding: 3px 6px; background: var(--done); color: var(--white); font: 700 11px/1 var(--font-sign); letter-spacing: .1em; text-transform: uppercase; }
+.mu-ver { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--hair); color: var(--ink); font-size: 13px; text-decoration: none; }
+.mu-ver:hover { background: var(--sign); }
+.mu-form { display: grid; gap: 14px; max-width: 640px; }
+.mu-slug { display: flex; align-items: stretch; }
+.mu-pre { display: flex; align-items: center; padding: 0 8px; border: 2px solid var(--ink); border-right: 0; background: var(--paper); color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.mu-slug input { flex: 1; min-width: 0; }
+.mu-nomes { border: 2px solid var(--hair); padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
+.mu-nomes legend { font: 700 12px/1 var(--font-sign); letter-spacing: .12em; text-transform: uppercase; padding: 0 4px; color: var(--ink-soft); }
+.mu-link { max-width: 640px; }
+.mu-link .row input { flex: 1; min-width: 0; }
+.mu-est { display: flex; flex-direction: column; gap: 12px; max-width: 680px; border: 2px solid var(--ink); background: var(--white); padding: 14px 16px; }
+.mu-est-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.mu-estado { padding: 4px 8px; border: 2px solid currentColor; font: 700 12px/1 var(--font-sign); letter-spacing: .12em; text-transform: uppercase; }
+.mu-estado.on { color: var(--done); }
+.mu-estado.pausa { color: var(--wait); border-style: dashed; }
+.mu-estado.off { color: var(--muted); }
+.mu-classe { display: flex; align-items: center; gap: 8px; }
+.mu-classe i { width: 14px; height: 14px; border: 2px solid var(--ink); }
+.mu-classe b { font: 700 20px/1 var(--font-sign); text-transform: uppercase; letter-spacing: .05em; }
+.mu-barra { display: flex; height: 14px; border: 2px solid var(--ink); background: var(--paper); }
+.mu-barra i { display: block; height: 100%; }
+.mu-barra i + i { border-left: 2px solid var(--white); }
+.mu-legenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.mu-legenda li { display: flex; align-items: center; gap: 6px; }
+.mu-legenda i { width: 10px; height: 10px; border: 1px solid var(--ink); }
+.mu-sub { margin: 4px 0 0; font: 700 15px/1 var(--font-sign); text-transform: uppercase; letter-spacing: .06em; }
+.mu-passos { margin: 0; padding-left: 22px; display: grid; gap: 10px; font-size: 14px; }
+.mu-passos li .btn { margin-left: 6px; vertical-align: middle; }
+.mu-passos code, .mu-sec code { font-family: ui-monospace, monospace; background: var(--paper); border: 1px solid var(--hair); padding: 1px 5px; }
+.mu-como summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); }
+.mu-como[open] summary { margin-bottom: 10px; }
+@media (max-width: 640px) { .mu-pre { max-width: 55%; font-size: 12px; } }

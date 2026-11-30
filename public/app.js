@@ -11,6 +11,7 @@ import { renderTradingPanel } from './trading-ui.js';
 import { renderFunctionPanel, renderFunctionHire } from './functions-ui.js';
 import { renderMyTelegram, telegramOpen, toggleTelegram } from './telegram-ui.js';
 import { renderBrandPanel } from './brand-ui.js';
+import { renderMundosAjustes, renderMinhaEstacao } from './mundos-ui.js';
 
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const STATUS = { idle: 'livre', thinking: 'pensando', working: 'trabalhando', meeting: 'em reunião', presenting: 'reportando', online: 'online', away: 'ausente' };
@@ -750,10 +751,12 @@ async function renderDesk() {
             <button class="btn small primary" data-st="done">${ic('check', 'sm')}Concluir</button>
             <button class="btn small" data-st="blocked">Estou bloqueado</button></div>`)).join('') || '<p class="empty">Nenhuma tarefa com você. Quando um agente delegar algo, aparece aqui.</p>')}
       ${sec('m-mensagens', 'Mensagens', unread ? `${unread} não lida${unread > 1 ? 's' : ''}` : null, '', convs.map(convCard).join('') || '<p class="empty">Nenhuma mensagem ainda.</p>')}
-    </div>`;
+    </div>
+    ${sec('m-estacao', 'Minha estação ao vivo', null, 'Seu personagem trabalha no escritório no mesmo ritmo que você no Claude Code.', '<div id="estRoot"></div>')}`;
   bindReview(panel);
   bindJobActions(panel);
   bindApprovals(panel);
+  renderMinhaEstacao(S, { root: $('#estRoot', panel), irAjustes: () => setTab('settings') });
   $('#tgToggle', panel).onclick = () => { toggleTelegram(); renderDesk(); };
   if ($('#tgRoot', panel)) renderMyTelegram($('#tgRoot', panel), { isOwner: S.me?.appRole === 'owner', goIntegrations: () => setTab('integrations') });
   $$('.review-list .task-res', panel).forEach((el) => { el.onclick = () => el.classList.toggle('open'); });
@@ -1232,10 +1235,12 @@ function renderSettings() {
       <div class="wide"><h3>Acesso por IA (MCP)</h3>
         <p class="hint">Use o Claude Code, o Claude Desktop, o Cursor ou outra ferramenta de IA para configurar e operar a empresa: contratar agentes, mexer no organograma, criar rotinas e passar tarefas. Ex.: <i>"Contrate um CTO que responde ao fundador e passa demanda para os devs"</i>. Cada token age em seu nome, nunca passa do seu papel e tudo fica no diário.</p>
         <div id="mcpRoot"><p class="hint">Carregando…</p></div></div>
+      ${isAdmin() ? '<div class="wide" id="mundosRoot"></div>' : ''}
       ${isAdmin() ? `<div class="wide"><h3>Recomeçar</h3><p class="hint">Apaga tarefas, conversas e arquivos. Empresa, equipe e chaves continuam.</p><div><button class="btn danger" id="resetWork">Limpar trabalho</button></div></div>` : ''}
     </div>`;
   $('#gotoInteg')?.addEventListener('click', () => setTab('integrations'));
   renderMcpAccess();
+  if (isAdmin()) renderMundosAjustes(S, { root: $('#mundosRoot'), refresh });
   $('#budgetForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {

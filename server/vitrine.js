@@ -1,5 +1,347 @@
 // Vitrine pública e escolha do mundo: uma página sem login que mostra a empresa trabalhando, só com
-// classe, status e tipo de evento. Contrato: docs/estacao/CONTRATO.md.
+// classe, status e tipo de evento. Contrato: docs/estacao/CONTRATO.md, seção 3.
+//
+// Regra de ouro: tudo o que sai daqui para fora é montado campo a campo, por lista do que pode.
+// Nenhum objeto interno é copiado (nada de `...`); aviso que a vitrine não conhece é descartado.
+import crypto from 'node:crypto';
+import { APP_SECRET } from './secrets.js';
+import { allCompanies, getCompany } from './companies.js';
+import { hub, runtimeFor, snapshotHooks } from './engine.js';
+import { MUNDOS } from '../public/worlds/index.js';
+import { TIPOS, arquetipoDe, arquetipoPublico } from '../public/arquetipos.js';
+
+// ---------------- listas do que pode ----------------
+export const SLUG_RE = /^[a-z0-9-]{3,40}$/;
+const MUNDO_IDS = new Set(MUNDOS.map((m) => m.id));
+const NOMES = new Set(['classe', 'primeiro']);
+const STATUS_OK = new Set(['idle', 'thinking', 'working', 'meeting', 'presenting', 'online', 'away']);
+const TAMANHOS = new Set(['p', 'm', 'g']);
+/** Tipos de evento da estação que a vitrine repassa, com o rótulo fixo de cada um (nunca texto livre). */
+const ROTULO_ESTACAO = {
+  sessao_inicio: 'ligou a estação', pedido: 'recebeu um pedido', lendo: 'lendo o código', buscando: 'procurando no código',
+  editando: 'escrevendo código', web: 'pesquisando', agente: 'chamou um ajudante', commit: 'fez um commit', push: 'enviou o código',
+  pr: 'abriu um PR', teste: 'rodando testes', terminal: 'rodando comandos', ocioso: 'em pausa', sessao_fim: 'desligou a estação', ativo: 'trabalhando',
+};
+const TIPOS_ESTACAO = new Set(Object.keys(ROTULO_ESTACAO));
+const COR_RE = /^#[0-9a-f]{6}$/i;
+const COR_PADRAO = '#3b3c39';
+
+// ---------------- id opaco ----------------
+const CHAVE_ID = crypto.createHash('sha256').update('iaorg-vitrine:' + APP_SECRET).digest();
+/** Código público de uma pessoa ou agente: HMAC do id real com o segredo do servidor. Estável e não reversível. */
+export const idOpaco = (companyId, agentId) => 'v' + crypto.createHmac('sha256', CHAVE_ID).update(`${companyId}\u0000${agentId}`).digest('hex').slice(0, 10);
+
+// ---------------- configuração ----------------
+const limpaTexto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Configuração da vitrine de uma empresa, sempre completa e válida. */
+export function configVitrine(company) {
+  const v = company?.settings?.vitrine || {};
+  return {
+    ligada: v.ligada === true && SLUG_RE.test(v.slug || ''),
+    slug: SLUG_RE.test(v.slug || '') ? v.slug : '',
+    mundo: MUNDO_IDS.has(v.mundo) ? v.mundo : '',
+    nomes: NOMES.has(v.nomes) ? v.nomes : 'classe',
+    objetivoPublico: limpaTexto(v.objetivoPublico, 120),
+  };
+}
+const estacoesLigadas = (company) => company?.settings?.estacoes !== false;
+
+/** Empresa com a vitrine ligada nesse endereço (ou nada). */
+export function empresaDaVitrine(slug, lista = allCompanies()) {
+  if (!SLUG_RE.test(String(slug || ''))) return null;
+  return lista.find((s) => { const c = configVitrine(s.company); return c.ligada && c.slug === slug; }) || null;
+}
+
+// ---------------- quem aparece ----------------
+/** Pessoas e agentes de IA ativos que podem aparecer (funções automáticas e quem pediu para sumir ficam de fora). */
+function visiveis(store) {
+  const est = store.state.estacoes || {};
+  return (store.state.agents || []).filter((a) => a && a.active !== false && a.kind !== 'function'
+    && !(a.kind === 'human' && est[a.id]?.vitrine === false));
+}
+const visivel = (store, id) => visiveis(store).find((a) => a.id === id) || null;
+
+const statusPublico = (s) => (STATUS_OK.has(s) ? s : 'idle');
+
+function estacaoPublica(kind) {
+  if (!TIPOS_ESTACAO.has(kind) || kind === 'sessao_fim') return null;
+  return { on: true, kind, label: ROTULO_ESTACAO[kind] };
+}
+
+function lookPublico(l) {
+  if (!l || typeof l !== 'object') return null;
+  const parts = {};
+  for (const [k, v] of Object.entries(l.parts && typeof l.parts === 'object' ? l.parts : {}).slice(0, 12)) if (/^[A-Za-z]{2,20}$/.test(k)) parts[k] = v === true;
+  return {
+    char: /^[\w-]{1,30}$/.test(l.char || '') ? l.char : '',
+    parts,
+    outfit: l.outfit === 'agent' || COR_RE.test(l.outfit || '') ? l.outfit : '',
+    item: ['mug', 'book'].includes(l.item) ? l.item : '',
+    scale: Math.min(1.15, Math.max(0.85, Number(l.scale) || 1)),
+  };
+}
+
+/** Objetivo atual: o último pedido de uma pessoa a um agente e as tarefas criadas a partir dele (igual à placa do escritório). */
+function progressoDoObjetivo(state) {
+  const humano = (id) => (state.agents || []).find((a) => a.id === id)?.kind === 'human';
+  const ia = (id) => { const a = (state.agents || []).find((x) => x.id === id); return !!a && a.kind !== 'human'; };
+  const goal = [...(state.messages || [])].reverse().find((m) => humano(m.from) && ia(m.to) && String(m.content || '').length > 12);
+  if (!goal) return null;
+  const tarefas = (state.tasks || []).filter((t) => (t.createdAt || 0) >= (goal.ts || 0) - 1000);
+  const feitas = tarefas.filter((t) => t.status === 'done').length;
+  return tarefas.length ? Math.round((feitas / tarefas.length) * 100) / 100 : 0;
+}
+
+/**
+ * Retrato público de uma empresa. Função pura: tudo o que vem do tempo real chega por `ctx`.
+ * ctx = { status(id) → string, online(agente) → bool, estacao(agente) → { on, kind } | null }
+ */
+export function retratoPublico(store, ctx = {}) {
+  const c = store.company || {};
+  const cfg = configVitrine(c);
+  const est = store.state.estacoes || {};
+  const comEstacao = estacoesLigadas(c);
+  const agentes = visiveis(store).map((a) => {
+    const humano = a.kind === 'human';
+    const arq = humano ? arquetipoPublico(arquetipoDe(est[a.id]?.commits || {})) : null;
+    const vivo = humano && comEstacao ? (() => { try { return ctx.estacao?.(a) || null; } catch { return null; } })() : null;
+    const estacao = vivo && vivo.on === true ? estacaoPublica(vivo.kind) : null;
+    const primeiro = limpaTexto(String(a.name || '').split(/\s+/)[0], 30);
+    const nome = cfg.nomes === 'primeiro' ? primeiro || (humano ? 'Pessoa' : 'Agente de IA') : humano ? arq?.titulo || 'Aprendiz' : 'Agente de IA';
+    let online = true;
+    if (humano) { try { online = !!ctx.online?.(a) || !!estacao; } catch { online = !!estacao; } }
+    let status = 'idle';
+    try { status = statusPublico(ctx.status?.(a.id)); } catch { /* fica idle */ }
+    return {
+      id: idOpaco(store.id, a.id),
+      nome,
+      humano,
+      online,
+      cor: COR_RE.test(a.color || '') ? a.color : COR_PADRAO,
+      look: lookPublico(a.look),
+      arquetipo: arq ? { id: arq.id, titulo: arq.titulo, personagem: arq.personagem, cor: arq.cor, significado: arq.significado } : null,
+      estacao,
+      status,
+    };
+  });
+  const progresso = progressoDoObjetivo(store.state);
+  return {
+    empresa: { nome: limpaTexto(c.name, 60) },
+    mundo: cfg.mundo || (MUNDO_IDS.has(c.settings?.mundo) ? c.settings.mundo : 'escritorio'),
+    agentes,
+    objetivo: progresso == null && !cfg.objetivoPublico ? null : { titulo: cfg.objetivoPublico, progresso: progresso || 0 },
+  };
+}
+
+/**
+ * Traduz um aviso interno do escritório em evento público, ou devolve null (descarta).
+ * Só quatro formas saem: agente, estacao, evento (tarefa concluída/bloqueada) e atualizar.
+ */
+export function eventoPublico(store, msg) {
+  if (!store || !msg || typeof msg !== 'object') return null;
+  if (msg.type === 'refresh') return { tipo: 'atualizar' };
+  if (msg.type === 'agent') {
+    const a = visivel(store, msg.id);
+    return a ? { tipo: 'agente', id: idOpaco(store.id, a.id), status: statusPublico(msg.status) } : null;
+  }
+  if (msg.type === 'estacao') {
+    if (!estacoesLigadas(store.company)) return null;
+    const a = visivel(store, msg.id);
+    if (!a || a.kind !== 'human') return null;
+    const bruto = msg.ev && typeof msg.ev === 'object' ? msg.ev : null;
+    let tipo = bruto?.tipo;
+    if (!bruto) tipo = msg.estacao == null ? 'sessao_fim' : msg.estacao?.on === false ? 'sessao_fim' : msg.estacao?.kind;
+    if (!TIPOS_ESTACAO.has(tipo)) return null;
+    const ev = { tipo };
+    if (tipo === 'teste') ev.ok = bruto?.ok !== false;
+    if (tipo === 'commit') {
+      const ct = bruto?.commit?.tipo, tam = bruto?.commit?.tamanho;
+      ev.commit = { tipo: TIPOS.includes(ct) ? ct : 'chore', tamanho: TAMANHOS.has(tam) ? tam : 'p' };
+    }
+    return { tipo: 'estacao', id: idOpaco(store.id, a.id), ev };
+  }
+  if (msg.type === 'event' && msg.event?.type === 'task') {
+    // O texto do diário nunca sai: serve só para achar a tarefa, cujo estado decide o evento.
+    const m = String(msg.event.text || '').match(/ marcou (T\d+) como /);
+    const t = m && (store.state.tasks || []).find((x) => x.id === m[1]);
+    const a = visivel(store, msg.event.agentId);
+    if (!t || !a) return null;
+    if (t.status === 'done') return { tipo: 'evento', id: idOpaco(store.id, a.id), ev: { tipo: 'tarefa_concluida' } };
+    if (t.status === 'blocked') return { tipo: 'evento', id: idOpaco(store.id, a.id), ev: { tipo: 'tarefa_bloqueada' } };
+    return null;
+  }
+  return null;
+}
+
+// ---------------- tempo real do servidor (o que não é puro) ----------------
+function ctxDe(store) {
+  const run = runtimeFor(store);
+  const online = hub.onlineSubs(store.id);
+  return {
+    status: (id) => run.agentRuntime(id).status,
+    online: (a) => [a.userSub, ...(a.altSubs || [])].some((s) => s && online.has(s)),
+    estacao: (a) => {
+      for (const fn of snapshotHooks) {
+        let r; try { r = fn(store, a); } catch { r = null; }
+        if (r && r.estacao) return { on: r.estacao.on === true, kind: r.estacao.kind };
+      }
+      return null;
+    },
+  };
+}
+
+// IP de quem chama: atrás de um proxy local (rede privada), vale o último salto do X-Forwarded-For.
+const PRIVADO = /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)|^::1$|^f[cd][0-9a-f]{2}:/i;
+function ipDe(req) {
+  const sock = req.socket?.remoteAddress || '';
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return PRIVADO.test(sock) && xff.length ? xff[xff.length - 1] : sock || 'desconhecido';
+}
+
+export const LIMITES = { porMinuto: 60, conexoesPorIp: 5, conexoesPorEmpresa: 200, batimentoMs: 25_000, atualizarMs: 10_000 };
+
 export function mountVitrine(app, deps) {
-  void app; void deps; // em construção
+  const { requireCompany, need, refresh, bad, wrap } = deps;
+  const consultas = new Map(); // ip -> { n, ate }
+  const fluxos = new Map(); // companyId -> Set<{ res, ip }>
+  const porIp = new Map(); // ip -> n conexões abertas
+  const ultimoStatus = new Map(); // companyId -> Map(agentId -> status)
+  const atualizar = new Map(); // companyId -> { timer, ultimo, retrato }
+
+  const limpar = setInterval(() => { const agora = Date.now(); for (const [ip, c] of consultas) if (c.ate < agora) consultas.delete(ip); }, 60_000);
+  limpar.unref?.();
+
+  const publico = (req, res, next) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+    const ip = ipDe(req);
+    const agora = Date.now();
+    let c = consultas.get(ip);
+    if (!c || c.ate < agora) { c = { n: 0, ate: agora + 60_000 }; consultas.set(ip, c); }
+    if (++c.n > LIMITES.porMinuto) { res.set('Retry-After', String(Math.ceil((c.ate - agora) / 1000))); return bad(res, 'Muitas consultas: tente de novo em um minuto', 429); }
+    req.ipVitrine = ip;
+    next();
+  };
+
+  const enviar = (companyId, dado) => {
+    const linha = `data: ${JSON.stringify(dado)}\n\n`;
+    for (const f of fluxos.get(companyId) || []) { try { f.res.write(linha); } catch { /* fecha no 'close' */ } }
+  };
+  const fecharTodos = (companyId) => { for (const f of [...(fluxos.get(companyId) || [])]) { try { f.res.end(); } catch { /* já fechado */ } } };
+
+  // "atualizar" só quando o retrato público mudou de fato, e no máximo um a cada 10 s por empresa.
+  const agendarAtualizar = (store) => {
+    let a = atualizar.get(store.id);
+    if (!a) { a = { timer: null, ultimo: 0, retrato: null }; atualizar.set(store.id, a); }
+    if (a.timer) return;
+    const espera = Math.max(0, a.ultimo + LIMITES.atualizarMs - Date.now());
+    a.timer = setTimeout(() => {
+      a.timer = null;
+      if (!fluxos.get(store.id)?.size || !configVitrine(store.company).ligada) return;
+      const r = JSON.stringify(retratoPublico(store, ctxDe(store)));
+      if (r === a.retrato) return;
+      a.retrato = r; a.ultimo = Date.now();
+      enviar(store.id, { tipo: 'atualizar' });
+    }, espera);
+    a.timer.unref?.();
+  };
+
+  hub.taps.push((companyId, msg) => {
+    if (!fluxos.get(companyId)?.size) return;
+    const store = getCompany(companyId);
+    if (!store || !configVitrine(store.company).ligada) return;
+    const ev = eventoPublico(store, msg);
+    if (!ev) return;
+    if (ev.tipo === 'atualizar') return agendarAtualizar(store);
+    if (ev.tipo === 'agente') { // o escritório avisa a cada balão; a vitrine só quando o status muda
+      if (!ultimoStatus.has(companyId)) ultimoStatus.set(companyId, new Map());
+      const m = ultimoStatus.get(companyId);
+      if (m.get(ev.id) === ev.status) return;
+      m.set(ev.id, ev.status);
+    }
+    enviar(companyId, ev);
+  });
+
+  const batimento = setInterval(() => { for (const set of fluxos.values()) for (const f of set) { try { f.res.write(': batimento\n\n'); } catch { /* fecha no 'close' */ } } }, LIMITES.batimentoMs);
+  batimento.unref?.();
+
+  // ---------------- administração ----------------
+  app.put('/api/mundo', requireCompany, need('admin'), (req, res) => {
+    const store = req.company;
+    const b = req.body || {};
+    if (b.mundo !== undefined && !MUNDO_IDS.has(b.mundo)) return bad(res, 'Mundo desconhecido');
+    if (b.estacoes !== undefined && typeof b.estacoes !== 'boolean') return bad(res, 'estacoes deve ser verdadeiro ou falso');
+    const s = store.company.settings;
+    if (b.mundo !== undefined) s.mundo = b.mundo;
+    if (b.estacoes !== undefined) s.estacoes = b.estacoes;
+    store.save();
+    refresh(store);
+    res.json({ mundo: MUNDO_IDS.has(s.mundo) ? s.mundo : 'escritorio', estacoes: estacoesLigadas(store.company) });
+  });
+
+  const resposta = (store) => ({ ...configVitrine(store.company), endereco: configVitrine(store.company).slug ? `/v/${configVitrine(store.company).slug}` : '' });
+  app.get('/api/vitrine', requireCompany, need('admin'), (req, res) => res.json(resposta(req.company)));
+
+  app.put('/api/vitrine', requireCompany, need('admin'), (req, res) => {
+    const store = req.company;
+    const b = req.body || {};
+    const antes = configVitrine(store.company);
+    const novo = { ...antes };
+    if (b.slug !== undefined) {
+      const slug = String(b.slug || '').trim().toLowerCase();
+      if (slug && !SLUG_RE.test(slug)) return bad(res, 'Endereço inválido: use de 3 a 40 letras minúsculas, números ou hífen');
+      if (slug && allCompanies().some((s) => s.id !== store.id && configVitrine(s.company).slug === slug)) return bad(res, 'Esse endereço já está em uso por outra empresa', 409);
+      novo.slug = slug;
+    }
+    if (b.mundo !== undefined) { if (b.mundo !== '' && !MUNDO_IDS.has(b.mundo)) return bad(res, 'Mundo desconhecido'); novo.mundo = b.mundo; }
+    if (b.nomes !== undefined) { if (!NOMES.has(b.nomes)) return bad(res, 'Como os nomes aparecem: "classe" ou "primeiro"'); novo.nomes = b.nomes; }
+    if (b.objetivoPublico !== undefined) novo.objetivoPublico = limpaTexto(b.objetivoPublico, 120);
+    if (b.ligada !== undefined) { if (typeof b.ligada !== 'boolean') return bad(res, 'ligada deve ser verdadeiro ou falso'); novo.ligada = b.ligada; }
+    if (novo.ligada && !novo.slug) return bad(res, 'Escolha um endereço antes de ligar a vitrine');
+    store.company.settings.vitrine = { ligada: novo.ligada, slug: novo.slug, mundo: novo.mundo, nomes: novo.nomes, objetivoPublico: novo.objetivoPublico };
+    store.save();
+    // Desligou ou mudou de endereço: quem estava olhando perde a conexão. Senão, recarrega o retrato.
+    if (!novo.ligada || novo.slug !== antes.slug) fecharTodos(store.id);
+    else { atualizar.delete(store.id); enviar(store.id, { tipo: 'atualizar' }); }
+    refresh(store);
+    res.json(resposta(store));
+  });
+
+  // ---------------- público ----------------
+  app.get('/v/:slug', publico, (req, res) => {
+    const slug = String(req.params.slug || '').toLowerCase();
+    if (!SLUG_RE.test(slug)) return res.status(404).type('text/plain').send('Vitrine não encontrada');
+    res.redirect(302, `/mundo.html?v=${slug}`);
+  });
+
+  app.get('/api/vitrine/:slug', publico, wrap(async (req, res) => {
+    const store = empresaDaVitrine(req.params.slug);
+    if (!store) return bad(res, 'Vitrine não encontrada', 404);
+    res.json(retratoPublico(store, ctxDe(store)));
+  }));
+
+  app.get('/api/vitrine/:slug/eventos', publico, (req, res) => {
+    const store = empresaDaVitrine(req.params.slug);
+    if (!store) return bad(res, 'Vitrine não encontrada', 404);
+    const ip = req.ipVitrine;
+    if ((porIp.get(ip) || 0) >= LIMITES.conexoesPorIp) return bad(res, 'Conexões demais deste endereço', 429);
+    if (!fluxos.has(store.id)) fluxos.set(store.id, new Set());
+    const set = fluxos.get(store.id);
+    if (set.size >= LIMITES.conexoesPorEmpresa) return bad(res, 'Vitrine lotada agora: tente de novo em instantes', 503);
+    res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders?.();
+    res.write('retry: 5000\n\n');
+    const f = { res, ip };
+    set.add(f);
+    porIp.set(ip, (porIp.get(ip) || 0) + 1);
+    let fechado = false;
+    const sair = () => {
+      if (fechado) return; fechado = true;
+      set.delete(f);
+      const n = (porIp.get(ip) || 1) - 1;
+      if (n > 0) porIp.set(ip, n); else porIp.delete(ip);
+    };
+    req.on('close', sair);
+    res.on('close', sair);
+  });
 }
