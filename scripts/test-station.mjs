@@ -106,6 +106,8 @@ const recusa = (b) => { try { est.validarEvento(b); return false; } catch { retu
 check('valida: tipo inválido é recusado', recusa({ v: 1, tipo: 'apagar_tudo' }) && recusa({ v: 1, tipo: 'tarefa_concluida' }));
 check('valida: texto com mais de 120 caracteres é recusado', recusa({ v: 1, nivel: 'detalhe', tipo: 'commit', commit: { assunto: 'x'.repeat(121) } }));
 check('valida: caractere de controle é recusado', recusa({ v: 1, nivel: 'detalhe', tipo: 'lendo', detalhe: 'a\nb' }));
+check('valida: controle de direção do texto (U+202E e afins) é recusado', recusa({ v: 1, nivel: 'detalhe', tipo: 'commit', commit: { assunto: 'fix: a\u202Eb' } }) && recusa({ v: 1, nivel: 'detalhe', tipo: 'lendo', detalhe: 'x\u2066y' }));
+check('hook: troca controle de direção por espaço (o servidor não recusa o commit)', hook.reduzir({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'detalhe', { commit: { assunto: 'fix: a\u202Eb', arquivos: [] } }).every((e) => { try { est.validarEvento(e); return true; } catch { return false; } }));
 check('valida: nível desconhecido é recusado', recusa({ v: 1, nivel: 'tudo', tipo: 'lendo' }));
 const semDetalhe = est.validarEvento({ v: 1, nivel: 'atividade', tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm', arquivos: 3, mais: 120, menos: 30, assunto: 'segredo', repo: 'r' }, detalhe: 'x', extra: 'y' });
 check('valida: fora do detalhe, assunto, repo e detalhe são descartados', !JSON.stringify(semDetalhe).includes('segredo') && !('detalhe' in semDetalhe) && !('extra' in semDetalhe) && !('repo' in semDetalhe.commit));
@@ -186,6 +188,119 @@ est.varrer(t0 + 16 * 60_000);
 check('15 minutos sem evento → desliga', est.estacaoAoVivo(store, 'ana') === null && avisos.some((m) => m.type === 'estacao' && m.id === 'ana' && m.estacao === null));
 await post(tokAna, { v: 1, tipo: 'sessao_fim' });
 check('sessão encerrada → estação nula', est.estacaoAoVivo(store, 'ana') === null);
+
+// "sessao_inicio" repetido com a estação já ligada (o --ligar da skill e o SessionStart; /clear, /compact e resume
+// também disparam SessionStart) não conta outra sessão nem repete o efeito de ligar.
+const sessoesAntes = store.state.estacoes.ana.sessoes;
+avisos.length = 0;
+await post(tokAna, { v: 1, tipo: 'sessao_inicio' });
+await post(tokAna, { v: 1, tipo: 'sessao_inicio', historico: { docs: 40 } });
+const inicios = avisos.filter((m) => m.type === 'estacao' && m.id === 'ana');
+check('sessao_inicio repetido conta uma sessão só', store.state.estacoes.ana.sessoes === sessoesAntes + 1);
+check('sessao_inicio repetido não repete o efeito de ligar (vira "ativo") e o histórico ainda vale', inicios.length === 2 && inicios[0].ev?.tipo === 'sessao_inicio' && inicios[1].ev?.tipo === 'ativo' && inicios[1].estacao?.kind === 'ativo' && store.state.estacoes.ana.commits.docs === 40);
+await post(tokAna, { v: 1, tipo: 'sessao_fim' });
+
+// ---------------- 7. o hook como processo: estado local, pasta de dados, rede ----------------
+const { spawnSync, spawn } = await import('node:child_process');
+const http = await import('node:http');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-teste-hook-'));
+// O plugin instalado como o Claude Code instala: <plugins>/cache/<marketplace>/<plugin>/<versão>/hooks/estacao.mjs,
+// e a pasta de dados que ele dá ao hook: <plugins>/data/<plugin>-<marketplace>.
+const plugins = path.join(tmp, 'claude', 'plugins');
+const hookInstalado = path.join(plugins, 'cache', 'mkt-teste', 'iaorg', '0.2.0', 'hooks', 'estacao.mjs');
+fs.mkdirSync(path.dirname(hookInstalado), { recursive: true });
+fs.copyFileSync(new URL('../plugins/iaorg/hooks/estacao.mjs', import.meta.url), hookInstalado);
+const dadosReais = path.join(plugins, 'data', 'iaorg-mkt-teste');
+const registro = path.join(tmp, 'registro.jsonl');
+const envBase = { PATH: process.env.PATH, HOME: path.join(tmp, 'home'), CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), IAORG_ESTACAO_REGISTRO: registro };
+const lerRegistro = () => (fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const limparRegistro = () => fs.rmSync(registro, { force: true });
+const cli = (args, env = {}) => spawnSync(process.execPath, [hookInstalado, ...args], { env: { ...envBase, ...env }, encoding: 'utf8', timeout: 15_000 });
+const rodarHook = (entrada, env = {}) => spawnSync(process.execPath, [hookInstalado], { input: JSON.stringify(entrada), env: { ...envBase, CLAUDE_PLUGIN_DATA: dadosReais, ...env }, cwd: tmp, encoding: 'utf8', timeout: 15_000 });
+const PEDIDO = { hook_event_name: 'UserPromptSubmit', prompt: 'SEGREDO-PEDIDO', cwd: tmp };
+const viuPedido = () => lerRegistro().some((r) => (r.enviado || r.ev)?.tipo === 'pedido' || (r.enviado || r.ev)?.tipo === 'ativo');
+
+// a) a skill sem a troca de ${CLAUDE_PLUGIN_DATA} (o bash deixa vazio, ou o texto chega literal) e o hook com a pasta de verdade
+for (const dados of ['--dados=', '--dados=${CLAUDE_PLUGIN_DATA}']) {
+  fs.rmSync(plugins.replace(/plugins$/, ''), { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(hookInstalado), { recursive: true });
+  fs.copyFileSync(new URL('../plugins/iaorg/hooks/estacao.mjs', import.meta.url), hookInstalado);
+  const l = cli(['--ligar', dados]);
+  limparRegistro();
+  const h = rodarHook(PEDIDO);
+  check(`skill sem a troca (${dados}) e hook com CLAUDE_PLUGIN_DATA: a estação liga`, l.status === 0 && h.status === 0 && viuPedido());
+  check(`skill sem a troca (${dados}): grava na pasta de dados que o Claude Code dá ao plugin`, fs.existsSync(path.join(dadosReais, 'estacao.json')) && !fs.existsSync(path.join(plugins, 'data', 'iaorg-iaorg')));
+}
+check('pasta de dados deduzida da instalação = <plugins>/data/<plugin>-<marketplace>', hook.pastaDeduzida(hookInstalado) === dadosReais && hook.pastaDeduzida('/repo/plugins/iaorg/hooks/estacao.mjs') === null);
+// b) com a troca: a skill e o hook usam a mesma pasta
+fs.rmSync(path.join(tmp, 'claude'), { recursive: true, force: true });
+fs.mkdirSync(path.dirname(hookInstalado), { recursive: true });
+fs.copyFileSync(new URL('../plugins/iaorg/hooks/estacao.mjs', import.meta.url), hookInstalado);
+cli(['--ligar', `--dados=${dadosReais}`]);
+limparRegistro();
+rodarHook(PEDIDO);
+check('skill com a troca e hook: a estação liga', viuPedido());
+// c) desligar vale na hora, venha de onde vier a pasta
+cli(['--desligar', '--dados=']);
+limparRegistro();
+rodarHook(PEDIDO);
+check('desligar pela skill sem a troca: o hook para de mandar', !viuPedido());
+
+// d) estado local estragado ou escrito à mão nunca liga a estação nem a deixa mais falante
+const decisao = path.join(dadosReais, 'estacao.json');
+const comEstado = (conteudo) => { fs.mkdirSync(dadosReais, { recursive: true }); fs.writeFileSync(decisao, conteudo); limparRegistro(); return rodarHook(PEDIDO); };
+for (const ruim of ['{"ligada":"false"}', '{"ligada":1}', '[true]', 'null', '{"ligada":tru']) {
+  const h = comEstado(ruim);
+  check(`estado ${ruim}: desligada, sem saída, código 0`, h.status === 0 && !h.stdout && !h.stderr && !viuPedido());
+}
+comEstado('{"ligada":true,"nivel":"tudo"}');
+check('nível desconhecido no estado: manda só presença ("ativo")', lerRegistro().some((r) => r.ev?.tipo === 'ativo') && !lerRegistro().some((r) => r.ev?.tipo === 'pedido'));
+const h1 = comEstado('{"ligada":true,"nivel":"atividade","ultimos":null,"historico":7}');
+check('estado antigo com campos estragados: segue funcionando', h1.status === 0 && viuPedido());
+
+// e) o hook nunca regrava a decisão da pessoa (antes regravava o arquivo inteiro e podia desfazer um "desligar")
+fs.writeFileSync(decisao, JSON.stringify({ ligada: true, nivel: 'atividade', decididoEm: 1 }));
+const antesHook = fs.readFileSync(decisao, 'utf8');
+rodarHook({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: '/x/y.js' }, cwd: tmp });
+check('o hook não regrava estacao.json (a decisão é só da skill)', fs.readFileSync(decisao, 'utf8') === antesHook);
+
+// f) rede: um prazo só de 2 s para todos os envios do evento, mesmo com o IAORG pendurado
+const pendurado = http.createServer(() => { /* nunca responde */ });
+await new Promise((ok) => pendurado.listen(0, '127.0.0.1', ok));
+const urlPendurado = `http://127.0.0.1:${pendurado.address().port}`;
+const t1 = Date.now();
+const hRede = await new Promise((ok) => {
+  const p = spawn(process.execPath, [hookInstalado], { env: { ...envBase, CLAUDE_PLUGIN_DATA: dadosReais, CLAUDE_PLUGIN_OPTION_IAORG_URL: urlPendurado, CLAUDE_PLUGIN_OPTION_IAORG_TOKEN: 'iaorg_' + 'z'.repeat(32) }, cwd: tmp });
+  let saida = '';
+  p.stdout.on('data', (c) => { saida += c; }); p.stderr.on('data', (c) => { saida += c; });
+  p.on('close', (status) => ok({ status, saida }));
+  p.stdin.end(JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git commit -m x; git push; gh pr create' }, cwd: tmp }));
+});
+const gasto = Date.now() - t1;
+pendurado.closeAllConnections?.(); pendurado.close();
+check(`três envios com o IAORG pendurado: no máximo 2 s de rede no total (${gasto} ms), código 0, sem saída`, gasto < 3500 && hRede.status === 0 && !hRede.saida);
+
+// g) ligar duas vezes só avisa o IAORG uma vez; o estado mostra o último envio do hook. Aqui o processo filho fala
+// com o servidor deste teste, então roda sem bloquear (spawnSync travaria o próprio servidor).
+const assincrono = (args, env, entrada) => new Promise((ok) => {
+  const p = spawn(process.execPath, [hookInstalado, ...args], { env: { ...envBase, ...env }, cwd: tmp });
+  let out = '';
+  p.stdout.on('data', (c) => { out += c; });
+  p.on('close', (status) => ok({ status, stdout: out }));
+  p.stdin.end(entrada ? JSON.stringify(entrada) : '');
+});
+fs.rmSync(dadosReais, { recursive: true, force: true });
+const envIaorg = { CLAUDE_PLUGIN_DATA: dadosReais, CLAUDE_PLUGIN_OPTION_IAORG_URL: base, CLAUDE_PLUGIN_OPTION_IAORG_TOKEN: tokBeto };
+limparRegistro();
+await assincrono(['--ligar'], envIaorg);
+await assincrono(['--ligar'], envIaorg);
+check('ligar duas vezes manda "sessao_inicio" uma vez só', lerRegistro().filter((r) => r.enviado?.tipo === 'sessao_inicio').length === 1 && lerRegistro().every((r) => r.status === 204));
+await assincrono([], envIaorg, PEDIDO);
+const estado = cli(['--estado'], { CLAUDE_PLUGIN_DATA: dadosReais });
+check('--estado mostra o último envio do hook (prova de que a skill e o hook leem a mesma pasta)', /Último envio ao IAORG: aceito/.test(estado.stdout));
+rodarHook(PEDIDO); // sem endereço nem token
+check('--estado diz "sem endereço ou token" quando o hook não tem com o que mandar', /Último envio ao IAORG: sem endereço ou token/.test(cli(['--estado'], { CLAUDE_PLUGIN_DATA: dadosReais }).stdout));
+fs.rmSync(tmp, { recursive: true, force: true });
 
 servidor.close();
 store.saveNow();

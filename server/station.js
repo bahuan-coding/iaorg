@@ -36,8 +36,10 @@ const LIMITE_POR_MINUTO = 90; // por pessoa, além do limite do token (120/min):
 // ---------------- validação (funções puras, testadas em scripts/test-station.mjs) ----------------
 class Recusa extends Error {}
 const recusa = (msg) => { throw new Recusa(msg); };
+// Controle, quebras de linha Unicode e controles de dire\u00e7\u00e3o do texto (U+202A\u2013202E, U+2066\u20132069), que disfar\u00e7am uma
+// linha do di\u00e1rio de obra mostrando o texto numa ordem diferente da real.
 // eslint-disable-next-line no-control-regex
-const CONTROLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const CONTROLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
 /** Texto curto e limpo: recusa (não corta) o que passa do limite, para o cliente saber que errou. */
 export function textoValido(v, campo) {
@@ -145,6 +147,11 @@ function anotarNoDiario(store, pessoa, ev) {
 /** Aplica um evento já validado. `deps.refresh` atualiza o retrato quando o arquétipo pode ter mudado. */
 export function aplicarEvento(store, pessoa, ev, deps = {}, agora = Date.now()) {
   const est = estadoDe(store, pessoa.id);
+  const k = chave(store, pessoa.id);
+  // Ligar é a passagem de desligada para ligada. "sessao_inicio" com a estação já ligada (o --ligar da skill logo
+  // depois do SessionStart, ou o SessionStart de /clear, /compact e resume) não conta outra sessão nem repete o
+  // efeito de ligar: vale como sinal de atividade.
+  if (ev.tipo === 'sessao_inicio' && vivas.get(k)?.on) ev = { ...ev, tipo: 'ativo' };
   est.nivel = ev.nivel;
   est.ultimoEm = agora;
   let arquetipoMudou = false;
@@ -157,7 +164,6 @@ export function aplicarEvento(store, pessoa, ev, deps = {}, agora = Date.now()) 
   if (ev.tipo === 'commit') { est.commits[ev.commit.tipo] = (est.commits[ev.commit.tipo] || 0) + 1; arquetipoMudou = true; }
   store.save();
 
-  const k = chave(store, pessoa.id);
   const pub = eventoPublico(ev);
   if (ev.tipo === 'sessao_fim') { desligar(store, pessoa.id, pub); }
   else {

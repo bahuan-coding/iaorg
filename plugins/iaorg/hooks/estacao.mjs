@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 export const NIVEIS = ['presenca', 'atividade', 'detalhe'];
 const FREQUENTES = ['lendo', 'buscando', 'editando', 'terminal', 'web', 'ativo'];
@@ -93,9 +93,9 @@ export function tiposDoEvento(e) {
   return [];
 }
 
-// Texto curto e sem caracteres de controle (o servidor recusa o que passar de 120).
+// Texto curto e sem caracteres de controle nem de dire\u00e7\u00e3o do texto (o servidor recusa esses e o que passar de 120).
 // eslint-disable-next-line no-control-regex
-const curto = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').trim().slice(0, 120);
+const curto = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 120);
 
 /**
  * Monta o que sai da máquina, por lista do que pode.
@@ -164,23 +164,68 @@ export function lerHistorico(cwd) {
 }
 
 // ---------------- estado local ----------------
-function pastaDeDados() {
-  const arg = process.argv.find((a) => a.startsWith('--dados='));
-  // a skill passa ${CLAUDE_PLUGIN_DATA}; se ele não foi trocado pelo caminho, cai para o padrão abaixo
-  if (arg && arg.length > 8 && !arg.includes('$') && path.isAbsolute(arg.slice(8))) return arg.slice(8);
-  if (process.env.CLAUDE_PLUGIN_DATA) return process.env.CLAUDE_PLUGIN_DATA;
-  // Mesma pasta que o Claude Code usa para iaorg@iaorg, para a linha de comando achar o estado do hook.
-  return path.join(os.homedir(), '.claude', 'plugins', 'data', 'iaorg-iaorg');
+// Dois arquivos, cada um com um único dono, para um nunca desfazer o outro:
+//  - estacao.json: a decisão da pessoa ({ ligada, nivel, decididoEm }). Só a linha de comando (a skill) grava.
+//  - estacao-uso.json: o que o hook lembra ({ ultimos, historico, ultimoEnvio }). Só o hook grava.
+// (Antes o hook regravava o arquivo inteiro e podia trazer "ligada" de volta logo depois de a pessoa desligar.)
+//
+// A pasta é a de dados do plugin, a que o Claude Code dá ao hook em CLAUDE_PLUGIN_DATA: <plugins>/data/<plugin>-<marketplace>.
+// A skill passa a mesma em --dados (o Claude Code troca ${CLAUDE_PLUGIN_DATA} no texto da skill). Para não depender
+// dessa troca, a pasta também é deduzida de onde este arquivo está instalado, a decisão é gravada em todas as pastas
+// conhecidas e quem lê fica com a decisão mais recente. Estado estragado ou escrito à mão fica desligado.
+const ARQ_DECISAO = 'estacao.json';
+const ARQ_USO = 'estacao-uso.json';
+const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+const absoluta = (d) => typeof d === 'string' && d !== '' && !d.includes('$') && path.isAbsolute(d);
+
+/** Pasta de dados que o Claude Code dá a este plugin, deduzida de <plugins>/cache/<marketplace>/<plugin>/<versão>/hooks/estacao.mjs. */
+export function pastaDeduzida(arquivo) {
+  const p = path.resolve(arquivo).split(path.sep);
+  const i = p.lastIndexOf('cache');
+  if (i < 1 || p.length !== i + 6 || p[i + 4] !== 'hooks') return null;
+  return path.join(p.slice(0, i).join(path.sep) || path.sep, 'data', `${p[i + 2]}@${p[i + 1]}`.replace(/[^a-zA-Z0-9\-_]/g, '-'));
 }
-const arquivoEstado = () => path.join(pastaDeDados(), 'estacao.json');
-function lerEstado() {
-  try { return { ligada: false, nivel: 'atividade', ultimos: {}, historico: {}, ...JSON.parse(fs.readFileSync(arquivoEstado(), 'utf8')) }; } catch { return { ligada: false, nivel: 'atividade', ultimos: {}, historico: {} }; }
+const pastaAntiga = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'plugins', 'data', 'iaorg-iaorg');
+function pastasConhecidas() {
+  const arg = process.argv.find((a) => a.startsWith('--dados='))?.slice(8);
+  let aqui = null;
+  try { aqui = pastaDeduzida(fileURLToPath(import.meta.url)); } catch { /* fora da instalação do Claude Code */ }
+  return [...new Set([arg, process.env.CLAUDE_PLUGIN_DATA, aqui].filter(absoluta).map((d) => path.resolve(d)))];
 }
-function gravarEstado(st) {
-  fs.mkdirSync(pastaDeDados(), { recursive: true });
-  const tmp = `${arquivoEstado()}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(st, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, arquivoEstado());
+const pastasParaGravar = () => { const l = pastasConhecidas(); return l.length ? l : [pastaAntiga()]; };
+const pastasParaLer = () => [...new Set([...pastasConhecidas(), pastaAntiga()])];
+
+/** A decisão, sempre válida: só `ligada: true` liga; nível desconhecido vira o que menos manda. */
+export function normalizarDecisao(bruto) {
+  const o = obj(bruto);
+  return {
+    ligada: o.ligada === true,
+    nivel: o.nivel == null ? 'atividade' : NIVEIS.includes(o.nivel) ? o.nivel : 'presenca',
+    decididoEm: Number.isFinite(o.decididoEm) ? o.decididoEm : 0,
+  };
+}
+const lerJson = (arquivo) => { try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return undefined; } };
+/** A decisão mais recente entre as pastas conhecidas: { decisao, pasta }. */
+function lerDecisao() {
+  let melhor = null;
+  for (const pasta of pastasParaLer()) {
+    const bruto = lerJson(path.join(pasta, ARQ_DECISAO));
+    if (bruto === undefined) continue;
+    const decisao = normalizarDecisao(bruto);
+    if (!melhor || decisao.decididoEm > melhor.decisao.decididoEm) melhor = { decisao, pasta };
+  }
+  return melhor || { decisao: normalizarDecisao({}), pasta: pastasParaGravar()[0] };
+}
+function lerUso(pasta) {
+  const o = obj(lerJson(path.join(pasta, ARQ_USO)));
+  const e = obj(o.ultimoEnvio);
+  return { ultimos: obj(o.ultimos), historico: obj(o.historico), ultimoEnvio: Number.isFinite(e.em) ? { em: e.em, status: e.status } : null };
+}
+function gravarJson(arquivo, dado) {
+  fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  const tmp = `${arquivo}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(dado, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, arquivo);
 }
 
 // ---------------- rede ----------------
@@ -193,18 +238,21 @@ function registrar(obj) {
   try { fs.appendFileSync(f, `${JSON.stringify({ em: Date.now(), ...obj })}\n`); } catch { /* sem registro, segue */ }
 }
 
-async function enviar(ev) {
+/** Manda um evento. `prazo` é um AbortSignal único para todos os envios da vez: a rede nunca passa de 2 s no total. */
+async function enviar(ev, prazo) {
   const { url, token } = opcoes();
-  if (!/^https?:\/\//.test(url) || !/^iaorg_/.test(token)) { registrar({ pulado: 'sem endereço ou token', ev }); return null; }
+  if (!/^https?:\/\//.test(url) || !/^iaorg_/.test(token)) { registrar({ pulado: 'sem endereço ou token', ev }); return 'sem endereço ou token'; }
   try {
     const r = await fetch(`${url}/api/estacao/evento`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify(ev), signal: AbortSignal.timeout(REDE_MS),
+      body: JSON.stringify(ev), signal: prazo,
     });
     registrar({ enviado: ev, status: r.status });
     return r.status;
-  } catch (e) { registrar({ enviado: ev, status: null, erro: e.name }); return null; }
+  } catch (e) { registrar({ enviado: ev, status: null, erro: e.name }); return 'sem resposta'; }
 }
+const descreverEnvio = (s) => (s === 204 ? 'aceito' : s === 401 ? 'token inválido ou revogado' : s === 403 ? 'recusado (estação pausada no IAORG ou desligada na empresa)'
+  : s === 429 ? 'eventos demais em pouco tempo' : s === 'sem endereço ou token' ? 'sem endereço ou token' : Number.isInteger(s) ? `o IAORG respondeu ${s}` : 'sem resposta do IAORG (endereço errado ou fora do ar)');
 
 // ---------------- modo hook ----------------
 function lerEntrada() {
@@ -220,13 +268,14 @@ function lerEntrada() {
 }
 
 async function comoHook() {
-  const st = lerEstado();
-  if (!st.ligada) return; // desligada: nada é lido além disto, nada sai
+  const { decisao, pasta } = lerDecisao();
+  if (!decisao.ligada) return; // desligada: nada é lido além disto, nada sai
   let entrada;
   try { entrada = JSON.parse(await lerEntrada()); } catch { return; }
-  const nivel = NIVEIS.includes(st.nivel) ? st.nivel : 'atividade';
+  const nivel = decisao.nivel;
   const bases = tiposDoEvento(entrada);
   if (!bases.length) return;
+  const st = lerUso(pasta);
   const cwd = typeof entrada.cwd === 'string' && entrada.cwd ? entrada.cwd : process.cwd();
   const raiz = nivel === 'presenca' ? null : raizDoRepo(cwd);
   const extras = {};
@@ -252,33 +301,48 @@ async function comoHook() {
     }
     enviar_.push(ev);
   }
-  try { gravarEstado(st); } catch { /* sem disco gravável: segue sem o espaçamento */ }
-  for (const ev of enviar_) await enviar(ev);
+  const arqUso = path.join(pasta, ARQ_USO);
+  try { gravarJson(arqUso, st); } catch { /* sem disco gravável: segue sem o espaçamento */ }
+  if (!enviar_.length) return;
+  const prazo = AbortSignal.timeout(REDE_MS); // um prazo só para todos os envios desta vez
+  let status = null;
+  for (const ev of enviar_) status = await enviar(ev, prazo);
+  // Só o resultado (código ou "sem resposta"): serve para /iaorg:estacao estado mostrar que a estação chega ao IAORG.
+  try { gravarJson(arqUso, { ...lerUso(pasta), ultimoEnvio: { em: Date.now(), status } }); } catch { /* segue */ }
 }
 
 // ---------------- linha de comando ----------------
 async function comoComando(args) {
-  const st = lerEstado();
+  const { decisao, pasta } = lerDecisao();
+  const nova = { ...decisao };
   const nivelArg = args.find((a) => a.startsWith('--nivel='))?.slice(8);
   if (nivelArg != null) {
     if (!NIVEIS.includes(nivelArg)) { console.log(`Nível desconhecido: ${nivelArg}. Use presenca, atividade ou detalhe.`); return; }
-    st.nivel = nivelArg;
+    nova.nivel = nivelArg;
   }
   const liga = args.includes('--ligar');
   const desliga = args.includes('--desligar');
-  if (liga) st.ligada = true;
-  if (desliga) st.ligada = false;
-  gravarEstado(st);
-  const { url, token } = opcoes();
-  // Ligar e desligar avisam o IAORG na hora quando o endereço e o token estão à mão (no hook sempre estão).
-  if (desliga) await enviar({ v: 1, nivel: st.nivel, tipo: 'sessao_fim' });
-  if (liga) await enviar({ v: 1, nivel: st.nivel, tipo: 'sessao_inicio' });
+  if (liga) nova.ligada = true;
+  if (desliga) nova.ligada = false;
+  let gravadas = [];
+  if (liga || desliga || nivelArg != null) {
+    nova.decididoEm = Date.now();
+    for (const p of pastasParaGravar()) { try { gravarJson(path.join(p, ARQ_DECISAO), nova); gravadas.push(p); } catch { /* tenta as outras */ } }
+    if (!gravadas.length) { console.log(`ATENÇÃO: não consegui gravar o estado local em ${pastasParaGravar().join(', ')}. Nada mudou: a estação continua ${decisao.ligada ? 'LIGADA' : 'desligada'}.`); return; }
+  }
+  const final = gravadas.length ? nova : decisao;
+  // Avisa o IAORG na hora só quando a estação muda de fato (e só se o endereço e o token estiverem à mão: na skill,
+  // em geral não estão, e o aviso sai no próximo evento do hook, que sempre os tem).
+  if (decisao.ligada && !final.ligada) await enviar({ v: 1, nivel: final.nivel, tipo: 'sessao_fim' }, AbortSignal.timeout(REDE_MS));
+  if (!decisao.ligada && final.ligada) await enviar({ v: 1, nivel: final.nivel, tipo: 'sessao_inicio' }, AbortSignal.timeout(REDE_MS));
+  const uso = pastasParaLer().map(lerUso).filter((u) => u.ultimoEnvio).sort((a, b) => b.ultimoEnvio.em - a.ultimoEnvio.em)[0];
   const linhas = [
-    `Estação: ${st.ligada ? 'LIGADA' : 'desligada'}`,
-    `Nível: ${st.nivel}`,
-    `Estado local: ${arquivoEstado()}`,
+    `Estação: ${final.ligada ? 'LIGADA' : 'desligada'}`,
+    `Nível: ${final.nivel}`,
+    `Estado local: ${path.join(gravadas[0] || pasta, ARQ_DECISAO)}`,
+    uso ? `Último envio ao IAORG: ${descreverEnvio(uso.ultimoEnvio.status)} (${new Date(uso.ultimoEnvio.em).toLocaleString('pt-BR')})`
+      : 'Último envio ao IAORG: nenhum ainda. O primeiro sai no próximo pedido ao Claude.',
   ];
-  if (url || token) linhas.push(`IAORG: ${url || '(sem endereço)'} ${token ? '(token configurado)' : '(sem token)'}`);
   console.log(linhas.join('\n'));
 }
 

@@ -577,6 +577,8 @@ mountVitrine(app, { requireCompany, need, refresh, bad, wrap });
 
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return bad(res, `Arquivo grande demais: o limite é ${Math.round((err.limit || 5242880) / 1048576)} MB.`, 413);
+  // JSON malformado é erro de quem chamou, não do servidor (e não merece pilha no log)
+  if (err.type === 'entity.parse.failed') return bad(res, 'JSON inválido no corpo da requisição.', 400);
   console.error('[api]', err);
   bad(res, err.message || 'Erro interno', 500);
 });

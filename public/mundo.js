@@ -66,7 +66,8 @@ function aplicar(id, ev) {
   if (!a || !ev?.tipo) return;
   estado.eventos++;
   (estado.vistos ||= {})[ev.tipo] = (estado.vistos[ev.tipo] || 0) + 1; // a câmera (scripts/foto-mundo.mjs --ate=commit) espera por isto
-  if (a.kind === 'human') {
+  // Só os eventos da estação mexem na estação: tarefa concluída ou bloqueada não "liga" ninguém.
+  if (a.kind === 'human' && !['tarefa_concluida', 'tarefa_bloqueada', 'reuniao'].includes(ev.tipo)) {
     if (ev.tipo === 'sessao_fim') office.setStation(id, null);
     else office.setStation(id, { on: true, kind: ev.tipo, label: rotulo(ev) });
   }

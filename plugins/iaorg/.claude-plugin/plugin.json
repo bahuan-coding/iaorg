@@ -9,6 +9,7 @@
   },
   "homepage": "https://github.com/leandrolima123/iaorg#plugin-para-o-claude-code",
   "repository": "https://github.com/leandrolima123/iaorg",
+  "privacyPolicyUrl": "https://github.com/leandrolima123/iaorg/blob/main/docs/estacao/CONTRATO.md#1-o-que-sai-da-m%C3%A1quina-de-quem-liga-a-esta%C3%A7%C3%A3o",
   "license": "MIT",
   "keywords": [
     "iaorg",

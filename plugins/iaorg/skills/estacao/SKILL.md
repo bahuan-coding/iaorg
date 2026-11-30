@@ -26,4 +26,4 @@ Depois, explique em três linhas, com estas palavras:
 
 Níveis: `presenca` (só ligada, ativa ou parada), `atividade` (padrão) e `detalhe`.
 
-Se a saída disser "sem endereço ou token" ou a estação não aparecer no escritório, use a skill `/iaorg:conectar`: a estação usa o mesmo endereço e o mesmo token do plugin. Nunca peça o token na conversa.
+A linha "Último envio ao IAORG" mostra o que aconteceu no último evento que o hook mandou (os hooks usam o endereço e o token do plugin; este comando, em geral, não os vê). Se ela disser "sem endereço ou token", "token inválido ou revogado" ou "sem resposta do IAORG", use a skill `/iaorg:conectar`. Se disser "recusado", a estação está pausada na Minha mesa do IAORG ou desligada na empresa. Nunca peça o token na conversa.

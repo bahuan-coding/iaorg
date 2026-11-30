@@ -4,6 +4,7 @@
 // Regra de ouro: tudo o que sai daqui para fora é montado campo a campo, por lista do que pode.
 // Nenhum objeto interno é copiado (nada de `...`); aviso que a vitrine não conhece é descartado.
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { APP_SECRET } from './secrets.js';
 import { allCompanies, getCompany } from './companies.js';
 import { hub, runtimeFor, snapshotHooks } from './engine.js';
@@ -64,17 +65,27 @@ const visivel = (store, id) => visiveis(store).find((a) => a.id === id) || null;
 
 const statusPublico = (s) => (STATUS_OK.has(s) ? s : 'idle');
 
+// "Primeiro nome" só quando parece nome de gente: letras (com acento), apóstrofo e hífen. Quem entrou sem nome no
+// Keycloak tem como nome o login ou o e-mail (server/auth.js); isso, ou qualquer coisa com @, número ou sinal, cai
+// para a classe. Lista do que pode, não do que não pode.
+const NOME_RE = /^\p{L}[\p{L}\p{M}'’-]{0,29}$/u;
+const primeiroNome = (nome) => { const p = limpaTexto(String(nome || '').trim().split(/\s+/)[0], 30); return NOME_RE.test(p) ? p : ''; };
+
 function estacaoPublica(kind) {
   if (!TIPOS_ESTACAO.has(kind) || kind === 'sessao_fim') return null;
   return { on: true, kind, label: ROTULO_ESTACAO[kind] };
 }
 
+// Personagens e acessórios do catálogo (public/avatars.js: CHARACTERS e PART_LABEL). O que a pessoa escreve no
+// próprio visual (até 30 letras, server/index.js) não sai como texto: fora da lista, fica vazio.
+const PERSONAGENS = new Set(['knight', 'barbarian', 'mage', 'rogue', 'rogue_hooded', 'ranger', 'skeleton_warrior', 'skeleton_rogue', 'skeleton_mage', 'skeleton_minion']);
+const ACESSORIOS = new Set(['Helmet', 'HelmetVisor', 'Cape', 'Hat', 'BearHat', 'Quiver', 'Mask', 'Cloak', 'Hood']);
 function lookPublico(l) {
   if (!l || typeof l !== 'object') return null;
   const parts = {};
-  for (const [k, v] of Object.entries(l.parts && typeof l.parts === 'object' ? l.parts : {}).slice(0, 12)) if (/^[A-Za-z]{2,20}$/.test(k)) parts[k] = v === true;
+  for (const [k, v] of Object.entries(l.parts && typeof l.parts === 'object' ? l.parts : {}).slice(0, 12)) if (ACESSORIOS.has(k)) parts[k] = v === true;
   return {
-    char: /^[\w-]{1,30}$/.test(l.char || '') ? l.char : '',
+    char: PERSONAGENS.has(l.char) ? l.char : '',
     parts,
     outfit: l.outfit === 'agent' || COR_RE.test(l.outfit || '') ? l.outfit : '',
     item: ['mug', 'book'].includes(l.item) ? l.item : '',
@@ -107,8 +118,8 @@ export function retratoPublico(store, ctx = {}) {
     const arq = humano ? arquetipoPublico(arquetipoDe(est[a.id]?.commits || {})) : null;
     const vivo = humano && comEstacao ? (() => { try { return ctx.estacao?.(a) || null; } catch { return null; } })() : null;
     const estacao = vivo && vivo.on === true ? estacaoPublica(vivo.kind) : null;
-    const primeiro = limpaTexto(String(a.name || '').split(/\s+/)[0], 30);
-    const nome = cfg.nomes === 'primeiro' ? primeiro || (humano ? 'Pessoa' : 'Agente de IA') : humano ? arq?.titulo || 'Aprendiz' : 'Agente de IA';
+    const classe = humano ? arq?.titulo || 'Aprendiz' : 'Agente de IA';
+    const nome = cfg.nomes === 'primeiro' ? primeiroNome(a.name) || classe : classe;
     let online = true;
     if (humano) { try { online = !!ctx.online?.(a) || !!estacao; } catch { online = !!estacao; } }
     let status = 'idle';
@@ -191,15 +202,37 @@ function ctxDe(store) {
   };
 }
 
-// IP de quem chama: atrás de um proxy local (rede privada), vale o último salto do X-Forwarded-For.
+// IP de quem chama: atrás de um proxy local (rede privada), vale o último salto do X-Forwarded-For, e só se for um IP
+// (texto qualquer no cabeçalho não vira chave dos mapas). IPv6 conta pelo prefixo /64: quem tem um tem 2^64 deles.
 const PRIVADO = /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)|^::1$|^f[cd][0-9a-f]{2}:/i;
-function ipDe(req) {
+function chaveIp(ip) {
+  const s = String(ip || '').replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+  if (net.isIPv4(s)) return s;
+  if (!net.isIPv6(s)) return 'desconhecido';
+  const [a, b = ''] = s.toLowerCase().split('::');
+  const esq = a ? a.split(':') : [];
+  const dir = b ? b.split(':') : [];
+  const grupos = (l) => l.reduce((n, g) => n + (g.includes('.') ? 2 : 1), 0);
+  const todos = s.includes('::') ? [...esq, ...Array(Math.max(0, 8 - grupos(esq) - grupos(dir))).fill('0'), ...dir] : esq;
+  return `${todos.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
+}
+export function ipDe(req) {
   const sock = req.socket?.remoteAddress || '';
-  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
-  return PRIVADO.test(sock) && xff.length ? xff[xff.length - 1] : sock || 'desconhecido';
+  const xff = String(req.headers?.['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ultimo = xff[xff.length - 1];
+  return chaveIp(PRIVADO.test(sock) && ultimo && net.isIP(ultimo) ? ultimo : sock);
 }
 
-export const LIMITES = { porMinuto: 60, conexoesPorIp: 5, conexoesPorEmpresa: 200, batimentoMs: 25_000, atualizarMs: 10_000 };
+// ipsNaJanela: teto de endereços diferentes no mapa do limite por minuto (cheio, endereço novo espera a janela virar).
+// conexoesTotal: teto de fluxos abertos somando todas as empresas (cada um é um socket). bufferMaximo: quem não lê o
+// fluxo e acumula mais que isto em memória é desligado.
+export const LIMITES = { porMinuto: 60, conexoesPorIp: 5, conexoesPorEmpresa: 200, conexoesTotal: 1000, ipsNaJanela: 20_000, bufferMaximo: 256 * 1024, batimentoMs: 25_000, atualizarMs: 10_000 };
+
+/** Escreve uma linha no fluxo; se o cliente não está lendo (buffer acima do teto), desliga em vez de acumular. */
+export function escreverFluxo(res, linha) {
+  if (res.writableLength > LIMITES.bufferMaximo) { try { res.destroy(); } catch { /* já fechado */ } return false; }
+  try { res.write(linha); return true; } catch { return false; }
+}
 
 export function mountVitrine(app, deps) {
   const { requireCompany, need, refresh, bad, wrap } = deps;
@@ -217,6 +250,7 @@ export function mountVitrine(app, deps) {
     const ip = ipDe(req);
     const agora = Date.now();
     let c = consultas.get(ip);
+    if (!c && consultas.size >= LIMITES.ipsNaJanela) { res.set('Retry-After', '60'); return bad(res, 'Muitas consultas: tente de novo em um minuto', 429); }
     if (!c || c.ate < agora) { c = { n: 0, ate: agora + 60_000 }; consultas.set(ip, c); }
     if (++c.n > LIMITES.porMinuto) { res.set('Retry-After', String(Math.ceil((c.ate - agora) / 1000))); return bad(res, 'Muitas consultas: tente de novo em um minuto', 429); }
     req.ipVitrine = ip;
@@ -225,8 +259,9 @@ export function mountVitrine(app, deps) {
 
   const enviar = (companyId, dado) => {
     const linha = `data: ${JSON.stringify(dado)}\n\n`;
-    for (const f of fluxos.get(companyId) || []) { try { f.res.write(linha); } catch { /* fecha no 'close' */ } }
+    for (const f of fluxos.get(companyId) || []) escreverFluxo(f.res, linha);
   };
+  const abertas = () => { let n = 0; for (const set of fluxos.values()) n += set.size; return n; };
   const fecharTodos = (companyId) => { for (const f of [...(fluxos.get(companyId) || [])]) { try { f.res.end(); } catch { /* já fechado */ } } };
 
   // "atualizar" só quando o retrato público mudou de fato, e no máximo um a cada 10 s por empresa.
@@ -262,7 +297,7 @@ export function mountVitrine(app, deps) {
     enviar(companyId, ev);
   });
 
-  const batimento = setInterval(() => { for (const set of fluxos.values()) for (const f of set) { try { f.res.write(': batimento\n\n'); } catch { /* fecha no 'close' */ } } }, LIMITES.batimentoMs);
+  const batimento = setInterval(() => { for (const set of fluxos.values()) for (const f of [...set]) escreverFluxo(f.res, ': batimento\n\n'); }, LIMITES.batimentoMs);
   batimento.unref?.();
 
   // ---------------- administração ----------------
@@ -327,7 +362,7 @@ export function mountVitrine(app, deps) {
     if ((porIp.get(ip) || 0) >= LIMITES.conexoesPorIp) return bad(res, 'Conexões demais deste endereço', 429);
     if (!fluxos.has(store.id)) fluxos.set(store.id, new Set());
     const set = fluxos.get(store.id);
-    if (set.size >= LIMITES.conexoesPorEmpresa) return bad(res, 'Vitrine lotada agora: tente de novo em instantes', 503);
+    if (set.size >= LIMITES.conexoesPorEmpresa || abertas() >= LIMITES.conexoesTotal) return bad(res, 'Vitrine lotada agora: tente de novo em instantes', 503);
     res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders?.();
     res.write('retry: 5000\n\n');

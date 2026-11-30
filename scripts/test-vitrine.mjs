@@ -84,12 +84,28 @@ check('estação com tipo desconhecido é descartada', r1.agentes[1].estacao ===
 check('status fora da lista vira idle', r1.agentes[2].status === 'idle' && r1.agentes[0].status === 'working');
 check('cor inválida trocada pela padrão', r1.agentes[1].cor === '#3b3c39');
 check('look saneado (sem chave nem valor estranho)', JSON.stringify(r1.agentes[0].look) === '{"char":"knight","parts":{"Hat":true},"outfit":"","item":"","scale":1.15}');
+{ // look: personagem e acessórios só da lista do catálogo (public/avatars.js), nunca texto livre
+  const m = A.getAgent('mariana'); const antes = m.look;
+  m.look = { char: 'Projeto_Fenix_demissoes', parts: { Hat: true, Demissoes: true }, outfit: '#123456', item: 'mug', scale: 1 };
+  const lk = V.retratoPublico(A, ctx).agentes[0].look;
+  check('look: personagem e acessório fora do catálogo não saem', lk.char === '' && JSON.stringify(lk.parts) === '{"Hat":true}' && lk.outfit === '#123456');
+  m.look = antes;
+}
 check('arquétipo calculado dos commits, sem números', r1.agentes[0].arquetipo.id === 'guardiao' && !('total' in r1.agentes[0].arquetipo) && !('fatias' in r1.agentes[0].arquetipo));
 check('objetivo: só o texto público e o progresso (1 de 3)', r1.objetivo.titulo === 'Lançar o app' && r1.objetivo.progresso === 0.33);
 check('mundo da vitrine', r1.mundo === 'biblioteca-arcana');
 A.company.settings.vitrine.nomes = 'primeiro';
 const rp = JSON.stringify(V.retratoPublico(A, ctx));
 check('nomes "primeiro": só o primeiro nome', rp.includes('"Mariana"') && rp.includes('"Lucas"') && !/Albuquerque|Teixeira|Fonseca|Quintela/.test(rp));
+// O nome de quem entrou sem nome no Keycloak é o e-mail (server/auth.js); "primeiro" não pode publicá-lo.
+const nomeBeatriz = A.getAgent('beatriz').name;
+for (const nomeRuim of ['beatriz.q@acme-secreta.com.br', '<img/src=x/onerror=alert(1)>', 'bquintela1987']) {
+  A.getAgent('beatriz').name = nomeRuim;
+  const rr = V.retratoPublico(A, ctx);
+  const bea = rr.agentes.find((x) => x.id === V.idOpaco(A.id, 'beatriz'));
+  check(`nomes "primeiro": "${nomeRuim}" não sai (cai para a classe)`, !JSON.stringify(rr).includes(nomeRuim) && !JSON.stringify(rr).includes('acme-secreta') && bea?.nome === 'Aprendiz');
+}
+A.getAgent('beatriz').name = nomeBeatriz;
 A.company.settings.vitrine.nomes = 'classe';
 A.company.settings.estacoes = false;
 check('estações desligadas na empresa: nenhuma estação no retrato', V.retratoPublico(A, ctx).agentes.every((a) => a.estacao === null));
@@ -205,6 +221,28 @@ check('ligar sem endereço é recusado', (await pedir('PUT', '/api/vitrine', { l
 let limitou = false;
 for (let i = 0; i < 70 && !limitou; i++) limitou = (await fetch(`${base}/api/vitrine/acme-teste`)).status === 429;
 check('acima de 60 consultas por minuto: 429', limitou);
+
+// ---------------- abuso: chave do limite, mapas e conexões ----------------
+const reqFalso = (sock, xff) => ({ socket: { remoteAddress: sock }, headers: xff ? { 'x-forwarded-for': xff } : {} });
+check('X-Forwarded-For que não é IP não vira chave do limite', V.ipDe(reqFalso('127.0.0.1', 'x'.repeat(5000))) === '127.0.0.1' && V.ipDe(reqFalso('10.0.0.2', '1.2.3.4, <script>')) === '10.0.0.2');
+check('X-Forwarded-For só vale vindo da rede privada (o proxy)', V.ipDe(reqFalso('203.0.113.9', '1.1.1.1')) === '203.0.113.9' && V.ipDe(reqFalso('127.0.0.1', '9.9.9.9, 1.1.1.1')) === '1.1.1.1');
+check('IPv6 conta pelo prefixo /64 (quem tem um IPv6 tem 2^64 deles)', V.ipDe(reqFalso('2001:db8:1:2::9')) === V.ipDe(reqFalso('2001:db8:1:2:ffff:1:2:3')) && V.ipDe(reqFalso('2001:db8:1:2::9')) !== V.ipDe(reqFalso('2001:db8:1:3::9')) && V.ipDe(reqFalso('::ffff:198.51.100.7')) === '198.51.100.7');
+let v6limitou = false;
+for (let i = 0; i < 70 && !v6limitou; i++) v6limitou = (await fetch(`${base}/api/vitrine/acme-teste`, { headers: { 'x-forwarded-for': `2001:db8:aa:bb::${(i + 1).toString(16)}` } })).status === 429;
+check('70 consultas de endereços IPv6 diferentes do mesmo /64: 429', v6limitou);
+const ipsAntes = V.LIMITES.ipsNaJanela;
+V.LIMITES.ipsNaJanela = 1;
+check('mapa de endereços cheio: endereço novo recebe 429 (a memória não cresce sem limite)', (await fetch(`${base}/api/vitrine/acme-teste`, { headers: { 'x-forwarded-for': '198.51.100.200' } })).status === 429);
+V.LIMITES.ipsNaJanela = ipsAntes;
+await pedir('PUT', '/api/vitrine', { ligada: true, slug: 'acme-teste' });
+const totalAntes = V.LIMITES.conexoesTotal;
+V.LIMITES.conexoesTotal = 0;
+check('teto global de conexões de eventos (todas as empresas): 503', (await fetch(`${base}/api/vitrine/acme-teste/eventos`, { headers: { 'x-forwarded-for': '198.51.100.201' } })).status === 503);
+V.LIMITES.conexoesTotal = totalAntes;
+const lento = { writableLength: 10 * 1024 * 1024, destruido: false, destroy() { this.destruido = true; }, write() { throw new Error('não devia escrever'); } };
+check('quem não lê o fluxo (buffer acima do teto) é desligado', V.escreverFluxo(lento, 'data: x\n\n') === false && lento.destruido);
+const normal = { writableLength: 0, escrito: '', destroy() {}, write(l) { this.escrito += l; return true; } };
+check('fluxo normal recebe a linha', V.escreverFluxo(normal, 'data: y\n\n') === true && normal.escrito === 'data: y\n\n');
 
 for (const x of extras) x.r.destroy();
 req.destroy();

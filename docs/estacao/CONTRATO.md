@@ -17,7 +17,14 @@ O plugin do Claude Code (`plugins/iaorg/hooks/`) transforma cada evento do Claud
 
 Nunca sai, em nível nenhum: o texto do pedido ao Claude, o conteúdo de arquivos, a saída de comandos, caminhos completos, variáveis de ambiente.
 
-A estação começa **desligada**. Liga com `/iaorg:estacao ligar` na máquina da pessoa e desliga com `/iaorg:estacao desligar`. O estado local fica em `${CLAUDE_PLUGIN_DATA}/estacao.json`.
+A estação começa **desligada**. Liga com `/iaorg:estacao ligar` na máquina da pessoa e desliga com `/iaorg:estacao desligar`.
+
+O estado local fica na pasta de dados do plugin, a que o Claude Code dá ao hook em `CLAUDE_PLUGIN_DATA` (`<plugins>/data/<plugin>-<marketplace>`), em dois arquivos com um dono cada, para um nunca desfazer o outro:
+
+- `estacao.json`: a decisão da pessoa (`{ ligada, nivel, decididoEm }`). Só a linha de comando da skill grava. Só `ligada: true` liga; arquivo estragado ou escrito à mão fica desligado, e nível desconhecido vira `presenca`.
+- `estacao-uso.json`: o que o hook lembra (`ultimos`, `historico` e `ultimoEnvio`, que é só o código da última resposta). Só o hook grava.
+
+A skill passa a pasta em `--dados="${CLAUDE_PLUGIN_DATA}"` (o Claude Code troca a variável no texto da skill; conferido no código do Claude Code 2.1.330). Para não depender dessa troca, a pasta também é deduzida de onde o hook está instalado (`<plugins>/cache/<marketplace>/<plugin>/<versão>/hooks/`), a decisão é gravada em todas as pastas conhecidas e quem lê fica com a decisão mais recente (`decididoEm`). `/iaorg:estacao estado` mostra o último envio do hook, o que prova que a skill e o hook leem a mesma pasta.
 
 ### Do evento do Claude Code para o evento do IAORG
 
@@ -38,7 +45,7 @@ A estação começa **desligada**. Liga com `/iaorg:estacao ligar` na máquina d
 | `Stop` | `ocioso` |
 | `SessionEnd` | `sessao_fim` |
 
-Os hooks rodam com `"async": true`, têm limite de 2 segundos de rede, nunca escrevem na saída e sempre terminam com código 0: a estação nunca atrasa nem quebra a sessão de quem trabalha. Eventos frequentes (`lendo`, `buscando`, `editando`, `terminal`, `web`) saem no máximo um a cada 2 segundos por tipo. No nível `presenca`, toda atividade vira `ativo`.
+Os hooks rodam com `"async": true`, têm um prazo único de 2 segundos de rede para todos os envios de um evento (um comando com commit, push e PR não passa disso), nunca escrevem na saída e sempre terminam com código 0: a estação nunca atrasa nem quebra a sessão de quem trabalha. Eventos frequentes (`lendo`, `buscando`, `editando`, `terminal`, `web`) saem no máximo um a cada 2 segundos por tipo. No nível `presenca`, toda atividade vira `ativo`.
 
 Os valores do plugin chegam ao hook como `CLAUDE_PLUGIN_OPTION_IAORG_URL` e `CLAUDE_PLUGIN_OPTION_IAORG_TOKEN`.
 
@@ -55,7 +62,8 @@ Autenticação: `Authorization: Bearer iaorg_…` (o token pessoal de sempre, de
 ```
 
 - `tipo` fora da lista do contrato dos mundos (mais `ativo`) é recusado com 400.
-- Números são limitados; textos têm no máximo 120 caracteres, sem caracteres de controle; `assunto`, `repo` e `detalhe` só são guardados se `nivel` for `detalhe`.
+- Números são limitados; textos têm no máximo 120 caracteres, sem caracteres de controle nem de direção do texto (U+202A–202E, U+2066–2069); `assunto`, `repo` e `detalhe` só são guardados se `nivel` for `detalhe`.
+- `sessao_inicio` só conta sessão e só sai como `sessao_inicio` quando a estação passa de desligada para ligada. Com a estação já ligada (o `--ligar` da skill logo depois do `SessionStart`, ou o `SessionStart` de `/clear`, `/compact` e `resume`), vale como `ativo`; o `historico` que vier junto vale do mesmo jeito.
 - Respostas: `204` aceito; `401` token inválido; `403` estações desligadas na empresa ou pausada pela pessoa; `429` excesso de chamadas.
 
 ### Estado
@@ -95,16 +103,20 @@ Configuração em `company.settings`: `mundo` (o mundo do escritório interno), 
 O saneamento é por **lista do que pode**, nunca por lista do que não pode:
 
 - `id`: código opaco, derivado do id real com HMAC e o segredo do servidor. Estável, mas não reversível.
-- `nome`: com `nomes: "classe"` (padrão), o título do arquétipo para pessoas e "Agente de IA" para agentes; com `nomes: "primeiro"`, o primeiro nome.
+- `nome`: com `nomes: "classe"` (padrão), o título do arquétipo para pessoas e "Agente de IA" para agentes; com `nomes: "primeiro"`, o primeiro nome, só se parecer nome (letras, apóstrofo e hífen): quem entrou sem nome no Keycloak tem como nome o login ou o e-mail, e isso cai para a classe.
+- `look`: personagem e acessórios só do catálogo (`public/avatars.js`); o resto sai vazio.
 - Pessoas com `vitrine: false` não aparecem.
 - `status`: só `idle`, `thinking`, `working`, `meeting`, `presenting`, `online`, `away`. Sem balão, sem "com quem".
 - `estacao.label`: texto de uma tabela fixa, nunca texto livre.
 - `objetivo.progresso`: tarefas concluídas sobre o total do objetivo atual. `objetivo.titulo`: só o texto que o dono escreveu em `vitrine.objetivoPublico`, ou vazio.
 - Eventos em tempo real: `{ tipo: "agente", id, status }`, `{ tipo: "estacao", id, ev: { tipo, ok, commit: { tipo, tamanho } } }`, `{ tipo: "evento", id, ev: { tipo: "tarefa_concluida" | "tarefa_bloqueada" } }` e `{ tipo: "atualizar" }`.
-- Limites: 60 consultas por minuto por IP, 5 conexões de eventos por IP e 200 por empresa, `Cache-Control: no-store`.
+- Limites: 60 consultas por minuto por IP, 5 conexões de eventos por IP, 200 por empresa e 1000 no total, `Cache-Control: no-store`. IPv6 conta pelo prefixo /64. O `X-Forwarded-For` só vale quando quem conecta é da rede privada (o proxy) e o último salto é um IP. O mapa do limite guarda no máximo 20 mil endereços por minuto (cheio, endereço novo recebe 429). Quem não lê o fluxo e acumula mais de 256 KB é desligado.
+- Limite conhecido: atrás de um proxy na rede privada que não acrescenta o próprio `X-Forwarded-For` (ou com o Docker Desktop, em que todo acesso chega de um IP privado), o último salto vem de quem chama e o limite por IP pode ser contornado; os tetos por empresa, total e do mapa continuam valendo. Em produção, o proxy precisa acrescentar o IP de quem chama ao `X-Forwarded-For`.
 
 O cliente da vitrine já existe em `public/mundo.js` (função `vitrine`).
 
 ## 4. Testes
 
-`scripts/test-station.mjs` (sem rede) cobre: a redução de cada evento do Claude Code nos três níveis, a classificação de commit, as recusas do `POST`, e o saneamento do retrato público com uma empresa de teste cheia de texto sensível, conferindo que nenhum trecho sensível aparece na resposta.
+`scripts/test-station.mjs` (sem rede externa) cobre: a redução de cada evento do Claude Code nos três níveis, a classificação de commit, as recusas do `POST`, o `sessao_inicio` repetido, e o hook como processo instalado como o Claude Code instala: a pasta de dados com e sem a troca de `${CLAUDE_PLUGIN_DATA}`, estado estragado, o hook que nunca regrava a decisão, o prazo único de 2 s com o IAORG pendurado e o último envio em `estado`.
+
+`scripts/test-vitrine.mjs` cobre o saneamento do retrato público e dos eventos com uma empresa de teste cheia de texto sensível (inclusive nome que é e-mail), as rotas, e os limites contra abuso (`X-Forwarded-For`, IPv6 /64, mapa cheio, teto global, cliente que não lê).
