@@ -1,8 +1,8 @@
 {
   "name": "iaorg",
   "displayName": "IAORG",
-  "version": "0.1.0",
-  "description": "Conecta o Claude Code ao IAORG por MCP: contrate agentes, crie tarefas, leia conversas, aprove envios e acompanhe a obra da sua empresa.",
+  "version": "0.2.0",
+  "description": "Conecta o Claude Code ao IAORG por MCP (contrate agentes, crie tarefas, leia conversas, aprove envios, acompanhe a obra) e, se você ligar, a estação ao vivo: o seu personagem trabalha junto no escritório 3D.",
   "author": {
     "name": "IAORG",
     "url": "https://github.com/leandrolima123/iaorg"
@@ -10,7 +10,14 @@
   "homepage": "https://github.com/leandrolima123/iaorg#plugin-para-o-claude-code",
   "repository": "https://github.com/leandrolima123/iaorg",
   "license": "MIT",
-  "keywords": ["iaorg", "mcp", "agentes", "multi-agent", "organograma"],
+  "keywords": [
+    "iaorg",
+    "mcp",
+    "agentes",
+    "multi-agent",
+    "organograma",
+    "estacao"
+  ],
   "userConfig": {
     "iaorg_url": {
       "type": "string",
