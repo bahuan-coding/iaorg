@@ -1,6 +1,6 @@
 # Retomar daqui
 
-Estado em 30/11/2026, 20h45. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
+Estado em 30/11/2026, 20h55. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
 
 ## Onde está tudo
 
@@ -28,22 +28,20 @@ Os testes `scripts/test-station.mjs` e `scripts/test-vitrine.mjs` passam, e os 7
 - Gravado depois: correções do motor (`a938b0f`: etiqueta sem classe repetida, balão só quando a atividade muda, câmera com `--v`, `--ate` e `--js`), a seção 14 do `README.md`, os testes novos no CI e as fotos de registro em `docs/chegada/fotos/`.
 - **Ponta a ponta conferida às 20h15:** empresa de demonstração, servidor real, o simulador da estação com commits de verdade (10 eventos, todos 204) e três pessoas trabalhando ao vivo pela API. A vitrine recebeu só código opaco, tipo de evento e, no commit, tipo e tamanho. O Claude Code de linha de comando desta máquina não está logado (`claude auth status`), então uma sessão real com modelo não rodou; o validador oficial (`claude plugin validate plugins/iaorg`) aprova o plugin e reconhece os 7 hooks.
 
-## O que estava rodando às 20h45 (conta gtempaccount, 5 pontos)
+## Estado às 20h55 (conta gtempaccount com 1 ponto)
 
-- **Biblioteca Arcana do zero** (Opus, esforço máximo): `public/worlds/biblioteca-arcana.js` e `docs/mundos/estudos/biblioteca-arcana.md`. Fotos em `/tmp/claude-1000/fotos/biblioteca-arcana/`.
-- **Auditoria da estação e da vitrine** (Opus, esforço máximo): pode mexer em `server/station.js`, `server/vitrine.js`, `plugins/iaorg/**`, `public/mundos-ui.js`, `scripts/test-station.mjs`, `scripts/test-vitrine.mjs`, `scripts/simular-estacao.mjs`, `scripts/empresa-demo.mjs`, `docs/estacao/CONTRATO.md`.
-- **Estudos escritos dos outros mundos** (Sonnet): `docs/mundos/estudos/<id>.md` de catedral, arena, ilhas, salão e posto; e a conferência do estudo da cidadela.
-
-Se a conta caiu no meio: conferir cada arquivo acima (`node --check`, os testes, as fotos) e gravar o que passar. Relançar o que faltar com o mesmo pedido, acrescido de "o arquivo já existe; continue a partir dele".
+- **Gravado depois das 20h45:** os estudos escritos de cinco mundos (`c429e45`), a auditoria da estação e da vitrine com nove achados corrigidos e testados (`b4c43c5`), e o desenho novo pedido pelo André às 20h50 ("quero que minha atividade dê o entretenimento, que meus prompts sirvam de alimento para as animações"): [`../mundos/SEU-JEITO.md`](../mundos/SEU-JEITO.md), com os pedidos prontos das duas equipes em [`PROXIMAS-EQUIPES.md`](PROXIMAS-EQUIPES.md).
+- **Ainda rodando:** a Biblioteca Arcana do zero (`public/worlds/biblioteca-arcana.js` e `docs/mundos/estudos/biblioteca-arcana.md`). Se a conta acabou antes, o arquivo pode estar incompleto: `node --check` e as três fotos; se passar, gravar; se não, relançar com "o arquivo já existe; continue a partir dele".
 
 ## O que falta, em ordem
 
-1. Receber as três entregas acima, conferir e gravar.
-2. **Refazer a foto da vitrine ao vivo** depois da auditoria: `node scripts/demo-ao-vivo.mjs --foto=docs/chegada/fotos/vitrine-ao-vivo.png` (depois, converter para JPG).
-3. **Conferir a tabela do README (seção 14.1)** contra os estudos escritos: o que cada mundo faz no commit e no objetivo.
-4. **Segunda rodada de direção de arte nos seis mundos** (uma equipe por mundo, Opus), com o pedido e a lista de `docs/mundos/DIRECAO-DE-ARTE.md`.
-5. **Prova com uma sessão real do Claude Code:** precisa do Claude Code de linha de comando logado nesta máquina (decisão registrada para o André).
-6. `fila-indiana fim iaorg "<resultado>"` e fazer o que a saída mandar.
+1. Receber a Biblioteca Arcana, conferir com fotos, gravar e enviar.
+2. **Disparar as duas equipes de `PROXIMAS-EQUIPES.md`** em paralelo (cliente e hook/servidor): o pedido vira feitiço, o comitê é convocado, torcida, crônica, ficha do personagem, câmera de diretor e gestos.
+3. Conferir com fotos (`--cena=feitico` em três mundos) e a vitrine ao vivo (`node scripts/demo-ao-vivo.mjs --foto=<arquivo>`), gravar e enviar.
+4. Auditoria independente da assinatura do pedido.
+5. Segunda rodada de direção de arte nos sete mundos (`docs/mundos/DIRECAO-DE-ARTE.md`), julgando também o feitiço e o conselho.
+6. Prova com uma sessão real do Claude Code: depende do login da linha de comando (decisão registrada para o André).
+7. `fila-indiana fim iaorg "<resultado>"` e fazer o que a saída mandar.
 
 ## Como conferir o que já existe
 
