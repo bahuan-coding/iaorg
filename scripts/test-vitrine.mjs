@@ -31,7 +31,7 @@ function montar(id, nomeEmpresa, slug) {
   const store = createCompany(id, nomeEmpresa);
   const s = store.state;
   Object.assign(store.company, { description: 'Projeto Fênix: Plano de demissões', mission: 'Missão interna', context: 'Contexto estratégico; conta 1234-5' });
-  store.company.settings.vitrine = { ligada: true, slug, mundo: 'biblioteca-arcana', nomes: 'classe', objetivoPublico: 'Lançar o app' };
+  store.company.settings.vitrine = { ligada: true, slug, mundo: 'arena-das-tres-rotas', nomes: 'classe', objetivoPublico: 'Lançar o app' };
   s.agents.push(
     { id: 'mariana', kind: 'human', name: 'Mariana Albuquerque Teixeira', email: 'mariana@acme-secreta.com.br', appRole: 'owner', role: 'CEO do Projeto Fênix', userSub: 'sub-mariana', color: '#1f6b4a', look: { char: 'knight', parts: { Hat: true, 'segredos-clientes.csv': true }, outfit: 'javascript:alert(1)', item: 'Banco Fictício', scale: 9 } },
     { id: 'roberto', kind: 'human', name: 'Roberto Pinheiro Lacerda', appRole: 'member', role: 'cliente VIP Zeta', userSub: 'sub-roberto', color: '#2e5e8c' },
@@ -93,7 +93,7 @@ check('look saneado (sem chave nem valor estranho)', JSON.stringify(r1.agentes[0
 }
 check('arquétipo calculado dos commits, sem números', r1.agentes[0].arquetipo.id === 'guardiao' && !('total' in r1.agentes[0].arquetipo) && !('fatias' in r1.agentes[0].arquetipo));
 check('objetivo: só o texto público e o progresso (1 de 3)', r1.objetivo.titulo === 'Lançar o app' && r1.objetivo.progresso === 0.33);
-check('mundo da vitrine', r1.mundo === 'biblioteca-arcana');
+check('mundo da vitrine', r1.mundo === 'arena-das-tres-rotas');
 A.company.settings.vitrine.nomes = 'primeiro';
 const rp = JSON.stringify(V.retratoPublico(A, ctx));
 check('nomes "primeiro": só o primeiro nome', rp.includes('"Mariana"') && rp.includes('"Lucas"') && !/Albuquerque|Teixeira|Fonseca|Quintela/.test(rp));

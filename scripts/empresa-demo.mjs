@@ -16,7 +16,7 @@ const store = createCompany(ID, 'Oficina Demo');
 Object.assign(store.company, {
   segment: 'Software', description: 'Empresa de demonstração do IAORG (dados fictícios).', onboardingStep: 'done',
 });
-store.company.settings.vitrine = { ligada: true, slug: 'demo', mundo: 'biblioteca-arcana', nomes: 'classe', objetivoPublico: 'Lançar a versão 2' };
+store.company.settings.vitrine = { ligada: true, slug: 'demo', mundo: 'arena-das-tres-rotas', nomes: 'classe', objetivoPublico: 'Lançar a versão 2' };
 
 const pessoas = [
   { id: 'dono', name: 'Ana Souza', role: 'Fundadora', appRole: 'owner', color: '#c4673a' },
