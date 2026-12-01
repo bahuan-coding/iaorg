@@ -28,6 +28,20 @@ Os testes `scripts/test-station.mjs` e `scripts/test-vitrine.mjs` passam, e os 7
 - Gravado depois: correções do motor (`a938b0f`: etiqueta sem classe repetida, balão só quando a atividade muda, câmera com `--v`, `--ate` e `--js`), a seção 14 do `README.md`, os testes novos no CI e as fotos de registro em `docs/chegada/fotos/`.
 - **Ponta a ponta conferida às 20h15:** empresa de demonstração, servidor real, o simulador da estação com commits de verdade (10 eventos, todos 204) e três pessoas trabalhando ao vivo pela API. A vitrine recebeu só código opaco, tipo de evento e, no commit, tipo e tamanho. O Claude Code de linha de comando desta máquina não está logado (`claude auth status`), então uma sessão real com modelo não rodou; o validador oficial (`claude plugin validate plugins/iaorg`) aprova o plugin e reconhece os 7 hooks.
 
+## DIREÇÃO NOVA DO ANDRÉ (30/11, por volta das 22h): vale por cima de tudo o que está abaixo
+
+Ele viu a versão pública e reprovou: "ficou um lixo… nunca mais suba assim… não precisamos ter pressa, prefiro qualidade".
+
+- **O site público está fechado** (`mundos/portao.json`, `aberto: false`: publica só uma página vazia). **Só reabre com o OK dele, depois de ele ver.** Nada vai ao ar antes disso.
+- **"Esse é o único mapa que presta"**: a Arena das Três Rotas. "Faça com mais detalhe, reprograme tudo."
+- "O modelo do escritório é um lixo" e "o tipo de interação é um lixo, só conversa". Pode refazer a engine e o que o Leandro fez.
+- "Quero nossa história contada e acompanhada pela internet real": a história real da empresa no mapa, seguida ao vivo.
+- Uma história que **determina e controla os movimentos**, para assistir por alguns minutos.
+- Os heads têm equipes, a equipe vota a nota, **mínimo 9,5**, senão refaz.
+- **A fila antiga de equipes (abaixo) está cancelada.** O que ficou pela metade na pasta de trabalho não deve ser retomado sem reler esta direção. A espinha de dados (estação, vitrine, ponte) continua valendo.
+
+Próximo passo: o jogo passa a ser um mundo só, a Arena, ocupando a tela inteira, sem a plataforma do escritório. Antes de construir: a resposta do André sobre usar modelos prontos de licença livre (pacotes KayKit) para ter detalhe de verdade.
+
 ## Estado às 21h35 (conta paycubed; janela de 5 horas em 51%)
 
 **No ar:**
