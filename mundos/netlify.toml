@@ -4,6 +4,8 @@
 [build]
   command = "npm --prefix .. ci --omit=dev --no-audit --no-fund && node build.mjs"
   publish = "dist"
+  # só publica de novo quando muda algo que o site usa (commit só de documento não gasta build)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../public ../package-lock.json"
 
 [build.environment]
   NODE_VERSION = "22"

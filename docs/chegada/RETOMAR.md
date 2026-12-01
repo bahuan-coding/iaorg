@@ -1,6 +1,6 @@
 # Retomar daqui
 
-Estado em 30/11/2026, 20h55. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
+Estado em 30/11/2026, 21h35. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
 
 ## Onde está tudo
 
@@ -28,20 +28,41 @@ Os testes `scripts/test-station.mjs` e `scripts/test-vitrine.mjs` passam, e os 7
 - Gravado depois: correções do motor (`a938b0f`: etiqueta sem classe repetida, balão só quando a atividade muda, câmera com `--v`, `--ate` e `--js`), a seção 14 do `README.md`, os testes novos no CI e as fotos de registro em `docs/chegada/fotos/`.
 - **Ponta a ponta conferida às 20h15:** empresa de demonstração, servidor real, o simulador da estação com commits de verdade (10 eventos, todos 204) e três pessoas trabalhando ao vivo pela API. A vitrine recebeu só código opaco, tipo de evento e, no commit, tipo e tamanho. O Claude Code de linha de comando desta máquina não está logado (`claude auth status`), então uma sessão real com modelo não rodou; o validador oficial (`claude plugin validate plugins/iaorg`) aprova o plugin e reconhece os 7 hooks.
 
-## Estado às 20h55 (conta gtempaccount com 1 ponto)
+## Estado às 21h35 (conta paycubed; janela de 5 horas em 51%)
 
-- **Gravado depois das 20h45:** os estudos escritos de cinco mundos (`c429e45`), a auditoria da estação e da vitrine com nove achados corrigidos e testados (`b4c43c5`), e o desenho novo pedido pelo André às 20h50 ("quero que minha atividade dê o entretenimento, que meus prompts sirvam de alimento para as animações"): [`../mundos/SEU-JEITO.md`](../mundos/SEU-JEITO.md), com os pedidos prontos das duas equipes em [`PROXIMAS-EQUIPES.md`](PROXIMAS-EQUIPES.md).
-- **Ainda rodando:** a Biblioteca Arcana do zero (`public/worlds/biblioteca-arcana.js` e `docs/mundos/estudos/biblioteca-arcana.md`). Se a conta acabou antes, o arquivo pode estar incompleto: `node --check` e as três fotos; se passar, gravar; se não, relançar com "o arquivo já existe; continue a partir dele".
+**No ar:**
+- **Pública:** `https://iaorg-mundos.netlify.app`, publicada por Git a partir do fork `bahuan-coding/iaorg` (remoto `bahuan`), ramo `feat/mundos-e-estacao-ao-vivo`, pasta base `mundos/`. Site Netlify `iaorg-mundos`, id `1cad471c-f2b6-45b0-b87e-639fcffd6fd6`, na equipe pessoal. Fora dos buscadores (`noindex`). Enviar sempre para os dois remotos: `git push origin` e `git push bahuan`.
+- **Interna:** contêineres `iaorg-interna` (aplicativo em `127.0.0.1:3900`, Keycloak em `127.0.0.1:8981`), a partir da cópia limpa em `/hd/home/obra/iaorg-interna`. **Ainda não conferida de ponta a ponta:** a equipe foi parada no meio.
 
-## O que falta, em ordem
+**Gravado:** a visão do RPG, o comitê de heads, as interfaces e o pedido de cada equipe (`docs/rpg/`), o motor preparado com observadores, a fonte da vitrine com dois transportes, o esqueleto do site público e a estimativa de custo (`docs/chegada/CUSTOS.md`).
 
-1. Receber a Biblioteca Arcana, conferir com fotos, gravar e enviar.
-2. **Disparar as duas equipes de `PROXIMAS-EQUIPES.md`** em paralelo (cliente e hook/servidor): o pedido vira feitiço, o comitê é convocado, torcida, crônica, ficha do personagem, câmera de diretor e gestos.
-3. Conferir com fotos (`--cena=feitico` em três mundos) e a vitrine ao vivo (`node scripts/demo-ao-vivo.mjs --foto=<arquivo>`), gravar e enviar.
-4. Auditoria independente da assinatura do pedido.
-5. Segunda rodada de direção de arte nos sete mundos (`docs/mundos/DIRECAO-DE-ARTE.md`), julgando também o feitiço e o conselho.
-6. Prova com uma sessão real do Claude Code: depende do login da linha de comando (decisão registrada para o André).
-7. `fila-indiana fim iaorg "<resultado>"` e fazer o que a saída mandar.
+**O que aconteceu com as equipes:** às 21h25 quinze equipes foram disparadas em paralelo (ordem das 21h). Em dez minutos a janela de 5 horas foi de 15% para 41%, o `claude-ritmo` mandou segurar e a ordem mais recente do André é **fila indiana no IAORG**. As quinze foram paradas às 21h32. Nada se perdeu: o que escreveram está na pasta de trabalho, sem gravar no git.
+
+**Arquivos pela metade na pasta de trabalho (não gravar antes de a equipe terminar):**
+- Estação: `plugins/iaorg/hooks/estacao.mjs`, `server/station.js`, `server/vitrine.js`, `public/assinatura.js` (o `scripts/test-vitrine.mjs` falha em duas conferências enquanto isso);
+- Sistemas de RPG: `public/rpg.js`, `server/rpg.js`, `scripts/test-rpg.mjs`;
+- Som: `public/som/motor.js`, `public/som/teoria.js`;
+- Narrativa: `public/narrativa/index.js`;
+- Encenação: `public/worlds/kit.js`;
+- Mundos: `public/worlds/ilhas-de-artilharia.js`, `public/worlds/posto-orbital.js`;
+- Interna: `docker-compose.interna.yml`, `scripts/interna.sh`.
+
+## O que falta, em ordem (uma equipe por vez)
+
+Antes de cada uma: `claude-ritmo`. Se disser SEGURE, rodar `claude-ritmo --esperar iaorg` em segundo plano e só continuar quando ele terminar. Cada equipe tem o pedido em `docs/rpg/equipes/<nome>.md`; o disparo é um agente Opus com "leia `docs/rpg/equipes/LEIA.md` e `docs/rpg/equipes/<nome>.md`; os seus arquivos já existem pela metade, continue a partir deles". Ao terminar: conferir (testes, fotos), gravar, enviar aos dois remotos.
+
+1. **No ar, interna** (`interna.md`): terminar a ponta a ponta com o usuário de teste e as fotos do escritório logado.
+2. **Estação** (`estacao.md`): a assinatura do pedido, o comitê, os gestos, a torcida.
+3. **Encenação** (`encenacao.md`): feitiço, conselho, criatura, nível, torcida, modos leve e pesado.
+4. **Interface de Jogo** (`interface.md`): grupo, missões, crônica, ficha, todas as interações; o celular.
+5. **Trilha Sonora e Som** (`som.md`).
+6. **Sistemas de RPG** (`sistemas.md`).
+7. **Narrativa** (`narrativa.md`).
+8. **No ar, pública** (`publica.md`): a ponte e a carga leve (hoje 6,2 MB até o primeiro mundo; a meta é 2,5 MB).
+9. **Biblioteca Arcana** (`biblioteca-arcana.md`), do zero.
+10. **Os seis mundos** (`mundos.md`), um por vez.
+11. **Rodada 1 do comitê de heads** (`docs/rpg/COMITE.md`), em Fable, e as correções pelas menores notas.
+12. Prova com uma sessão real do Claude Code (depende do login da linha de comando) e a mensagem ao Leandro (depende do "pode enviar" do André).
 
 ## Como conferir o que já existe
 
