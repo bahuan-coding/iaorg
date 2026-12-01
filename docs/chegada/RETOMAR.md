@@ -1,6 +1,19 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 15h45 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 16h35 (vale por cima do resto deste arquivo)
+
+- **A partida simulada está na tela** (`/arena.html`): a página abre com a partida de demonstração (cinco heróis, 7 min 12 s, Núcleo caindo de dia). Elenco: rodada 2 gravada em `6a582ac`, pré-voto 7,5. O André recebeu dois vídeos (15h40 e 16h32); o último é `/hd/home/obra/iaorg-apoio/fotos/arena/sim2/partida-simulada-v3-leve.mp4`.
+- **Rodando (se a sessão cair, disparar de novo com o mesmo pedido):** elenco, rodada 3 (Opus; [`../arena/equipes/elenco-rodada-3.md`](../arena/equipes/elenco-rodada-3.md)); vídeo esperado em `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/partida-simulada-v4-leve.mp4`: **mandar ao André quando sair**.
+- **Fila, uma equipe por vez (a janela de 5 horas estava em 48% às 16h30 e vira às 19h30):**
+  1. partida, rodada 5 (Opus, só Node; [`../arena/equipes/partida-rodada-5.md`](../arena/equipes/partida-rodada-5.md)): a versão 3 das regras vira padrão. Rodada 4 gravada em `61934a9`, pré-voto 7,5.
+  2. júri da partida (Fable, só Node) e júri do elenco (Fable, fotografa: roda sozinho).
+  3. rodada 8 do mapa, pela metade ([`../arena/equipes/mapa-rodada-8.md`](../arena/equipes/mapa-rodada-8.md); não tocar nos arquivos emprestados ao elenco).
+  4. interface de espectador; depois dados (o trabalho real ao vivo) e história.
+- **Regra de máquina:** capturas uma por vez, por software, sem `--gpu`; só um time que abre navegador por vez.
+- **O servidor da pasta de trabalho cai junto com a sessão.** Subir de novo: `node scripts/mundo-dev.mjs` (porta 4173), em segundo plano.
+- O portão segue fechado. Nada público antes de o André ver.
+
+## Estado em 01/12/2026, 15h45
 
 - **A partida simulada está na tela** (`/arena.html`, commit `ca75b47`): ondas, heróis, torres que atiram e caem, o Guardião do rio, a queda do Núcleo, habilidades, registro de lances e câmera que acompanha. Pré-voto do elenco: 7,0. O André recebeu o vídeo às 15h40 (`/hd/home/obra/iaorg-apoio/fotos/arena/sim/partida-simulada-leve.mp4`).
 - **Rodando (se a sessão cair, disparar de novo com o mesmo pedido; o que está em disco vale):**
