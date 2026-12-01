@@ -1,7 +1,7 @@
 // Fotografa um mundo no Chrome sem tela, para conferir o cenário e os efeitos sem abrir o navegador.
 // Uso: node scripts/foto-mundo.mjs <mundo> [--cena=calmo|commit|eventos] [--espera=4000] [--saida=arquivo.png]
 //        [--zoom=1] [--alvo=x,z] [--n=10] [--largura=1600] [--altura=900] [--porta=4173] [--rotulos=1]
-//        [--v=<vitrine>] [--ate=<tipo de evento>] [--js=<expressão para imprimir antes da foto>]
+//        [--base=https://site-publicado] [--v=<vitrine>] [--ate=<tipo de evento>] [--js=<expressão para imprimir antes da foto>]
 //        [--antes=<expressão que roda assim que a página fica pronta, antes da --espera>]
 // --antes serve para disparar eventos à mão, por exemplo um feitiço:
 //   --antes='(() => { const m = window.__mundo, id = [...m.office.avatars.keys()][0]; m.aplicar(id, { tipo: "pedido", assinatura: { energia: 1, escala: "epica", intencao: "criar", rajada: 4 } }); })()'
@@ -21,7 +21,8 @@ if (!mundo) { console.error('Uso: node scripts/foto-mundo.mjs <mundo> [--cena=co
 const W = +op.largura || 1600, H = +op.altura || 900;
 const saida = path.resolve(op.saida || `foto-${mundo}-${op.cena || 'demo'}.png`);
 const qs = new URLSearchParams({ mundo, foto: op.rotulos === '0' ? '2' : '1', n: op.n || '10', ...(op.cena ? { cena: op.cena } : {}), ...(op.v ? { v: op.v } : {}), ...(op.zoom ? { zoom: op.zoom } : {}), ...(op.alvo ? { alvo: op.alvo } : {}) });
-const url = `http://127.0.0.1:${op.porta || 4173}/mundo.html?${qs}`;
+// --base=https://endereco fotografa um site já publicado (em vez do servidor local)
+const url = `${(op.base || `http://127.0.0.1:${op.porta || 4173}`).replace(/\/+$/, '')}/mundo.html?${qs}`;
 const chrome = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 if (!chrome) { console.error('Chrome não encontrado: defina CHROME_BIN.'); process.exit(2); }
 

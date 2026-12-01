@@ -26,6 +26,7 @@ scripts/demo-videos/
 
 # build e estado local do Netlify
 dist-netlify/
+mundos/dist/
 .netlify/
 
 # logs, temporários e pacotes
