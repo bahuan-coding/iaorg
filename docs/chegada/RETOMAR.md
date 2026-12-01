@@ -1,6 +1,14 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 06h28 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 09h50 (vale por cima do resto deste arquivo)
+
+- **Mapa:** cinco rodadas gravadas como "em obra" (a 4 em `5f1b73e`, a 5 em `7df9ec6`). Pré-voto da rodada 5: 9,0, com dois critérios segurando (luz e chão). O júri só votou a rodada 3 (8,5). Nenhuma passou.
+- **Diagnóstico da direção e pedido da rodada 6:** [`../arena/equipes/mapa-rodada-6.md`](../arena/equipes/mapa-rodada-6.md). Seis itens fechados: contraluz, Núcleos que mandam na cena, base adversária legível de dia, escarpa na moldura, passagens de pedra, folga do orçamento.
+- **Próximo passo:** `claude-ritmo iaorg`. Com LIBERADO, **um** agente Opus (`model: "opus"`, em segundo plano) com "leia `docs/arena/equipes/mapa-rodada-6.md` e entregue". Depois dele, o júri do mapa (um agente Fable, quatro olhos, `equipes/mapa-voto.md`), qualquer que seja o pré-voto. Depois: a entrada curta da `plataforma` (`AR-PUBL-009`), a segunda auditoria do conserto do roadmap e a equipe da `partida`.
+- Hoje a janela de 5 horas é dividida com Operação, Rails e RapidPay, e o IAORG reveza com o Vendabien em fatias de 30 minutos: um agente por vez.
+- O portão segue fechado. Nada público antes de o André ver.
+
+## Estado em 01/12/2026, 06h28
 
 - O jogo agora é a Arena. A direção está em [`../arena/DIRECAO.md`](../arena/DIRECAO.md); o roadmap vivo, com o estado de cada item e a fila, em [`../arena/ROADMAP.md`](../arena/ROADMAP.md); as equipes e o voto, em [`../arena/equipes/LEIA.md`](../arena/equipes/LEIA.md).
 - O mapa novo teve três rodadas, gravadas como "em obra" (`2c9596f` e `d866bdd`): pré-votos de 8,25, 8,8 e 9,15, contra 9,5. Nenhuma passou. **O próximo passo do mapa é chamar o júri** (`equipes/LEIA.md`, seção 7, item 1).
