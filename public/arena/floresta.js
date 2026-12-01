@@ -15,6 +15,7 @@ import { amostrar } from './terreno.js';
 import { semente, fbm, ruido } from './ruido.js';
 import { pecas, instanciar, materialDeles, materialBrasa, materialSeca, comVento, medir, coresDoModelo } from './modelos.js';
 import * as E from './especies.js';
+import { definirOrla } from './lod.js';
 
 const BLOCO = 44; // lado do bloco do mapa (a câmera próxima só desenha os blocos que vê; no modo pesado, um bloco só)
 // espécies dos pacotes prontos
@@ -48,6 +49,7 @@ const TINTA_ELES = ['#ffffff', '#ece6ee', '#ddd4e0', '#f2e6e0'];
 
 export async function criarFloresta({ campos, altura, pesado }) {
   const g = new THREE.Group(); g.name = 'floresta';
+  definirOrla(campos, { BORDA, LARG_ROTA }); // rodada 6: a contraluz acende só nas copas da orla (lod.js)
   const r = semente(7);
   const ocupado = []; // círculos onde nada nasce (construções, covas, clareiras)
   for (const t of TORRES) ocupado.push([t.pos[0], t.pos[1], t.tier === 4 ? 6 : 5]);

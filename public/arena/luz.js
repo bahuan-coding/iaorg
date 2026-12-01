@@ -86,7 +86,11 @@ export function criarLuz({ cena, renderer, pesado }) {
     ceu.uNoiteM.value = estado.noite;
     // contraluz dourado nas copas (lod.js): só com o sol baixo
     contraluz.uSolMundo.value.copy(dirSol);
-    contraluz.uContraluz.value.set('#ffb04a').multiplyScalar(dourado * 1.9 * dia); // (rodada 5: a mesma força, com a borda mais larga e o banho fraco em lod.js)
+    // (rodada 6: laranja em vez de ouro, e só nas copas da orla, lod.js; no miolo, uFrio devolve à folha o verde
+    // das 14h: tira o amarelo que o sol #ffc27a põe no verde e escurece um pouco)
+    contraluz.uContraluz.value.set('#ff7430').multiplyScalar(dourado * 2.3 * dia);
+    const fr = dourado * dia;
+    contraluz.uFrio.value.set(1 - 0.46 * fr, 1 - 0.17 * fr, 1 + 0.42 * fr);
     renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.36;
     if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
   }

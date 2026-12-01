@@ -33,3 +33,8 @@ A direção de jogo lê o campo "O que subir" e transforma cada linha em uma cor
 | 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-pe-da-rampa.md`](mapa/2026-12-01-mapa-pe-da-rampa.md) | rodada 5: some a faixa onde a pedra da rampa acabava |
 | 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-brasa-da-moldura.md`](mapa/2026-12-01-mapa-brasa-da-moldura.md) | rodada 5: a brasa da moldura deles lê como brasa de longe, não como faísca |
 | 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-vida.md`](mapa/2026-12-01-mapa-vida.md) | rodada 5: pássaros, vaga-lumes, brasas e fumaça provados em foto, com quadros em sequência |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-contraluz-na-orla.md`](mapa/2026-12-01-mapa-contraluz-na-orla.md) | rodada 6: a contraluz acende só as copas da orla, em laranja; o miolo da mata fica verde |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-nucleos.md`](mapa/2026-12-01-mapa-nucleos.md) | rodada 6: os Núcleos em patamar próprio, com cristal, anel de runas e halo; a maior silhueta de cada base |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-base-deles-de-dia.md`](mapa/2026-12-01-mapa-base-deles-de-dia.md) | rodada 6: a base adversária se recorta de dia (piso mais claro e frio, quina de brasa, luz nas janelas) |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-escarpa-da-moldura.md`](mapa/2026-12-01-mapa-escarpa-da-moldura.md) | rodada 6: a moldura sobe em degraus com paredão dos dois lados; a quina ainda serrilha nas diagonais |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-passagens-de-pedra.md`](mapa/2026-12-01-mapa-passagens-de-pedra.md) | rodada 6: passagens em pedra cinza molhada, com musgo e fuligem; a um quarto leem menos que as brancas |

@@ -1,6 +1,15 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 09h50 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 10h45 (vale por cima do resto deste arquivo)
+
+- **Ordem do André às 09h55:** "compare nosso jogo com ferramentas, continue tudo… sem pausa". Feito: [`../arena/comparacao/LEIA.md`](../arena/comparacao/LEIA.md) (a planta em números, os 20 elementos da tela e as medidas de máquina contra o Dota 2, com `scripts/medir-quadro.py`). A planta confere; da tela temos 3 de 20 elementos inteiros; falta detalhe fino, foco, brilho, e os escuros fecham.
+- **Mapa:** rodada 6 gravada como "em obra", pré-voto 9,25 ([`../arena/votos/mapa-rodada-6.md`](../arena/votos/mapa-rodada-6.md)). Decisão da direção no diário da fase 01: a rodada 7 junta as três correções com o épico J (`AR-MAPA-044` a `048`) e é ela que vai ao júri (Fable, com a medida de máquina ao lado).
+- **Próximo passo:** `claude-ritmo iaorg`; com LIBERADO, **um** agente Opus (`model: "opus"`, em segundo plano) com "leia `docs/arena/equipes/LEIA.md` e `docs/arena/equipes/partida.md` e entregue". Depois da partida: a rodada 7 do mapa, o júri do mapa, a passagem 2 do mapa, as unidades, a interface.
+- **Fechado hoje:** a trava do portão (`AR-PUBL-009`, falta o voto da plataforma), os três mundos cancelados de volta ao último commit (`AR-BASE-017`, remendo em `/hd/home/obra/iaorg-apoio/remendos/`) e o seletor sem a Biblioteca Arcana (`AR-BASE-026`).
+- **Janela de 5 horas:** 38% às 10h34, vira às 14h29, dividida com Operação, Rails, RapidPay e Vendabien. Uma rodada de construção em Opus gastou perto de 20 pontos da janela em 35 minutos. Uma equipe pesada por vez.
+- O portão segue fechado. Nada público antes de o André ver.
+
+## Estado em 01/12/2026, 09h50
 
 - **Mapa:** cinco rodadas gravadas como "em obra" (a 4 em `5f1b73e`, a 5 em `7df9ec6`). Pré-voto da rodada 5: 9,0, com dois critérios segurando (luz e chão). O júri só votou a rodada 3 (8,5). Nenhuma passou.
 - **Diagnóstico da direção e pedido da rodada 6:** [`../arena/equipes/mapa-rodada-6.md`](../arena/equipes/mapa-rodada-6.md). Seis itens fechados: contraluz, Núcleos que mandam na cena, base adversária legível de dia, escarpa na moldura, passagens de pedra, folga do orçamento.

@@ -3,7 +3,7 @@
 // profundidade (lida da mesma grade de altura do terreno), espuma onde a água fica rasa (margens, vaus,
 // pedras) e correnteza que anda. Tudo por pixel, numa chamada só.
 import * as THREE from 'three';
-import { RIO, AGUA, larguraRio, dRio, BORDA } from './planta.js';
+import { RIO, AGUA, larguraRio, dRio, BORDA, PEDRAS } from './planta.js';
 import { RUIDO_GLSL } from './ruido.js';
 
 export function criarAgua({ texB }) {
@@ -26,7 +26,7 @@ export function criarAgua({ texB }) {
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTempo: { value: 0 }, uCampoB: { value: null }, uBorda: { value: BORDA }, uAgua: { value: AGUA },
       uSolDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uSolCor: { value: new THREE.Color('#fff2d8') }, uCeu: { value: new THREE.Color('#9cc7e8') },
-      uAmb: { value: 1 }, uRaso: { value: new THREE.Color('#5cc6c0') }, uFundo: { value: new THREE.Color('#1d5f8a') }, uRasoE: { value: new THREE.Color('#6a8c8f') }, uFundoE: { value: new THREE.Color('#2a3d5a') },
+      uAmb: { value: 1 }, uPassagens: { value: PEDRAS.map((p) => new THREE.Vector2(p.pos[0], p.pos[1])) }, uRaso: { value: new THREE.Color('#5cc6c0') }, uFundo: { value: new THREE.Color('#1d5f8a') }, uRasoE: { value: new THREE.Color('#6a8c8f') }, uFundoE: { value: new THREE.Color('#2a3d5a') },
     }]),
     vertexShader: /* glsl */`
       #include <common>
@@ -42,7 +42,7 @@ export function criarAgua({ texB }) {
     fragmentShader: /* glsl */`
       #include <common>
       #include <fog_pars_fragment>
-      uniform float uTempo, uBorda, uAgua, uAmb; uniform sampler2D uCampoB;
+      uniform float uTempo, uBorda, uAgua, uAmb; uniform sampler2D uCampoB; uniform vec2 uPassagens[2];
       uniform vec3 uSolDir, uSolCor, uCeu, uRaso, uFundo, uRasoE, uFundoE;
       varying vec3 vMundo;
       ${RUIDO_GLSL}
@@ -71,6 +71,17 @@ export function criarAgua({ texB }) {
         float bolhas = smoothstep(0.45, 0.75, aRuido(q * 1.6) * 0.6 + aRuido(p * 3.1 - fluxo * uTempo * 2.0) * 0.5);
         float espuma = raso2 * (0.5 + 0.5 * bolhas);
         float riscos = smoothstep(0.7, 0.85, aRuido(vec2(dot(p, vec2(0.7071, -0.7071)) * 1.3, dot(q, fluxo) * 0.18))) * smoothstep(0.2, 0.6, prof) * 0.1;
+        // Rodada 6: a jusante de cada passagem de pedra, a água que passou pelos vãos sai em espuma: riscos brancos
+        // que nascem nas pedras e se desfazem correnteza abaixo (o rio desce para +x+z)
+        float jus = 0.0;
+        for (int i = 0; i < 2; i++) {
+          vec2 r = p - uPassagens[i];
+          float ao = dot(r, fluxo), at = dot(r, vec2(0.7071, -0.7071));
+          float faixa = smoothstep(2.2, 3.6, ao) * (1.0 - smoothstep(4.0, 15.0, ao)) * (1.0 - smoothstep(8.0, 11.5, abs(at)));
+          float fio = smoothstep(0.5, 0.85, aRuido(vec2(at * 1.15, ao * 0.22 - uTempo * 0.9)));
+          jus = max(jus, faixa * (0.35 + 0.65 * fio) * (0.6 + 0.4 * bolhas));
+        }
+        espuma = max(espuma, jus * 0.85);
         col = mix(col, vec3(0.93, 0.97, 1.0) * uAmb, clamp(espuma + riscos, 0.0, 1.0));
         float alfa = mix(0.45, 0.92, smoothstep(0.25, 1.3, prof)) * smoothstep(-0.05, 0.08, prof);
         gl_FragColor = vec4(col, max(alfa, espuma * 0.95 * smoothstep(-0.05, 0.05, prof)));

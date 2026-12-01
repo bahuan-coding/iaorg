@@ -105,7 +105,8 @@ export function criarCampos() {
       // a fileira de pedras é um baixio: a água quebra em espuma em volta delas (lê de longe como linha clara)
       const rx = x - p.pos[0], rz = z - p.pos[1], ao = Math.abs((rx + rz) * Math.SQRT1_2), at = Math.abs((rx - rz) * Math.SQRT1_2);
       // (rodada 5: o baixio alarga com as três fileiras de pedra, de 4,4 para 6: a espuma lê a ¼ do mapa)
-      if (at < meia + 2) leito = Math.max(leito, lerp(leito, AGUA - 0.07, (1 - smooth(3.4, 6.0, ao)) * (1 - smooth(meia - 1, meia + 2, at))));
+      // (rodada 6: as pedras ficaram cinza molhado, não brancas; o baixio de espuma alarga de 6 para 7 e segura a leitura a ¼)
+      if (at < meia + 2) leito = Math.max(leito, lerp(leito, AGUA - 0.07, (1 - smooth(4.0, 7.0, ao)) * (1 - smooth(meia - 1, meia + 2, at))));
     }
     // Rodada 5: cada vau ganha duas linhas de corredeira, uma em cada beira da rota, onde a água quebra em espuma.
     // A ¼ do mapa o vau vira uma faixa de terra entre duas riscas brancas atravessando o rio: conta-se de relance
@@ -219,7 +220,7 @@ function texturas(campos) {
 export const PALETA = {
   gramaNos: ['#5f8445', '#6d904e', '#50743f'], gramaEles: ['#4e4a52', '#59535c', '#45414a'],
   terraNos: ['#cdab78', '#b48f5e'], terraEles: ['#a99b90', '#94867c'],
-  pedraNos: ['#ddd5c1', '#c5bca6'], pedraEles: ['#625a6c', '#4d4757'],
+  pedraNos: ['#ddd5c1', '#c5bca6'], pedraEles: ['#7a7b8e', '#646678'] /* rodada 6: um degrau mais claro e mais frio (era '#625a6c', '#4d4757'): as construções deles se recortam no piso */,
   rochaNos: ['#8d8579', '#a69d8d'], rochaEles: ['#4f4652', '#625866'],
   areia: '#d8c695', lodo: '#5f6448', musgo: '#3f5f35', cinzaEles: '#4a4450',
 };

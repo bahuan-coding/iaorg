@@ -26,7 +26,33 @@ const esfera = new THREE.Sphere();
 const uFaixa = { value: new THREE.Vector4(1e6, 1e6 + 1, 1e6, 1e6 + 1) };
 // Rodada 4: contraluz nas copas no fim de tarde. Toda a vegetação passa por comLod, então é aqui que ela ganha
 // uma borda dourada nas faces viradas para o sol baixo (luz.js acende pela hora; de dia e de noite é zero).
-export const contraluz = { uContraluz: { value: new THREE.Color(0, 0, 0) }, uSolMundo: { value: new THREE.Vector3(0, 1, 0) } };
+// Rodada 6: a borda acesa fica só nas copas da orla (rota, trilha, clareira, margem). Na rodada 5 todas as copas
+// acendiam e ganhavam o banho dourado, e a mata inteira lia como outono. Agora cada árvore lê, pela própria
+// posição, um mapa de orla (uOrla, 0 no miolo da mata e 1 na beira do que é aberto; definirOrla, chamada pela
+// floresta). Na orla: borda laranja larga e o banho quente. No miolo: nada de borda, e a cor da folha é puxada
+// de volta para o verde das 14h, um pouco mais fundo (uFrio, que luz.js acende só com o sol baixo): é o sol
+// rasante que não entra na mata.
+const orlaVazia = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+orlaVazia.needsUpdate = true;
+export const contraluz = {
+  uContraluz: { value: new THREE.Color(0, 0, 0) }, uSolMundo: { value: new THREE.Vector3(0, 1, 0) },
+  uOrla: { value: orlaVazia }, uOrlaBorda: { value: 1 }, uFrio: { value: new THREE.Vector3(1, 1, 1) },
+};
+
+/** Mapa de orla (0 miolo, 1 beira do aberto), na grade do terreno: lido por árvore no sombreador. */
+export function definirOrla(campos, { BORDA, LARG_ROTA }) {
+  const N = campos.N, px = new Uint8Array(N * N * 4);
+  const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let c = 0; c < N * N; c++) {
+    const rota = 1 - sm(LARG_ROTA / 2 + 4.5, LARG_ROTA / 2 + 7.5, campos.dRota[c]);
+    const trilha = 1 - sm(2.8, 5.2, campos.dTrilha[c]);
+    const margem = 1 - sm(3.5, 7.5, campos.bordaRio[c]);
+    px[c * 4] = Math.round(255 * Math.max(rota, trilha, margem)); px[c * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(px, N, N);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  contraluz.uOrla.value = t; contraluz.uOrlaBorda.value = BORDA;
+}
 
 // Distância (unidades do mundo) por pixel de distância focal: d = focal × K. Calibrado em 1600×900 (focal
 // 1569 px, câmera a DIST_MAX do chão no mapa inteiro) para a mata ficar toda de longe no mapa inteiro e toda
@@ -43,9 +69,10 @@ export function comLod(mat, papel) {
     ant.call(mat, sh, r);
     sh.uniforms.uLodFaixa = uFaixa;
     sh.uniforms.uContraluz = contraluz.uContraluz; sh.uniforms.uSolMundo = contraluz.uSolMundo;
+    sh.uniforms.uOrla = contraluz.uOrla; sh.uniforms.uOrlaBorda = contraluz.uOrlaBorda; sh.uniforms.uFrio = contraluz.uFrio;
     const faixa = papel === 'pequeno' ? 'uLodFaixa.zw' : 'uLodFaixa.xy';
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uLodFaixa; varying float vLodF;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uLodFaixa; varying float vLodF; uniform sampler2D uOrla; uniform float uOrlaBorda; varying float vOrla;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 lodP = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
@@ -56,18 +83,22 @@ export function comLod(mat, papel) {
         // de uma vez, e as vizinhas trocam em distâncias diferentes. (Um pontilhado por pixel deixava uma
         // faixa de chuvisco visível na foto parada.)
         float lodH = fract(sin(dot(lodP.xz, vec2(12.9898, 78.233))) * 43758.5453);
-        vLodF = step(mix(${faixa}.x, ${faixa}.y, lodH), distance(cameraPosition, lodP));`);
+        vLodF = step(mix(${faixa}.x, ${faixa}.y, lodH), distance(cameraPosition, lodP));
+        // orla: lida na posição da árvore (a árvore inteira é orla ou miolo, sem degradê dentro da copa)
+        vOrla = texture2D(uOrla, (lodP.xz + uOrlaBorda + 0.5) / (2.0 * uOrlaBorda + 1.0)).r;`);
     // a versão de perto some exatamente onde a de longe aparece (as duas nunca se sobrepõem)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLodF; uniform vec3 uContraluz; uniform vec3 uSolMundo;')
+      .replace('#include <common>', '#include <common>\nvarying float vLodF; uniform vec3 uContraluz; uniform vec3 uSolMundo; uniform vec3 uFrio; varying float vOrla;')
+      // miolo da mata: a folha volta ao verde do meio da tarde, mais fundo (o sol rasante não entra)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n        diffuseColor.rgb *= mix(uFrio, vec3(1.0), vOrla * 0.4);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
-          // borda da copa virada para o sol baixo: acende em ouro (a cor da própria folha, puxada para o sol)
+          // borda da copa da orla virada para o sol baixo: acende em laranja (rodada 6: só na orla, e laranja,
+          // não ouro: no miolo a borda acesa em todas as copas lia como mata de outono)
           vec3 lv = normalize((viewMatrix * vec4(uSolMundo, 0.0)).xyz), vv = normalize(vViewPosition);
           float borda = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 1.4), virada = smoothstep(0.1, 0.7, dot(normal, lv));
-          // (rodada 5: a contraluz era só um fio na borda. Agora a borda é mais larga e a face toda virada para o sol
-          // baixo ganha um banho quente fraco: a copa acende do lado do sol, como folha com luz atravessando)
-          totalEmissiveRadiance += uContraluz * (0.35 + diffuseColor.rgb) * (borda * virada + 0.14 * virada * virada);
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+          totalEmissiveRadiance += uContraluz * (0.3 + 0.9 * lum) * (borda * virada + 0.05 * virada * virada) * vOrla * ${papel === 'pequeno' ? '0.0' : '1.0'};
         }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (${papel === 'longe' ? 'vLodF < 0.5' : 'vLodF > 0.5'}) discard;`);

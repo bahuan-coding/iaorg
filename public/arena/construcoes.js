@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { ESCALA_QUARTEL, R, ALTO, AGUA, LARG_ROTA, TORRES, QUARTEIS, NUCLEO, FONTE, COVAS, ACAMPAMENTOS, RUINAS, PONTES, PEDRAS, VAUS, ROTAS, naCurva, plato, S1, ladoDe } from './planta.js';
 import { amostrar } from './terreno.js';
-import { semente } from './ruido.js';
+import { semente, RUIDO_GLSL } from './ruido.js';
 import { pecas, instanciar, materialDeles, medir } from './modelos.js';
 import { assar } from './assar.js';
 
@@ -79,7 +79,7 @@ function viga(x0, y0, x1, y1, z, esp, prof, cor) {
 /** Janela na fachada que olha para +z (ou -z com sz = -1): vão escuro, moldura, peitoril e duas folhas abertas. */
 function janela(x, y, z, sz, c, w = 0.62, h = 0.72) {
   const P = [], e = 0.07 * sz;
-  P.push(caixa(w, h, 0.1, x, y, z + e, c.porta));
+  P.push(caixa(w, h, 0.1, x, y, z + e, c.vao || c.porta));
   P.push(caixa(w + 0.2, 0.12, 0.16, x, y + h / 2 + 0.06, z + e * 1.4, c.madeira), caixa(w + 0.32, 0.12, 0.24, x, y - h / 2 - 0.06, z + e * 1.6, c.pedraE));
   for (const sx of [-1, 1]) P.push(caixa(0.1, h + 0.12, 0.14, x + sx * (w / 2 + 0.05), y, z + e * 1.4, c.madeira), caixa(w * 0.5, h, 0.06, x + sx * (w * 0.75 + 0.12), y, z + e * 1.8, c.folha));
   return P;
@@ -124,6 +124,13 @@ const CORES_QUARTEL = {
   nos: { pedra: '#e4dccb', pedraE: '#b5ab95', madeira: '#7a5a3c', telhado: '#c8923a', oitao: '#9a6a34', porta: '#4a3424', destaque: '#ffd27a', palha: '#d9c48a', folha: '#4f7a3c', reboco: '#efe6d2', ferro: '#5a5856' },
   eles: { pedra: '#5f5768', pedraE: '#3e3846', madeira: '#2e252b', telhado: '#46384f', oitao: '#33283a', porta: '#1b1418', destaque: '#ff6a3d', palha: '#6a5a50', folha: '#5a2430', reboco: '#6c6474', ferro: '#2a262c' },
 };
+// Rodada 6: de dia a base deles era uma mancha só (piso, muralha, quartéis e telhados no mesmo roxo escuro).
+// Cada quartel deles agora se recorta por valor: a cumeeira e os beirais são uma quina de brasa acesa, e as
+// janelas, as portas e o lanternim soltam luz quente de dentro. Cores acima de 1 (só aqui) são lidas pelo
+// sombreador do prédio (matPredio) como emissão: um material só, sem chamada a mais.
+const BRASA = (r, g, b) => new THREE.Color(r, g, b);
+Object.assign(CORES_QUARTEL.nos, { cumeeira: CORES_QUARTEL.nos.madeira, beiral: CORES_QUARTEL.nos.oitao, vao: CORES_QUARTEL.nos.porta, portaVao: CORES_QUARTEL.nos.porta });
+Object.assign(CORES_QUARTEL.eles, { cumeeira: BRASA(2.2, 0.4, 0.12), beiral: BRASA(1.6, 0.26, 0.08), vao: BRASA(2.2, 0.95, 0.3), portaVao: BRASA(1.9, 0.7, 0.2) });
 // Rodada 5: o quartel feito por código era mais simples que as peças prontas em volta (castelo, torres, muralha:
 // ameias, vigas, janelas, telhas). Agora tem o mesmo vocabulário: embasamento com cunhais, enxaimel com
 // mãos-francesas, janelas com folhas abertas, chaminé, escudos do time na fachada, ameias no portão, porta de
@@ -144,27 +151,27 @@ function geoQuartel(c) {
   for (const sx of [1, -1]) for (const [a, b] of [[-1.62, -0.42], [0.42, 1.62]]) for (const [ya, yb] of [[1.7, 2.62], [2.62, 1.7]]) P.push(viga(a, ya, b, yb, 0, 0.12, 0.08, c.madeira).rotateY(Math.PI / 2).translate(sx * (L / 2 + 0.05), 0, 0));
   for (const x of [-2.6, 0, 2.6]) P.push(caixa(0.22, 2.3, 0.1, x, 1.6, -zf - 0.03, c.madeira));
   P.push(...telhado(L, D, 1.85, 2.83, 0.45, c.telhado, c.oitao));
-  P.push(caixa(L + 1.1, 0.2, 0.22, 0, 2.83 + 1.85, 0, c.madeira));          // cumeeira
+  P.push(caixa(L + 1.1, 0.2, 0.22, 0, 2.83 + 1.85, 0, c.cumeeira));         // cumeeira
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(viga(sz * (D / 2 + 0.45), 2.83 - 0.45 * 1.85 / (D / 2), 0, 2.83 + 1.85, 0, 0.14, 0.14, c.madeira).rotateY(Math.PI / 2).translate(sx * (L / 2 + 0.47), 0, 0)); // peitoris do oitão
   // chaminé de pedra atravessando o telhado, com capelo
   P.push(caixa(0.8, 2.2, 0.8, -2.3, 4.0, -0.75, c.pedra), caixa(1.0, 0.18, 1.0, -2.3, 5.15, -0.75, c.pedraE), caixa(0.5, 0.3, 0.5, -2.3, 5.35, -0.75, c.ferro));
   // o que se lê de cima (a câmera do gênero vê mais telhado que parede): beirais escuros, duas águas-furtadas na
   // água da frente e um lanternim no meio da cumeeira, com pináculo na cor do time
   const ye = 2.83 - 0.45 * 1.85 / (D / 2);
-  for (const sz of [1, -1]) P.push(caixa(L + 0.95, 0.14, 0.14, 0, ye - 0.05, sz * (D / 2 + 0.45), c.oitao));
+  for (const sz of [1, -1]) P.push(caixa(L + 0.95, 0.14, 0.14, 0, ye - 0.05, sz * (D / 2 + 0.45), c.beiral));
   for (const x of [-1.0, 2.2]) {
-    P.push(caixa(0.9, 0.85, 1.1, x, 3.35, 1.1, c.reboco), caixa(0.5, 0.45, 0.08, x, 3.3, 1.67, c.porta), caixa(0.66, 0.08, 0.12, x, 3.56, 1.68, c.madeira));
+    P.push(caixa(0.9, 0.85, 1.1, x, 3.35, 1.1, c.reboco), caixa(0.5, 0.45, 0.08, x, 3.3, 1.67, c.vao), caixa(0.66, 0.08, 0.12, x, 3.56, 1.68, c.madeira));
     for (const gq of telhado(1.1, 0.9, 0.5, 3.77, 0.1, c.telhado, c.oitao)) P.push(gq.rotateY(Math.PI / 2).translate(x, 0, 1.1));
   }
   {
     const xl = 0.6, yl = 2.83 + 1.85;
     P.push(caixa(1.0, 0.9, 1.0, xl, yl + 0.35, 0, c.reboco));
-    for (const [dx, dz, w, d] of [[0, 0.51, 0.5, 0.06], [0, -0.51, 0.5, 0.06], [0.51, 0, 0.06, 0.5], [-0.51, 0, 0.06, 0.5]]) P.push(caixa(w, 0.5, d, xl + dx, yl + 0.4, dz, c.porta));
+    for (const [dx, dz, w, d] of [[0, 0.51, 0.5, 0.06], [0, -0.51, 0.5, 0.06], [0.51, 0, 0.06, 0.5], [-0.51, 0, 0.06, 0.5]]) P.push(caixa(w, 0.5, d, xl + dx, yl + 0.4, dz, c.vao));
     const pir = new THREE.ConeGeometry(0.88, 0.9, 4).toNonIndexed(); pir.rotateY(Math.PI / 4); pir.translate(xl, yl + 1.25, 0); P.push(pintar(pir, c.telhado));
     P.push(caixa(0.12, 0.6, 0.12, xl, yl + 1.9, 0, c.ferro), caixa(0.3, 0.3, 0.3, xl, yl + 2.2, 0, c.destaque));
   }
   // porta de duas folhas com moldura e degrau
-  P.push(caixa(1.9, 1.95, 0.12, 0, 0.45 + 0.98, zf + 0.03, c.madeira), caixa(1.6, 1.75, 0.12, 0, 0.45 + 0.88, zf + 0.07, c.porta));
+  P.push(caixa(1.9, 1.95, 0.12, 0, 0.45 + 0.98, zf + 0.03, c.madeira), caixa(1.6, 1.75, 0.12, 0, 0.45 + 0.88, zf + 0.07, c.portaVao));
   P.push(caixa(0.06, 1.7, 0.14, 0, 1.33, zf + 0.1, c.madeira), caixa(1.62, 0.1, 0.14, 0, 1.0, zf + 0.1, c.ferro), caixa(1.62, 0.1, 0.14, 0, 1.7, zf + 0.1, c.ferro));
   P.push(caixa(2.2, 0.18, 0.6, 0, 0.5, zf + 0.5, c.pedraE));
   // janelas: duas na frente, três atrás, uma em cada oitão
@@ -207,7 +214,7 @@ function geoArqueiros(c) {
   P.push(caixa(2.7, 0.5, D + 0.1, -L / 2 + 1.3, 0.6, 0, c.pedra));
   for (const sz of [-1, 1]) for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) P.push(caixa(k % 2 ? 0.5 : 0.36, 0.34, k % 2 ? 0.36 : 0.5, -L / 2 + 1.3 + sx * 1.32, 0.55 + k * 0.36, sz * (zf + 0.02), c.pedraE));
   P.push(caixa(2.64, 0.16, D + 0.04, -L / 2 + 1.3, 1.5, 0, c.madeira), caixa(2.64, 0.2, D + 0.06, -L / 2 + 1.3, 2.5, 0, c.madeira));
-  P.push(caixa(1.15, 1.55, 0.1, -L / 2 + 1.3, 1.12, zf + 0.04, c.madeira), caixa(0.95, 1.4, 0.12, -L / 2 + 1.3, 1.05, zf + 0.07, c.porta), caixa(0.97, 0.08, 0.14, -L / 2 + 1.3, 1.3, zf + 0.1, c.ferro));
+  P.push(caixa(1.15, 1.55, 0.1, -L / 2 + 1.3, 1.12, zf + 0.04, c.madeira), caixa(0.95, 1.4, 0.12, -L / 2 + 1.3, 1.05, zf + 0.07, c.portaVao), caixa(0.97, 0.08, 0.14, -L / 2 + 1.3, 1.3, zf + 0.1, c.ferro));
   P.push(...janela(-L / 2 + 1.3, 1.95, -zf, -1, c, 0.6, 0.6));
   P.push(caixa(0.12, 0.5, 0.5, -L / 2 - 0.02, 1.9, 0, c.porta), caixa(0.14, 0.1, 0.66, -L / 2 - 0.06, 1.62, 0, c.pedraE));
   for (const x of [-0.4, 1.3, 2.95]) for (const sz of [-1, 1]) {
@@ -217,11 +224,17 @@ function geoArqueiros(c) {
   }
   P.push(caixa(L - 2.6, 0.2, D + 0.05, 1.3, 2.62, 0, c.madeira));
   P.push(...telhado(L, D, 1.5, 2.72, 0.4, c.telhado, c.oitao));
-  P.push(caixa(L + 0.9, 0.18, 0.2, 0, 2.72 + 1.5, 0, c.madeira));
+  P.push(caixa(L + 0.9, 0.18, 0.2, 0, 2.72 + 1.5, 0, c.cumeeira));
   // chaminé pequena na sala
   P.push(caixa(0.6, 1.6, 0.6, -L / 2 + 0.7, 3.7, -0.7, c.pedra), caixa(0.78, 0.16, 0.78, -L / 2 + 0.7, 4.55, -0.7, c.pedraE));
   // beirais escuros e um respiro de telhado com pináculo (o que se lê de cima)
-  for (const sz of [1, -1]) P.push(caixa(L + 0.85, 0.12, 0.12, 0, 2.72 - 0.4 * 1.5 / (D / 2) - 0.04, sz * (D / 2 + 0.4), c.oitao));
+  for (const sz of [1, -1]) P.push(caixa(L + 0.85, 0.12, 0.12, 0, 2.72 - 0.4 * 1.5 / (D / 2) - 0.04, sz * (D / 2 + 0.4), c.beiral));
+  // rodada 6: o mesmo trabalho de telhado do quartel de espada: duas águas-furtadas na água de trás, com janela,
+  // verga e telhadinho de duas águas (de cima, o telhado deixa de ser uma chapa lisa)
+  for (const x of [-1.9, 0.9]) {
+    P.push(caixa(0.8, 0.75, 1.0, x, 3.2, -0.95, c.reboco), caixa(0.46, 0.4, 0.08, x, 3.16, -1.46, c.vao), caixa(0.6, 0.08, 0.12, x, 3.4, -1.47, c.madeira));
+    for (const gq of telhado(1.0, 0.8, 0.45, 3.57, 0.1, c.telhado, c.oitao)) P.push(gq.rotateY(Math.PI / 2).translate(x, 0, -0.95));
+  }
   {
     const xr = 1.5, yr = 2.72 + 1.5;
     P.push(caixa(0.8, 0.5, 0.8, xr, yr + 0.15, 0, c.madeira));
@@ -431,6 +444,20 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // Rodada 4: feitos por código (geoQuartel, geoArqueiros): baixos e compridos, telhado de duas águas em palha
   // dourada do nosso lado e ardósia do lado deles, pátio murado com o portão virado para a rota
   const matPredio = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+  // rodada 6: cor de vértice acima de 1 = brasa ou luz de dentro (só os quartéis deles usam): vira emissão
+  const noitePredio = { value: 0 };
+  matPredio.onBeforeCompile = (sh) => {
+    sh.uniforms.uNoiteP = noitePredio;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNoiteP;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float acesa = step(1.15, vColor.r);
+        vec3 emAcesa = vColor * mix(0.42, 0.3, uNoiteP) * acesa; // (à noite a exposição sobe: a emissão desce, para a quina não virar risco branco)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vColor * 0.22, acesa);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += emAcesa;');
+  };
+  matPredio.customProgramCacheKey = () => 'predio-acesa';
+  animados.push(() => { noitePredio.value = ceu.noite; });
   const itQuartel = { nos: [], eles: [] }, itArco = { nos: [], eles: [] }, chamines = [];
   for (const lado of ['nos', 'eles']) {
     const qs = QUARTEIS.filter((q) => q.lado === lado);
@@ -443,39 +470,92 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     for (const it of itQuartel[lado]) { const cs = Math.cos(it.ry), sn = Math.sin(it.ry), lx = -2.3 * it.s, lz = -0.75 * it.s; chamines.push({ x: it.x + lx * cs + lz * sn, y: it.y + 5.5 * it.s, z: it.z - lx * sn + lz * cs }); }
     g.add(instanciar([{ geo: geoArqueiros(CORES_QUARTEL[lado]), mat: matPredio }], itArco[lado], { nome: `arqueiros-${lado}` }));
   }
+  // Rodada 6: sombra de contato firme no pé das construções deles (o piso claro e frio pede um pé escuro para a
+  // construção assentar e se recortar); um retângulo de cantos macios, uma chamada para todas
+  const sombraContato = [];
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.filter = 'blur(6px)'; x.fillStyle = '#000'; x.fillRect(12, 12, 40, 40);
+    const tex = new THREE.CanvasTexture(c);
+    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    const lista = [];
+    for (const it of itQuartel.eles) lista.push([it.x, it.y + 0.2, it.z, it.ry, 7.2 * it.s * 1.5, 3.6 * it.s * 1.7, 0.4 * it.s]);
+    for (const it of itArco.eles) lista.push([it.x, it.y + 0.2, it.z, it.ry, 6.4 * it.s * 1.5, 3.2 * it.s * 1.7, 0]);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: '#000', transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), lista.length + 1);
+    lista.forEach(([px, py, pz, ry, sx, sz, dz], i) => { o3rTmp.position.set(px + Math.sin(ry) * dz, py, pz + Math.cos(ry) * dz); o3rTmp.rotation.set(0, ry, 0); o3rTmp.scale.set(sx, 1, sz); o3rTmp.updateMatrix(); m.setMatrixAt(i, o3rTmp.matrix); });
+    m.count = lista.length; m.name = 'sombra-contato'; m.renderOrder = 1; sombraContato.push(m); g.add(m);
+  }
 
   // ---------- Núcleos: castelo + cristal + anel de runas ----------
   const [casteloV, casteloR] = await Promise.all([pecas('medieval/building_castle_green.gltf'), pecas('medieval/building_castle_red.gltf')]);
   const nucleos = {};
+  // Rodada 6: o Núcleo não mandava na cena: de cima, o castelo tinha a presença de uma torre e o cristal era um
+  // losango pequeno. Agora ele é a maior silhueta de cada base: assenta num patamar próprio (um embasamento de
+  // pedra de 2,2 sobre os degraus da praça, com cornija clara e sombra de contato no pé), o corpo chega a ~1,6
+  // vez a altura de uma torre, e o que é nosso por cima é grande: um cristal de 7,6 de altura cercado por um anel
+  // de runas que flutua, e um feixe de luz fraco que sobe dele. O feixe e o halo é o que se vê no mapa inteiro e a
+  // ¼; de dia são discretos (não estouram), à noite acendem.
+  const feixeGeo = new THREE.CylinderGeometry(1.0, 2.4, 46, 18, 1, true); feixeGeo.translate(0, 23, 0);
   for (const lado of ['nos', 'eles']) {
-    const [x, z] = NUCLEO[lado], y = alt(x, z), sc = S * 1.45;
+    const [x, z] = NUCLEO[lado], y = alt(x, z), sc = S * 1.45, ALT_PATAMAR = 2.2;
     const ry = lado === 'nos' ? Math.PI * 0.75 : -Math.PI * 0.25;
-    g.add(instanciar(lado === 'nos' ? casteloV : casteloR, [{ x, y: y - 0.2, z, ry, s: sc }], { material: lado === 'eles' ? materialDeles : undefined, nome: `nucleo-${lado}` }));
-    // Rodada 4: o cristal assenta no alto da torre mais alta do castelo (a ponta medida no próprio modelo); antes
-    // flutuava longe do castelo e, de dia, de perto, era um losango pálido e borrado
+    const cor = lado === 'nos' ? COR.nos : COR.eles;
+    // degraus da praça (os três de antes) e, por cima, o patamar próprio do Núcleo
+    const pedraMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#d8cfb8' : '#5a5262', roughness: 0.92, flatShading: true });
+    for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(9.5 - k * 1.3, 10 - k * 1.3, 0.45, 10), pedraMat); m.position.set(x, y + 0.1 + k * 0.42, z); m.receiveShadow = true; m.castShadow = true; g.add(m); }
+    const yBase = y + 1.1; // topo do terceiro degrau
+    const paredeMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#857a66' : '#3e3746', roughness: 0.95, flatShading: true });
+    const cornijaMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#ece4d0' : '#7a6e84', roughness: 0.85, flatShading: true });
+    const embas = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 6.4, ALT_PATAMAR, 8), paredeMat); embas.position.set(x, yBase + ALT_PATAMAR / 2, z); embas.rotation.y = Math.PI / 8; embas.castShadow = embas.receiveShadow = true; g.add(embas);
+    const cornija = new THREE.Mesh(new THREE.CylinderGeometry(6.25, 6.0, 0.42, 8), cornijaMat); cornija.position.set(x, yBase + ALT_PATAMAR + 0.05, z); cornija.rotation.y = Math.PI / 8; cornija.castShadow = cornija.receiveShadow = true; g.add(cornija);
+    // faixa de runas acesas na parede do patamar (o mesmo cristal do topo, em pequeno)
+    const yC = yBase + ALT_PATAMAR + 0.26; // chão do castelo
+    g.add(instanciar(lado === 'nos' ? casteloV : casteloR, [{ x, y: yC - 0.2, z, ry, s: sc }], { material: lado === 'eles' ? materialDeles : undefined, nome: `nucleo-${lado}` }));
+    // o cristal assenta no alto da torre mais alta do castelo (a ponta medida no próprio modelo)
     let topo = null;
     for (const pc of (lado === 'nos' ? casteloV : casteloR)) { const pa = pc.geo.attributes.position; for (let i = 0; i < pa.count; i++) if (!topo || pa.getY(i) > topo.y) topo = new THREE.Vector3(pa.getX(i), pa.getY(i), pa.getZ(i)); }
-    const ponta = topo.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ry).multiplyScalar(sc).add(new THREE.Vector3(x, y - 0.2, z));
-    const topoY = ponta.y - 1.7; // o cristal (centro em topoY + 3.2) fica com a base logo acima da ponta
-    const cor = lado === 'nos' ? COR.nos : COR.eles;
-    // plataforma de pedra em volta, com degraus
-    const pedraMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#d8cfb8' : '#4c4452', roughness: 0.92, flatShading: true });
-    for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(9.5 - k * 1.3, 10 - k * 1.3, 0.45, 10), pedraMat); m.position.set(x, y + 0.1 + k * 0.42, z); m.receiveShadow = true; m.castShadow = true; g.add(m); }
-    // cristal saturado e facetado (ouro âmbar do nosso lado, ametista do lado deles), não um losango pálido
+    const ponta = topo.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ry).multiplyScalar(sc).add(new THREE.Vector3(x, yC - 0.2, z));
+    const cx0 = ponta.x, cz0 = ponta.z, yCr = ponta.y + 3.5; // centro do cristal: a base encosta na ponta
+    // cristal saturado e facetado (ouro âmbar do nosso lado, ametista do lado deles)
     const cristalMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#f0a81c' : '#a83cf0', emissive: lado === 'nos' ? '#b86a00' : '#6a14c0', emissiveIntensity: 0.5, roughness: 0.22, metalness: 0.15, flatShading: true });
-    const cx0 = ponta.x, cz0 = ponta.z;
-    const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), cristalMat); cristal.scale.y = 1.75; cristal.position.set(cx0, topoY + 3.2, cz0); g.add(cristal);
-    const anelMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.85, toneMapped: false });
+    const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(2.0, 0), cristalMat); cristal.scale.y = 1.9; cristal.frustumCulled = false; cristal.position.set(cx0, yCr, cz0); cristal.castShadow = true; g.add(cristal);
+    // (as runas vão em instâncias: uma chamada de desenho por grupo, não uma por pedra)
+    const runasI = (geo, mat, lista) => { const m = new THREE.InstancedMesh(geo, mat, lista.length); lista.forEach(([px, py, pz, rr], i) => { o3rTmp.position.set(px, py, pz); o3rTmp.rotation.set(0, rr, 0); o3rTmp.scale.setScalar(1); o3rTmp.updateMatrix(); m.setMatrixAt(i, o3rTmp.matrix); }); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); return m; };
+    g.add(runasI(new THREE.BoxGeometry(0.55, 0.8, 0.14), cristalMat, Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; return [x + Math.cos(a) * 6.2, yBase + ALT_PATAMAR * 0.5, z + Math.sin(a) * 6.2, -a + Math.PI / 2]; })));
+    // anel de runas que flutua em volta do cristal: aro fino e oito placas de runa
+    const anelMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.9, toneMapped: false });
     const anelChaoMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.32, toneMapped: false, depthWrite: false });
-    const anel = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.1, 6, 40), anelMat); anel.rotation.x = Math.PI / 2; anel.position.set(cx0, topoY + 2.2, cz0); g.add(anel);
+    const anel = new THREE.Group(); anel.position.set(cx0, yCr - 0.6, cz0); g.add(anel);
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.13, 6, 48), anelMat); aro.rotation.x = Math.PI / 2; anel.add(aro);
+    { const pl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.12).rotateZ(Math.PI / 4), anelMat, 8); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; o3rTmp.position.set(Math.cos(a) * 3.6, 0, Math.sin(a) * 3.6); o3rTmp.rotation.set(0, -a + Math.PI / 2, 0); o3rTmp.scale.setScalar(1); o3rTmp.updateMatrix(); pl.setMatrixAt(k, o3rTmp.matrix); } pl.instanceMatrix.needsUpdate = true; pl.computeBoundingSphere(); anel.add(pl); }
+    anel.rotation.x = 0.16;
     const anel2 = new THREE.Mesh(new THREE.TorusGeometry(10.4, 0.1, 3, 64), anelChaoMat); anel2.rotation.x = Math.PI / 2; anel2.position.set(x, y + 1.42, z); g.add(anel2);
-    // runas no chão: oito pedras acesas na borda da plataforma
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const pm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.8), cristalMat); pm.position.set(x + Math.cos(a) * 7.6, y + 1.32, z + Math.sin(a) * 7.6); pm.rotation.y = -a; g.add(pm); }
-    const halo = brilho(cor, 5.2, 0.4); halo.position.set(cx0, topoY + 3.2, cz0); g.add(halo);
-    // o cristal gira devagar sem sair do lugar; o halo é quase nada de dia e acende à noite
-    animados.push((t) => { cristal.rotation.y = t * 0.6; cristal.position.y = topoY + 3.2 + Math.sin(t * 1.3) * 0.12; anel.rotation.z = t * 0.4; anel.position.y = topoY + 2.2 + Math.sin(t * 1.3) * 0.12; halo.position.y = cristal.position.y; halo.material.opacity = (0.06 + 0.3 * ceu.noite) + Math.sin(t * 2) * 0.03; cristalMat.emissiveIntensity = 0.45 + 0.6 * ceu.noite; });
-    nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(cx0, topoY + 3.2, cz0), cristalMat, anelMat };
-    luzes.push({ pos: new THREE.Vector3(cx0, topoY + 3.2, cz0), cor, tam: 6, chao: y + 1.45, noite: true });
+    // runas no chão: oito pedras acesas na borda da praça
+    g.add(runasI(new THREE.BoxGeometry(0.35, 0.12, 0.8), cristalMat, Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [x + Math.cos(a) * 7.6, y + 1.32, z + Math.sin(a) * 7.6, -a]; })));
+    const halo = brilho(cor, 11, 0.3); halo.position.set(cx0, yCr, cz0); g.add(halo);
+    // feixe: um cone aberto, aditivo, que some para cima (degradê pela altura)
+    const feixeMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+      uniforms: { uCor: { value: new THREE.Color(cor) }, uForca: { value: 0.2 } },
+      vertexShader: 'varying float vY; varying vec3 vN, vV; void main(){ vY = position.y / 46.0; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uCor; uniform float uForca; varying float vY; varying vec3 vN, vV; void main(){ float centro = pow(abs(dot(normalize(vN), vV)), 1.5); float a = uForca * centro * pow(1.0 - vY, 1.6) * smoothstep(0.0, 0.05, vY); gl_FragColor = vec4(uCor * a, a); }',
+    });
+    const feixe = new THREE.Mesh(feixeGeo, feixeMat); feixe.position.set(cx0, yCr + 1.5, cz0); feixe.renderOrder = 6; g.add(feixe);
+    // O cristal é grande para ler no mapa inteiro, mas de perto (o zoom do quartel, ~5) ele tapava a praça. Então
+    // ele encolhe com a aproximação, como um marcador: inteiro a partir do zoom ~3, metade no zoom 5 (o tamanho
+    // da rodada 5), sempre com a base na ponta da torre. A distância vem da câmera que vai desenhá-lo.
+    let kCr = 1;
+    cristal.onBeforeRender = (_r, _c, cam) => { if (!cam.isPerspectiveCamera) return; const d = cam.position.distanceTo(cristal.position); if (d > 2000) return; kCr = 0.5 + 0.5 * THREE.MathUtils.smoothstep(d, 56, 98); };
+    // o cristal gira devagar sem sair do lugar; o halo e o feixe são discretos de dia e acendem à noite
+    animados.push((t) => {
+      const yy = ponta.y - 0.15 + 3.8 * kCr + Math.sin(t * 1.3) * 0.15;
+      cristal.scale.set(kCr, 1.9 * kCr, kCr); anel.scale.setScalar(kCr); halo.scale.setScalar(11 * kCr); feixe.position.y = yy + 1.5 * kCr;
+      cristal.rotation.y = t * 0.5; cristal.position.y = yy; anel.rotation.y = t * 0.35; anel.position.y = yy - 0.6 * kCr; halo.position.y = yy;
+      halo.material.opacity = (0.2 + 0.3 * ceu.noite) + Math.sin(t * 2) * 0.03; cristalMat.emissiveIntensity = 0.55 + 0.6 * ceu.noite;
+      feixeMat.uniforms.uForca.value = (0.22 + 0.4 * ceu.noite) * (0.92 + 0.08 * Math.sin(t * 1.7));
+    });
+    nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(cx0, yCr, cz0), cristalMat, anelMat };
+    luzes.push({ pos: new THREE.Vector3(cx0, yCr, cz0), cor, tam: 6, chao: yC + 0.1, noite: true });
   }
 
   // ---------- fontes ----------
@@ -665,11 +745,39 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // duas fileiras desencontradas (uma faixa de ~4 de largura), para a passagem ler a ¼ do mapa
   // Rodada 5: a ¼ as passagens ainda eram riscos curtos (contavam-se as 7 travessias com atenção). Agora são três
   // fileiras, as de fora com pedras maiores, numa faixa de ~6 de largura que passa da água para as duas margens
-  for (const p of PEDRAS) for (const [f, k0, s0] of [[-1.55, -5, 9.6], [0, -4.5, 7.2], [1.55, -5.5, 9.6]]) for (let k = k0; k <= -k0; k++) { const x = p.pos[0] + k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4, z = p.pos[1] - k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4; pedrasPassagem.push({ x, y: AGUA - 0.3, z, s: s0 + r() * 1.8, sy: 4.6 + r() * 1.6, ry: r() * 6.3 }); }
+  // Rodada 6: de perto as passagens pareciam um aterro de blocos brancos (pedras claras demais e encostadas umas
+  // nas outras). Agora as pedras são um pouco menores e mais espaçadas, com água correndo nos vãos, e o material
+  // (pedraDaPassagem) as pinta de pedra cinza molhada: escura e lisa na linha d'água, topo seco mais claro (é o
+  // topo claro que conta a passagem a ¼ do mapa), musgo do nosso lado e fuligem do lado deles.
+  for (const p of PEDRAS) for (const [f, k0, s0] of [[-1.8, -5, 6.4], [0, -4, 5.2], [1.8, -5, 6.4]]) for (let k = k0; k <= -k0; k++) { const x = p.pos[0] + k * 2.1 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.45, z = p.pos[1] - k * 2.1 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.45; pedrasPassagem.push({ x, y: AGUA - 0.3, z, s: s0 + r() * 1.4, sy: 4.6 + r() * 1.6, ry: r() * 6.3 }); }
   for (const v of VAUS) for (let k = 0; k < 16; k++) { const a = r() * 6.3, d = 5 + r() * 6; pedrasVau.push({ x: v[0] + Math.cos(a) * d, y: AGUA - 0.4, z: v[1] + Math.sin(a) * d, s: 3 + r() * 4, sy: 2 + r() * 3, ry: r() * 6.3 }); }
   const rochaC = await pecas('medieval/rock_single_C.gltf');
   g.add(instanciar(rochaC, pedrasVau, { nome: 'pedras-vau' }));
-  g.add(instanciar(rochaC, pedrasPassagem, { nome: 'pedras-passagem', material: (m) => { const c = m.clone(); c.color = new THREE.Color(1.42, 1.38, 1.3); return c; } }));
+  const pedraDaPassagem = (m) => {
+    const c = m.clone(); c.color = new THREE.Color(1.12, 1.12, 1.14); c.roughness = 0.75;
+    c.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundoP; varying vec3 vNormP;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundoP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vNormP = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundoP; varying vec3 vNormP;\n${RUIDO_GLSL}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            vec3 nP = normalize(vNormP); vec2 q = vMundoP.xz;
+            float lado = smoothstep(-3.0, 3.0, (q.x - q.y) * 0.7071);      // 0 nosso, 1 deles
+            float topo = smoothstep(0.55, 0.85, nP.y);
+            float molhada = 1.0 - smoothstep(${(AGUA + 0.15).toFixed(2)}, ${(AGUA + 0.75).toFixed(2)}, vMundoP.y + (aRuido(q * 2.0) - 0.5) * 0.3);
+            vec3 cinza = mix(vec3(0.5, 0.51, 0.52), vec3(0.64, 0.64, 0.62), aRuido(q * 1.3)) * mix(0.82, 1.6, topo); // topo seco claro: é o que conta a passagem a ¼
+            cinza = mix(cinza, vec3(0.2, 0.22, 0.24), molhada * 0.85);           // pedra molhada: escura na linha d'água
+            float mancha = smoothstep(0.38, 0.58, aFbm(q * 0.9 + vMundoP.y));
+            vec3 musgo = mix(vec3(0.16, 0.33, 0.08), vec3(0.26, 0.44, 0.12), aRuido(q * 3.0));
+            vec3 fuligem = vec3(0.09, 0.075, 0.085);
+            cinza = mix(cinza, mix(musgo, fuligem, lado), mancha * mix(1.0, 0.45, topo) * (1.0 - molhada * 0.7) * 0.9);
+            diffuseColor.rgb *= cinza * 1.25;
+          }`);
+    };
+    c.customProgramCacheKey = () => 'pedra-passagem';
+    return c;
+  };
+  g.add(instanciar(rochaC, pedrasPassagem, { nome: 'pedras-passagem', material: pedraDaPassagem }));
 
   // ---------- covas do rio: cripta, santuários e pilares ----------
   const [cripta, santuario, pilarH, caveira, osso, velas] = await Promise.all(['crypt', 'shrine', 'pillar', 'skull', 'bone_A', 'shrine_candles'].map((n) => pecas(`assombrado/${n}.gltf`)));
