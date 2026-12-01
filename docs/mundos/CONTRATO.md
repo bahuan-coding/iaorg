@@ -91,6 +91,10 @@ Eventos frequentes (`lendo`, `buscando`, `editando`, `terminal`, `web`) chegam v
 
 O objetivo estratégico da empresa aparece como um **monumento** do mundo. `o.progresso` vai de 0 a 1 e precisa ser lido de longe (algo que enche, sobe, acende ou se completa). `o.titulo` pode vir vazio: na vitrine pública o título é omitido de propósito, e o monumento mostra só o progresso.
 
+### Ganchos opcionais do jogo
+
+O motor encena em qualquer mundo o feitiço (o pedido ao Claude), o conselho (subagentes), a criatura (teste que falha), a subida de nível e a torcida. Um mundo pode ter a sua própria versão de cada um: `feitico(quem, a)`, `conselho(quem, n)`, `criatura(quem, fase)`, `nivel(quem, n)` e `aplauso(n)`. As assinaturas e o modo de testar estão em [`docs/rpg/INTERFACES.md`](../rpg/INTERFACES.md), seção 4. A versão do mundo vale a pena quando conta a cena na língua dele: na cidadela o feitiço é uma aurora, na arena é um estandarte que sobe.
+
 ## 3. A planta
 
 A planta é fixa (`ctx.planta`, em [`public/worlds/planta.js`](../../public/worlds/planta.js)). Leia o arquivo: ele traz as coordenadas das estações, do corredor, do palco, das mesas de reunião e dos cinco pontos de descanso.

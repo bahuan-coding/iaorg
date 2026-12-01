@@ -137,6 +137,8 @@ export class Office {
     this.proxHandlers = [];
     this.frameHandlers = [];
     this.walkHandlers = [];
+    // Observadores (som, interface de jogo, regras de RPG): avisados depois que o motor encena.
+    this.ouvintes = { evento: [], mundo: [], estacao: [] };
     this.inputEnabled = true;
     this.initPlayer();
     let down = null;
@@ -623,6 +625,7 @@ export class Office {
     }
     this.buildDesks(this.deskCount || this.avatars.size);
     if (this.objetivo) this.setObjetivo(this.objetivo);
+    this.avisar('mundo', this.worldId);
     return this.worldId;
   }
 
@@ -640,7 +643,14 @@ export class Office {
     const raro = ['commit', 'teste', 'push', 'pr', 'sessao_inicio', 'tarefa_concluida', 'tarefa_bloqueada'].includes(av.station?.kind);
     if (av.station?.label && (raro || av.station.label !== antes)) { av.bubbleEl.textContent = av.station.label; av.bubbleEl.classList.add('show'); av.bubbleUntil = performance.now() + (raro ? 6000 : 3500); }
     if (was !== !!av.station) this.route(av);
+    this.avisar('estacao', id, av.station);
   }
+
+  /** Observadores: aoEvento(fn(id, ev, quem)), aoMundo(fn(idDoMundo)) e aoEstacao(fn(id, estacao | null)). */
+  aoEvento(fn) { this.ouvintes.evento.push(fn); }
+  aoMundo(fn) { this.ouvintes.mundo.push(fn); }
+  aoEstacao(fn) { this.ouvintes.estacao.push(fn); }
+  avisar(tipo, ...args) { for (const fn of this.ouvintes[tipo]) { try { fn(...args); } catch (e) { console.warn('[escritório] ouvinte', tipo, e); } } }
 
   /** O que o mundo recebe sobre quem causou um evento (posições vivas, cor e arquétipo). */
   quemDe(av) {
@@ -656,13 +666,17 @@ export class Office {
   evento(id, ev) {
     const av = this.avatars.get(id);
     if (!av || !ev?.tipo) return;
-    if (this.world?.evento) { try { this.world.evento(this.quemDe(av), ev); } catch (e) { console.warn('[mundo] evento', ev.tipo, e); } return; }
-    // escritório-padrão: sinal discreto no amarelo de sinalização (o canteiro não tem magia)
-    this.fx ||= new kit.Efeitos(this.scene, { reduzido: REDUCED_MOTION.matches });
-    const p = this.deskSlot(av.deskIndex).desk;
-    if (ev.tipo === 'commit') { this.fx.anel(p, { cor: '#f2c200', ate: 2.4 }); this.fx.glifo({ x: p.x, y: 2.4, z: p.z }, ev.commit?.tipo || 'commit', { cor: '#f2c200' }); }
-    else if (ev.tipo === 'teste') this.fx.glifo({ x: p.x, y: 2.4, z: p.z }, ev.ok === false ? 'falhou' : 'passou', { cor: ev.ok === false ? '#b8401c' : '#4fbf8a' });
-    else if (ev.tipo === 'sessao_inicio') this.fx.anel(p, { cor: '#4fbf8a', ate: 2 });
+    const quem = this.quemDe(av);
+    if (this.world?.evento) { try { this.world.evento(quem, ev); } catch (e) { console.warn('[mundo] evento', ev.tipo, e); } }
+    else {
+      // escritório-padrão: sinal discreto no amarelo de sinalização (o canteiro não tem magia)
+      this.fx ||= new kit.Efeitos(this.scene, { reduzido: REDUCED_MOTION.matches });
+      const p = this.deskSlot(av.deskIndex).desk;
+      if (ev.tipo === 'commit') { this.fx.anel(p, { cor: '#f2c200', ate: 2.4 }); this.fx.glifo({ x: p.x, y: 2.4, z: p.z }, ev.commit?.tipo || 'commit', { cor: '#f2c200' }); }
+      else if (ev.tipo === 'teste') this.fx.glifo({ x: p.x, y: 2.4, z: p.z }, ev.ok === false ? 'falhou' : 'passou', { cor: ev.ok === false ? '#b8401c' : '#4fbf8a' });
+      else if (ev.tipo === 'sessao_inicio') this.fx.anel(p, { cor: '#4fbf8a', ate: 2 });
+    }
+    this.avisar('evento', id, ev, quem);
   }
 
   /** Objetivo estratégico em destaque: o mundo mostra como monumento. o = { titulo, progresso 0..1 } ou null. */

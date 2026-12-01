@@ -6,6 +6,7 @@
 import { Office } from './office.js';
 import { MUNDOS } from './worlds/index.js';
 import { ARQUETIPOS, TIPOS, arquetipoDe, arquetipoPublico, classificarCommit } from './arquetipos.js';
+import { abrirVitrine } from './vitrine-fonte.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
@@ -233,28 +234,24 @@ async function reprise(repo) {
 // O servidor já entrega tudo saneado (server/vitrine.js). Aqui nada é inventado nem enriquecido.
 async function vitrine(slug) {
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) { aviso('Endereço de vitrine inválido.'); return demonstracao(); }
-  let dados;
-  try {
-    const r = await fetch(`/api/vitrine/${slug}`);
-    if (!r.ok) throw new Error(r.status === 404 ? 'esta vitrine não existe ou está desligada' : `erro ${r.status}`);
-    dados = await r.json();
-  } catch (e) { aviso(`Vitrine indisponível: ${e.message}.`); return demonstracao(); }
   const receber = (d) => {
     definirTime((d.agentes || []).map((a, i) => ({ id: a.id, name: a.nome || '', role: '', color: a.cor || CORES[i % CORES.length], kind: a.humano ? 'human' : 'agent', online: !!a.online, look: a.look || null, arquetipo: a.arquetipo || null, estacao: a.estacao || null, runtime: { status: a.status || 'idle' } })));
     office.setObjetivo(d.objetivo || null);
     estado.objetivoTitulo = d.objetivo?.titulo || '';
+    if (!Q.get('mundo') && d.mundo && d.mundo !== office.worldId) trocarMundo(d.mundo);
   };
-  receber(dados);
-  modo(`${dados.empresa?.nome || 'Empresa'} · ao vivo`);
-  if (!Q.get('mundo') && dados.mundo) await trocarMundo(dados.mundo);
-  const es = new EventSource(`/api/vitrine/${slug}/eventos`);
-  es.onmessage = async (m) => {
-    let msg; try { msg = JSON.parse(m.data); } catch { return; }
-    if (msg.tipo === 'agente') office.setAgentState(msg.id, { status: msg.status || 'idle' });
-    else if (msg.tipo === 'estacao') aplicar(msg.id, msg.ev);
-    else if (msg.tipo === 'evento') aplicar(msg.id, msg.ev);
-    else if (msg.tipo === 'atualizar') { try { const r = await fetch(`/api/vitrine/${slug}`); if (r.ok) { const d = await r.json(); receber(d); if (!Q.get('mundo') && d.mundo && d.mundo !== office.worldId) trocarMundo(d.mundo); } } catch { /* tenta no próximo aviso */ } }
-  };
+  let fonte;
+  try {
+    fonte = await abrirVitrine(slug, {
+      aoRetrato: receber,
+      aoEvento: (msg) => {
+        if (msg.tipo === 'agente') office.setAgentState(msg.id, { status: msg.status || 'idle' });
+        else if (msg.tipo === 'estacao' || msg.tipo === 'evento') aplicar(msg.id, msg.ev);
+      },
+    });
+  } catch (e) { aviso(`Vitrine indisponível: ${e.message}.`); return demonstracao(); }
+  estado.fonte = fonte;
+  modo(`${fonte.retrato.empresa?.nome || 'Empresa'} · ao vivo`);
 }
 
 // ---------------- início ----------------

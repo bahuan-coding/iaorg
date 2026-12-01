@@ -302,6 +302,8 @@ export class CompanyRuntime {
     this.store.save();
     const label = TASK_LABEL[task.status];
     this.logEvent('task', byId, `${this.nameOf(byId)} marcou ${task.id} como ${label}${result ? ': ' + String(result).slice(0, 120) : ''}`);
+    // Aviso estruturado (sem texto) para quem conta progresso: regras de RPG, vitrine, pontes.
+    this.emit({ type: 'tarefa', id: task.id, status: task.status, por: byId, responsavel: task.assigneeId });
     if ((task.status === 'done' || task.status === 'blocked') && task.creatorId !== byId && this.store.getAgent(task.creatorId)) {
       this.postMessage(byId, task.creatorId, `[${task.id}] "${task.title}" ${label}. ${task.result || ''}`.trim());
     }

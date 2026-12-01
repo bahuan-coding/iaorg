@@ -2,6 +2,9 @@
 // Uso: node scripts/foto-mundo.mjs <mundo> [--cena=calmo|commit|eventos] [--espera=4000] [--saida=arquivo.png]
 //        [--zoom=1] [--alvo=x,z] [--n=10] [--largura=1600] [--altura=900] [--porta=4173] [--rotulos=1]
 //        [--v=<vitrine>] [--ate=<tipo de evento>] [--js=<expressão para imprimir antes da foto>]
+//        [--antes=<expressão que roda assim que a página fica pronta, antes da --espera>]
+// --antes serve para disparar eventos à mão, por exemplo um feitiço:
+//   --antes='(() => { const m = window.__mundo, id = [...m.office.avatars.keys()][0]; m.aplicar(id, { tipo: "pedido", assinatura: { energia: 1, escala: "epica", intencao: "criar", rajada: 4 } }); })()'
 // --v fotografa a vitrine pública de uma empresa (precisa do servidor do IAORG na --porta, não do mundo-dev);
 // --ate espera o primeiro evento desse tipo chegar (até 60 s) e só então conta a --espera.
 // Precisa do servidor de desenvolvimento no ar (node scripts/mundo-dev.mjs). Mostra também os erros do console da página.
@@ -65,6 +68,7 @@ try {
   }
   if (!pronto) erros.push('ERRO a página não ficou pronta em 40 s');
   else if (pronto !== mundo) erros.push(`ERRO o mundo "${mundo}" não carregou: a página ficou em "${pronto}" (veja os erros acima)`);
+  if (op.antes) { const r = await s('Runtime.evaluate', { expression: op.antes, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) erros.push(`ERRO --antes: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`); }
   if (op.ate) {
     const t1 = Date.now();
     let visto = false;

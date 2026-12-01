@@ -20,6 +20,8 @@ import { mountDashboard, backfillLedger } from './dashboard.js';
 import { mountBrand } from './brand.js';
 import { mountStation } from './station.js';
 import { mountVitrine } from './vitrine.js';
+import { mountRpg } from './rpg.js';
+import { iniciarPonte } from './ponte.js';
 import { createToken, tokensOf, revokeToken, maxLevelFor, LEVEL_LABEL } from './tokens.js';
 import { templateList, roleCatalog, ROLE_CATALOG, ROLE_AREAS } from './templates.js';
 import { MODELS, testKey } from './llm.js';
@@ -574,6 +576,7 @@ mountDashboard(app, { requireCompany, need, runtimeFor });
 mountBrand(app, { requireCompany, need, refresh });
 mountStation(app, { requireCompany, need, refresh, bad, wrap });
 mountVitrine(app, { requireCompany, need, refresh, bad, wrap });
+mountRpg(app, { requireCompany, need, refresh, bad, wrap });
 
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return bad(res, `Arquivo grande demais: o limite é ${Math.round((err.limit || 5242880) / 1048576)} MB.`, 413);
@@ -645,4 +648,5 @@ server.listen(PORT, () => {
   startInboxPoller({ allCompanies, runtimeFor });
   initTelegram({ allCompanies, runtimeFor, approve, emitHooks });
   kc.ensureLoginTheme().catch(() => {}); // login e cadastro com a identidade do IAORG
+  iniciarPonte({ allCompanies, runtimeFor }); // só age se PONTE_URL e PONTE_TOKEN estiverem definidos
 });
