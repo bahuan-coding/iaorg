@@ -39,13 +39,15 @@ export async function instalar(arena, pecas) {
     const T = torres.find((t) => t.id === q.id); if (!T) return;
     // poeira que sobe e abre, lascas que voam e caem: dura 2,4 s e o entulho fica (construcoes.js)
     // a base racha: poeira baixa e menor (rodada 2: a nuvem grande escondia o topo tombando); a grande vem na batida
-    for (let k = 0; k < 20; k++) { const a = rnd() * 6.28, d = rnd() * 2.5; nuvens.push({ x: T.pos[0] + Math.cos(a) * d, y: T.y + 0.3 + rnd() * 1.2, z: T.pos[1] + Math.sin(a) * d, vx: Math.cos(a) * (2 + rnd() * 3), vy: 0.6 + rnd() * 1.4, vz: Math.sin(a) * (2 + rnd() * 3), t: -k * 0.03, dur: 1.4 + rnd() * 0.7, tam: 0.7 + rnd() * 0.9 }); }
+    // (rodada 3: a poeira do racho é rasteira e pequena, e a da batida corre pelo chão e não sobe: na foto parada
+    // do meio do tombo a torre inclinada se vê inteira)
+    for (let k = 0; k < 12; k++) { const a = rnd() * 6.28, d = 1.8 + rnd() * 1.2; nuvens.push({ x: T.pos[0] + Math.cos(a) * d, y: T.y + 0.15, z: T.pos[1] + Math.sin(a) * d, vx: Math.cos(a) * (1.5 + rnd() * 2), vy: 0.1 + rnd() * 0.25, vz: Math.sin(a) * (1.5 + rnd() * 2), t: -k * 0.03, dur: 1.0 + rnd() * 0.5, tam: 0.35 + rnd() * 0.35, teto: 0.9 }); }
     // a batida no chão (1,85 s depois, do lado da rota para onde ela tomba): a segunda nuvem, lascas e o tremor
     const [dx, dz] = arena.construcoes.ladoDaQueda?.(T.id) || [0, 1];
     const bx = T.pos[0] + dx * 6, bz = T.pos[1] + dz * 6;
     depois(1.85, () => {
       arena.tremer?.(0.55, 0.6);
-      for (let k = 0; k < 26; k++) { const a = rnd() * 6.28, d = rnd() * 2; nuvens.push({ x: bx + Math.cos(a) * d, y: alturaEm(bx, bz) + 0.4 + rnd(), z: bz + Math.sin(a) * d, vx: Math.cos(a) * (3 + rnd() * 5), vy: 0.8 + rnd() * 2, vz: Math.sin(a) * (3 + rnd() * 5), t: -k * 0.01, dur: 1.6 + rnd() * 0.8, tam: 1.3 + rnd() * 1.5 }); }
+      for (let k = 0; k < 26; k++) { const a = rnd() * 6.28, d = rnd() * 2; nuvens.push({ x: bx + Math.cos(a) * d, y: alturaEm(bx, bz) + 0.3 + rnd() * 0.3, z: bz + Math.sin(a) * d, vx: Math.cos(a) * (4 + rnd() * 6), vy: 0.15 + rnd() * 0.45, vz: Math.sin(a) * (4 + rnd() * 6), t: -k * 0.01, dur: 1.6 + rnd() * 0.8, tam: 0.9 + rnd() * 1.0, teto: 1.6 }); }
       for (let k = 0; k < 12; k++) { const a = rnd() * 6.28; pedras.push({ x: bx, y: alturaEm(bx, bz) + 1, z: bz, vx: Math.cos(a) * (3 + rnd() * 4), vy: 2 + rnd() * 4, vz: Math.sin(a) * (3 + rnd() * 4), t: 0, dur: 1.4, tam: 0.35 + rnd() * 0.45, rx: rnd() * 6, ry: rnd() * 6, chao: alturaEm(bx, bz) }); }
     });
     for (let k = 0; k < 18; k++) { const a = rnd() * 6.28; pedras.push({ x: T.topo.x, y: T.topo.y - 1, z: T.topo.z, vx: Math.cos(a) * (3 + rnd() * 5), vy: 3 + rnd() * 6, vz: Math.sin(a) * (3 + rnd() * 5), t: 0, dur: 1.6, tam: 0.35 + rnd() * 0.5, rx: rnd() * 6, ry: rnd() * 6, chao: alturaEm(T.pos[0], T.pos[1]) }); }
@@ -108,7 +110,8 @@ export async function instalar(arena, pecas) {
       const p = nuvens[i]; p.t += dt; if (p.t >= p.dur) { nuvens.splice(i, 1); continue; } if (p.t < 0) continue;
       p.vx *= 1 - dt * 1.6; p.vz *= 1 - dt * 1.6; p.vy *= 1 - dt * 1.2; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       const k = p.t / p.dur, s = p.tam * (0.6 + k * 1.8) * (1 - k * k);
-      o3.position.set(p.x, p.y, p.z); o3.rotation.set(p.t, p.t * 0.7, 0); o3.scale.setScalar(s); o3.updateMatrix(); poeira.setMatrixAt(np++, o3.matrix);
+      if (p.teto) { const chao = alturaEm(p.x, p.z); p.y = Math.min(p.y, chao + p.teto); }
+      o3.position.set(p.x, p.y, p.z); o3.rotation.set(0, p.t * 0.7, 0); o3.scale.set(s, p.teto ? s * 0.5 : s, s); o3.updateMatrix(); poeira.setMatrixAt(np++, o3.matrix);
     }
     poeira.count = np; poeira.visible = np > 0; poeira.instanceMatrix.needsUpdate = true;
     let nl = 0;

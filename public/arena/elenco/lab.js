@@ -62,11 +62,14 @@ export async function instalar(arena, pecas) {
   if (lab === 'habilidades') {
     const fams = Object.keys(pecas.efeitos?.FAMILIA || {});
     const esc = ['pequena', 'media', 'epica'];
-    const disparar = () => fams.forEach((fam, i) => esc.forEach((e, j) => pecas.efeitos.testar(fam, e, cx + (i - 4.5) * 13, cz + (j - 1) * 16)));
-    let prox = 0.6;
+    // (rodada 3: as épicas com espaço próprio: a fila delas é mais larga e mais afastada da média, sem sobrepor)
+    const ex = (i, j) => cx + (i - 4.5) * (j === 2 ? 19 : 13), ez = (j) => cz + (j === 2 ? 30 : (j - 1) * 16);
+    const disparar = () => fams.forEach((fam, i) => esc.forEach((e, j) => pecas.efeitos.testar(fam, e, ex(i, j), ez(j))));
+    let prox = arena.relogio.tela + 0.6;
+    arena.camera.irPara(cx, cz + 12, zoomLab || 2.6, true); // as três filas e os nomes no meio do quadro
     arena.aoQuadro(() => { if (arena.relogio.tela > prox) { disparar(); prox = arena.relogio.tela + 2.2; } });
-    fams.forEach((fam, i) => rotulo(pecas.efeitos.FAMILIA[fam].nome, cx + (i - 4.5) * 13, 0.5, cz + 26));
-    esc.forEach((e, j) => rotulo(e === 'media' ? 'média' : e === 'epica' ? 'épica' : e, cx - 70, 0.5, cz + (j - 1) * 16));
+    fams.forEach((fam, i) => rotulo(pecas.efeitos.FAMILIA[fam].nome, ex(i, 2), 0.5, cz + 44));
+    esc.forEach((e, j) => rotulo(e === 'media' ? 'média' : e === 'epica' ? 'épica' : e, cx - 100, 0.5, ez(j)));
   }
   void ROTAS;
   const cam = arena.camera.cam;

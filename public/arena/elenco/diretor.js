@@ -7,7 +7,8 @@
 import { TORRES, COVAS } from '../planta.js';
 
 // (rodada 2: o dono não lia a luta a 4,0; o choque fecha a 6,2 e o acompanhar a 5,0)
-const ZOOM_LUTA = 5.0, ZOOM_CHOQUE = 8.5, DEVOLVE = 20_000;
+// (rodada 3: o acompanhar fecha a 7: a tropa lê de perto, com a barra de vida curta)
+const ZOOM_LUTA = 7.0, ZOOM_CHOQUE = 8.5, DEVOLVE = 20_000;
 
 export async function instalar(arena, pecas) {
   const cam = arena.camera;
@@ -37,7 +38,7 @@ export async function instalar(arena, pecas) {
     if (q.tipo === 'torre') { const T = TORRES.find((x) => x.id === q.id); if (T) propor({ x: T.pos[0], z: T.pos[1] + 1, prioridade: 4, dur: 6.5, zoom: 5.6 }); }
   }));
   desliga.push(arena.aoLance((l) => {
-    if (l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido') { const C = COVAS.find((k) => k.lado === l.cova); if (C) propor({ x: C.pos[0] + 3, z: C.pos[1] + 4.5, prioridade: 4.5, dur: l.tipo === 'guardiao_surge' ? 6 : 5, zoom: 5.8 }); }
+    if (l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido') { const C = COVAS.find((k) => k.lado === l.cova); if (C) propor({ x: C.pos[0] + 1.6, z: C.pos[1] - 0.8, prioridade: 4.5, dur: l.tipo === 'guardiao_surge' ? 6 : 5, zoom: 5.8 }); } // (rodada 3: o Guardião no centro do quadro, os heróis em leque abaixo à direita; o pavilhão rebaixado)
   }));
   // o choque de ondas: quando uma onda nossa encontra as adversárias (o estado vira 'choque')
   const emChoque = new Set();

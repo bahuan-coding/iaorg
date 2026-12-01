@@ -61,8 +61,9 @@ const PECAS = {
   ],
   // duas lâminas curvas, uma em cada mão
   laminas: () => [
-    { osso: 'mao.r', geo: juntar([[caixa(0.1, 0.82, 0.02, 0, 0.46, 0.04, 0.22), METAL], [caixa(0.04, 0.8, 0.03, 0.05, 0.46, 0.04, 0.22), ESCURO], [caixa(0.16, 0.04, 0.05, 0, 0.04, 0), ESCURO]]) },
-    { osso: 'mao.l', geo: juntar([[caixa(0.1, 0.82, 0.02, 0, 0.46, 0.04, 0.22), METAL], [caixa(0.04, 0.8, 0.03, 0.05, 0.46, 0.04, 0.22), ESCURO], [caixa(0.16, 0.04, 0.05, 0, 0.04, 0), ESCURO]]) },
+    // (rodada 3: lâminas largas e grossas, com dorso escuro e guarda em cruz: em cinza, a ligeira lia como de mãos vazias)
+    { osso: 'mao.r', geo: juntar([[caixa(0.2, 0.86, 0.07, 0, 0.5, 0.04, 0.22), METAL], [caixa(0.07, 0.84, 0.09, 0.09, 0.5, 0.04, 0.22), ESCURO], [caixa(0.32, 0.07, 0.1, 0, 0.06, 0), ESCURO]]) },
+    { osso: 'mao.l', geo: juntar([[caixa(0.2, 0.86, 0.07, 0, 0.5, 0.04, 0.22), METAL], [caixa(0.07, 0.84, 0.09, 0.09, 0.5, 0.04, 0.22), ESCURO], [caixa(0.32, 0.07, 0.1, 0, 0.06, 0), ESCURO]]) },
   ],
   // arco alto: um arco de madeira com a corda, na mão esquerda, de pé
   arco: () => {

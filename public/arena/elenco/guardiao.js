@@ -123,7 +123,7 @@ export async function instalar(arena, pecas) {
     // treme e desacelera um instante, a barra do topo se esvazia, e só então ele se desfaz em seixos
     arena.cameraLenta?.(0.5, 1.1); arena.tremer?.(0.7, 1.4);
     topo.classList.add('cai'); topoSub.textContent = 'vencido';
-    arena.elencoEvento?.({ tipo: 'guardiao_cai', x: G.x, z: G.z, prioridade: 4.6, dur: 5, zoom: 5.4 });
+    arena.elencoEvento?.({ tipo: 'guardiao_cai', x: G.x + 1.6, z: G.z - 0.8, prioridade: 4.6, dur: 5, zoom: 5.4 });
   }
   function desmoronar(G) {
     // o corpo se desfaz: cada seixo vira um pedaço solto que cai e rola
@@ -207,7 +207,8 @@ export async function instalar(arena, pecas) {
         // os heróis batem: cada golpe dele (herois.js marca H.golpeou) tira um pouco da barra e faz o tranco
         for (const H of perto) if (H.golpeou) { H.golpeou = false; G.tranco = 1; G.vida = Math.max(0.2, G.vida - 0.012); pecas.tropas?.soltar(G.x + (H.x - G.x) * 0.35, G.y0 + 3 + rnd() * 3, G.z + (H.z - G.z) * 0.35, 6, '#ffe6a8', 3.5, 0.2, 0.45); pecas.tropas?.brilho?.(G.x + (H.x - G.x) * 0.35, G.y0 + 4, G.z + (H.z - G.z) * 0.35, 2.6, '#ffe6a8', 0.3); }
         // a câmera fica na cova enquanto ele está de pé (o diretor só sai para o Núcleo)
-        if (G.t > 0.2 && t - (G.pediuCam ?? -9) > 1) { G.pediuCam = t; arena.elencoEvento?.({ tipo: 'guardiao', x: G.x + 3, z: G.z + 4.5, prioridade: 4.5, dur: 4, zoom: 5.8 }); }
+        // rodada 3: a câmera mira o corpo dele (no centro do quadro), com os heróis em leque abaixo
+        if (G.t > 0.2 && t - (G.pediuCam ?? -9) > 1) { G.pediuCam = t; arena.elencoEvento?.({ tipo: 'guardiao', x: G.x + 1.6, z: G.z - 0.8, prioridade: 4.5, dur: 4, zoom: 5.8 }); }
       } else if (!G.pedacos) {
         // cambaleia: inclina para trás e para o lado, as brasas fulguram e os olhos piscam; depois desmorona
         G.caindo += dt;

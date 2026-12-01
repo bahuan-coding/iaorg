@@ -50,31 +50,36 @@ export async function instalar(arena, pecas) {
   // ---------- habilidade ----------
   function habilidade(l, suprema) {
     const H = l._em || heroi(l.heroi); if (!H) return;
-    const F = FAMILIA[l.familia] || FAMILIA.simples, esc = suprema ? 3.2 : ESCALA[l.escala] || 1, en = 0.55 + 0.45 * Math.min(1, +l.energia || 0.5);
+    // (rodada 3: a suprema é anel e coluna com o herói visível no centro; a forma da família vai no tamanho épico
+    // em volta dele, e o miolo de luz grande, que virava um clarão branco por 0,7 s, saiu)
+    const F = FAMILIA[l.familia] || FAMILIA.simples, esc = suprema ? 2.4 : ESCALA[l.escala] || 1, en = (0.55 + 0.45 * Math.min(1, +l.energia || 0.5)) * (suprema ? 0.7 : 1);
     const x = H.x, z = H.z, y = (H.y ?? alturaEm(x, z)) + 0.15, rumo = H.rumo || 0;
     const grupo = new THREE.Group(); grupo.position.set(x, y, z);
     const m = (geo, op = 0.7) => { const o = new THREE.Mesh(geo, mat(F.cor, op * en)); o.renderOrder = 6; grupo.add(o); return o; };
     const dur = suprema ? 2.0 : 1.3;
     // o miolo de luz da habilidade (rodada 2): claro no centro, na cor da família, curto
-    pecas.tropas?.brilho?.(x, y + 1.4, z, (suprema ? 5.5 : 2.6) * Math.sqrt(esc), F.cor, suprema ? 0.7 : 0.5);
+    if (!suprema) pecas.tropas?.brilho?.(x, y + 1.4, z, 2.6 * Math.sqrt(esc), F.cor, 0.5);
     switch (F.forma) {
-      case 'coluna': { const c = m(GEO.coluna, 0.45), a = m(GEO.anel); add(grupo, dur, (e, k) => { c.scale.set(1.2 * esc * (1 - k * 0.5), 7 * esc * Math.min(1, k * 4), 1.2 * esc * (1 - k * 0.5)); a.scale.setScalar(2.4 * esc * (0.4 + k)); }); break; }
+      case 'coluna': { const c = m(GEO.coluna, 0.45), a = m(GEO.anel); c.position.y = suprema ? 3.6 : 0; add(grupo, dur, (e, k) => { c.scale.set(1.2 * esc * (1 - k * 0.5), 7 * esc * Math.min(1, k * 4), 1.2 * esc * (1 - k * 0.5)); a.scale.setScalar(2.4 * esc * (0.4 + k)); }); break; }
       case 'cruz': { const b1 = m(GEO.barra, 0.85), b2 = m(GEO.barra, 0.85), a = m(GEO.anel); b2.rotation.y = Math.PI / 2; add(grupo, dur, (e, k) => { const s = 3.2 * esc * Math.min(1, k * 3); b1.scale.set(s, 1, 1); b2.scale.set(s, 1, 1); b1.position.y = b2.position.y = 0.2 + k * 2.4; a.scale.setScalar(2.6 * esc * (0.5 + k * 0.7)); }); break; }
       case 'espiral': { const ts = [m(GEO.espiral, 0.8), m(GEO.espiral, 0.6), m(GEO.espiral, 0.45)]; add(grupo, dur, (e, k) => ts.forEach((t, i) => { t.position.y = (k * 4 + i * 0.9) * esc * 0.7; t.scale.setScalar((1.6 - i * 0.3) * esc * (1 - k * 0.3)); t.rotation.y = k * 8 + i; })); break; }
-      case 'leque': { const f = m(GEO.leque, 0.6); f.rotation.y = rumo - Math.PI / 2; add(grupo, dur, (e, k) => f.scale.setScalar(9 * esc * Math.min(1, k * 2.2))); break; }
-      case 'quadro': { const q1 = m(GEO.quadro, 0.85), q2 = m(GEO.quadro, 0.6); q2.rotation.y = Math.PI / 4; add(grupo, dur, (e, k) => { q1.scale.setScalar(3 * esc * Math.min(1, k * 3)); q2.scale.setScalar(4.2 * esc * Math.min(1, k * 2)); q1.rotation.y = k * 0.8; }); break; }
-      case 'olho': { const o1 = m(GEO.anel, 0.85), o2 = m(GEO.orbe, 0.9); add(grupo, dur, (e, k) => { o1.scale.set(4 * esc, 1, 1.8 * esc * Math.min(1, k * 3)); o1.rotation.y = rumo; o2.scale.setScalar(0.5 * esc); o2.position.y = 0.4; }); break; }
+      case 'leque': { const f = m(GEO.leque, 0.6); f.rotation.y = rumo - Math.PI / 2; add(grupo, dur, (e, k) => f.scale.setScalar(3.8 * esc * Math.min(1, k * 2.2))); break; } // (rodada 3: o leque épico invadia as vizinhas)
+      case 'quadro': { const q1 = m(GEO.quadro, 0.85), q2 = m(GEO.quadro, 0.6); q2.rotation.y = Math.PI / 4; add(grupo, dur, (e, k) => { q1.scale.setScalar(3 * esc * Math.min(1, k * 3)); q2.scale.setScalar(3.6 * esc * Math.min(1, k * 2)); q1.rotation.y = k * 0.8; }); break; }
+      case 'olho': { const o1 = m(GEO.anel, 0.85), o2 = m(GEO.orbe, 0.9); add(grupo, dur, (e, k) => { o1.scale.set(3.6 * esc, 1, 1.8 * esc * Math.min(1, k * 3)); o1.rotation.y = rumo; o2.scale.setScalar(0.5 * esc); o2.position.y = 0.4; }); break; }
       case 'orbes': { const os = [0, 1, 2].map(() => m(GEO.orbe, 0.9)); add(grupo, dur, (e, k) => os.forEach((o, i) => { const a = k * 9 + i * 2.09; o.position.set(Math.cos(a) * 1.8 * esc, 1.6 + k * 2, Math.sin(a) * 1.8 * esc); o.scale.setScalar(0.32 * esc); })); break; }
       case 'flecha': { const f = m(GEO.flecha, 0.95), tr = m(GEO.barra, 0.5); add(grupo, dur, (e, k) => { const d = k * 14 * esc; f.position.set(Math.sin(rumo) * d, 1.4, Math.cos(rumo) * d); f.rotation.y = rumo; f.scale.setScalar(esc); tr.position.set(Math.sin(rumo) * d * 0.5, 1.4, Math.cos(rumo) * d * 0.5); tr.rotation.y = rumo + Math.PI / 2; tr.scale.set(d, 1, 1); }); break; }
-      case 'ondas': { const a1 = m(GEO.anel, 0.8), a2 = m(GEO.anel, 0.8); add(grupo, dur, (e, k) => { a1.scale.setScalar(5 * esc * k); a2.scale.setScalar(5 * esc * Math.max(0, k - 0.3)); a1.position.y = a2.position.y = 1.2; }); break; }
+      case 'ondas': { const a1 = m(GEO.anel, 0.8), a2 = m(GEO.anel, 0.8); add(grupo, dur, (e, k) => { a1.scale.setScalar(3.6 * esc * k); a2.scale.setScalar(3.6 * esc * Math.max(0, k - 0.3)); a1.position.y = a2.position.y = 1.2; }); break; }
       default: { const a = m(GEO.anel, 0.7); add(grupo, dur, (e, k) => a.scale.setScalar(2.4 * esc * (0.3 + k))); }
     }
     if (suprema) {
       // a onda de choque que corre o mapa e a coluna alta: vê-se do mapa inteiro, sem clarão branco
       const onda = new THREE.Mesh(GEO.anel, mat(F.cor, 0.7)); onda.position.set(x, y + 0.4, z); onda.renderOrder = 6;
       add(onda, 2.4, (e, k) => { onda.scale.setScalar(4 + k * 70); onda.material.opacity = 0.7 * (1 - k); });
-      const col = new THREE.Mesh(GEO.coluna, mat(F.cor, 0.5)); col.position.set(x, y, z); col.renderOrder = 6;
-      add(col, 2.4, (e, k) => { col.scale.set(2.2 * (1 - k * 0.6), 60 * Math.min(1, k * 5), 2.2 * (1 - k * 0.6)); col.material.opacity = 0.5 * (1 - k); });
+      // o anel no chão em volta do herói e a coluna que nasce acima da cabeça dele (ele fica visível no centro)
+      const anel = new THREE.Mesh(GEO.anel, mat(F.cor, 0.85)); anel.position.set(x, y + 0.2, z); anel.renderOrder = 6;
+      add(anel, 2.4, (e, k) => { anel.scale.setScalar(5.5 + Math.min(1, k * 6) * 1.5); anel.material.opacity = 0.85 * (1 - k * k); });
+      const col = new THREE.Mesh(GEO.coluna, mat(F.cor, 0.5)); col.position.set(x, y + 4.2, z); col.renderOrder = 6;
+      add(col, 2.4, (e, k) => { col.scale.set(2.6 * (1 - k * 0.5), 60 * Math.min(1, k * 5), 2.6 * (1 - k * 0.5)); col.material.opacity = 0.42 * (1 - k); });
       arena.cameraLenta?.(0.35, 0.9);
       const C = classeDe(H.classe);
       anunciar(`Suprema: ${F.nome}`, { sub: `${C.titulo} · nível ${H.nivel} · pedido épico`, cor: F.cor, seg: 2.8 });
@@ -105,6 +110,16 @@ export async function instalar(arena, pecas) {
     mens = { t: 0, dur: 7, ok: l.ok, volta: !!l.volta };
     corpoMens.play('Running_A', { fade: 0 });
     // a câmera vai com ele, do portão (a beira do rio, na rota do meio) até a praça (atualizar o acompanha)
+    // rodada 3: o portão de luz. Na beira do rio (ou na praça, na volta) um arco dourado sobe do chão em 0,35 s, o
+    // mensageiro sai dele correndo e o arco se apaga em 2 s: ele não surge do nada no meio da rota
+    const f0 = mens.volta ? 0.04 : 0.46, p0 = naRota(1, Math.max(0.07, f0), 0.8), y0 = alturaEm(p0.x, p0.z);
+    const arco = new THREE.Group(); arco.position.set(p0.x, y0, p0.z); arco.rotation.y = Math.atan2(p0.dx, p0.dz) + Math.PI / 2;
+    const mArco = mat('#ffd76a', 0.9);
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(GEO.coluna, mArco); c.scale.set(0.28, 3.6, 0.28); c.position.x = sx * 1.6; arco.add(c); }
+    const verga = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.22, 6, 18, Math.PI), mArco); verga.position.y = 3.6; arco.add(verga);
+    const chao = new THREE.Mesh(GEO.anel, mArco); chao.scale.setScalar(2.2); arco.add(chao);
+    arco.traverse((o) => { o.renderOrder = 6; });
+    add(arco, 2.2, (e, k) => { arco.scale.set(1, Math.min(1, k * 6.3), 1); mArco.opacity = 0.9 * (k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5); });
   }
   function soltarFogos(x, y, z) {
     if (red) return;
@@ -184,7 +199,8 @@ export async function instalar(arena, pecas) {
     aura.count = na; aura.visible = na > 0; aura.instanceMatrix.needsUpdate = true; aura.instanceColor.needsUpdate = true;
     // mensageiro
     if (mens && corpoMens) {
-      mens.t += dt; const k = Math.min(1, mens.t / mens.dur), f = mens.volta ? 0.04 + k * 0.42 : 0.46 - k * 0.42;
+      mens.t += dt; const k = Math.min(1, Math.max(0, mens.t - 0.35) / mens.dur), f = mens.volta ? 0.04 + k * 0.42 : 0.46 - k * 0.42;
+      corpoMens.root.scale.setScalar(1.3 * Math.min(1, 0.15 + mens.t / 0.4)); // sai do portão
       let x, z;
       if (f > 0.06) { const p = naRota(1, f, 0.8); x = p.x; z = p.z; corpoMens.root.rotation.y = Math.atan2(p.dx, p.dz) + (mens.volta ? 0 : Math.PI); }
       else { x = PRACA.nos[0]; z = PRACA.nos[1]; }

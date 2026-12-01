@@ -265,16 +265,16 @@ function geoArqueiros(c) {
   P.push(caixa(0.06, 0.6, 1.1, L / 2 - 0.3, 4.85, 0.56, c.destaque));
   return juntarGeo(P);
 }
-/** Pavilhão de pedra da nossa cova: degraus, quatro colunas e um teto de laje (no lugar da cripta assombrada). */
+/** Pavilhão de pedra da nossa cova: degraus, quatro colunas e um teto de laje (no lugar da cripta assombrada).
+ *  Rodada 3 do elenco: rebaixado. Na luta do Guardião o pavilhão alto tapava um quarto do quadro; ficam os mesmos
+ *  degraus (cobrem o mesmo chão, nada de buraco), o altar e quatro tocos de coluna com o friso de ouro, até 1,9 de altura. */
 function geoPavilhao() {
   const P = [], claro = '#e8e1cf', medio = '#cfc6b0', ouro = '#d9b25a';
   P.push(caixa(6.6, 0.3, 6.6, 0, 0.15, 0, medio), caixa(5.8, 0.3, 5.8, 0, 0.45, 0, claro));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    P.push(cilindro(0.38, 0.45, 3.2, 8, sx * 2.25, 0.6 + 1.6, sz * 2.25, claro));
-    P.push(caixa(0.95, 0.25, 0.95, sx * 2.25, 3.9, sz * 2.25, medio));
+    P.push(cilindro(0.38, 0.45, 0.95, 8, sx * 2.25, 0.6 + 0.47, sz * 2.25, claro));
+    P.push(caixa(0.85, 0.18, 0.85, sx * 2.25, 1.62, sz * 2.25, ouro));
   }
-  P.push(caixa(6.2, 0.45, 6.2, 0, 4.25, 0, claro), caixa(5.2, 0.4, 5.2, 0, 4.67, 0, medio), caixa(3.6, 0.35, 3.6, 0, 5.04, 0, claro));
-  P.push(caixa(6.25, 0.12, 6.25, 0, 4.06, 0, ouro));
   P.push(caixa(1.4, 1.0, 0.9, 0, 1.1, 0, medio), caixa(1.6, 0.14, 1.1, 0, 1.66, 0, ouro)); // altar
   return juntarGeo(P);
 }
