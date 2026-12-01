@@ -1,6 +1,15 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 17h10 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 20h15 (vale por cima do resto deste arquivo)
+
+- **Ordens do dono das 19h44 às 20h10:** os heróis somos nós, com os nossos nomes ("eu não sou Baluarte, eu sou André Silva"), a partir das fotos e do perfil dele; os personagens interagem com o cenário de acordo com o trabalho real; auditar o roteiro; todos os times têm roteirista; "simula isso com a gente"; "a gente é RapidPay, coloca ícones da RapidPay no jogo, SambaPay não tem mais"; "estoura de gastar aqui, temos mais contas".
+- **Rodando:** uma orquestração de agentes (Workflow, corrida `wf_eb3e5018-b66`, roteiro em `/home/bahuan/.claude/projects/-games-dev-GitHub-iaorg/7ecc3ec9-814f-4f63-84be-2e95b43934ca/workflows/scripts/arena-roteiro-e-nossa-historia-wf_6bdfa476-ed9.js`): a nossa história real (sem texto pessoal), três auditorias do roteiro atual, o atacante de privacidade, o roteirista-chefe com júri de quatro olhos (9,5 ou revisão), o roteirista em todos os times, a rodada 5 da partida, a rodada 1 do som (trilha do vídeo 4) e o elenco com os nossos nomes, o André Silva parecido com ele e a marca da RapidPay. Se cair: `Workflow` com o mesmo roteiro e `resumeFromRunId`.
+- **Dados pessoais e a marca só em `public/arena/local/`** (ignorada pelo git; os dois repositórios remotos são públicos): `nossa-partida/` (foto do GitHub do André, elenco real, linha do tempo, gravação, roteiro do episódio) e `marca/rapidpay/` (sinal, logotipo, pictogramas, cores, regras). Cópia em `/hd/home/obra/iaorg-apoio/nossa-partida/`.
+- **Quando a orquestração voltar:** conferir; gravar só o que pode ir ao git (nada de `local/`); mandar ao André o vídeo com som e a amostra da nossa partida; depois a fase B: interação com o cenário pelo mapa do roteiro, narrador, som na página, o Episódio 1 em vídeo, e a rodada 8 do mapa.
+- **Conta:** paycubed com 20 pontos da cota semanal às 19h44 e sem Fable: a orquestração deve acabar com ela; o André troca de conta (ele avisou: "temos mais contas").
+- Regra de máquina: capturas uma por vez, por software; só um time que abre navegador por vez. O portão segue fechado.
+
+## Estado em 01/12/2026, 17h10
 
 - **A partida simulada está na tela** (`/arena.html`). Elenco: rodada 3 gravada em `e0f3655`, pré-voto 7,5 (igual à rodada 2). O André recebeu três vídeos; o último, às 17h08, é `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/partida-simulada-v4-leve.mp4`. O que segura: no choque de ondas não se vê quem ganha (a tropa fica com 25 pixels e as ondas viram um bolo).
 - **Nada rodando.** A janela de 5 horas estava em 65% às 17h06 (o ritmo pedia 49%) e vira às 19h29. `claude-ritmo --esperar iaorg` ficou em segundo plano; quando liberar, seguir a fila, **uma equipe por vez**:

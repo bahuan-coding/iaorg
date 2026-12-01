@@ -42,3 +42,7 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# Dados pessoais e reais da Arena (elenco real, fotos, linha do tempo da nossa história): só nesta máquina, nunca no git.
+# Os dois repositórios remotos são públicos.
+public/arena/local/
