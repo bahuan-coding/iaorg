@@ -12,7 +12,31 @@ As imagens de referência ficam fora do repositório (`/hd/home/obra/iaorg-apoio
 
 ## 1. Medidas de máquina
 
-Ver [`medidas.md`](medidas.md). O resumo e a leitura da direção entram aqui quando a medição fechar.
+Oito quadros nossos (rodada 5) contra oito capturas oficiais do Dota 2 (loja Steam, 1920×1080). Mediana de cada conjunto; a coluna "sem interface" mede só o cenário da referência. Tabelas por quadro, comando e limites em [`medidas.md`](medidas.md).
+
+| Medida | Arena | Dota 2 | Dota 2 sem interface | Arena ÷ referência |
+|---|---|---|---|---|
+| Contraste (RMS) | 0,184 | 0,178 | 0,175 | 1,04 |
+| Cor (colorfulness) | 47,0 | 46,5 | 45,1 | 1,01 |
+| Saturação média | 0,406 | 0,354 | 0,366 | 1,15 |
+| Densidade de borda (detalhe) | 0,203 | 0,235 | 0,224 | 0,86 |
+| Desvio de detalhe entre regiões (foco) | 0,072 | 0,111 | 0,096 | 0,65 |
+| Detalhe que sobrevive a um quarto do tamanho | 0,71 | 0,52 | 0,52 | 1,36 |
+| Pixels quase pretos (luminância abaixo de 0,08) | 4,2% | 1,8% | 0,8% | 2,35 |
+| Pixels de brilho (luminância acima de 0,92) | 0,04% | 0,30% | 0,30% | 0,12 |
+
+O que a direção lê:
+
+- **Contraste e cor estão no nível da referência.** Não é paleta que falta.
+- **Falta detalhe fino.** A nossa imagem tem 14% menos borda, e o detalhe que tem é grande: 71% dele sobrevive a um quarto do tamanho, contra 52% na referência. De longe isso ajuda a ler; de perto, o chão e as copas ficam lisos.
+- **Falta foco.** O nosso detalhe é espalhado por igual (0,65 da referência). A referência tem lugares cheios ao lado de lugares calmos, e o olho sabe para onde ir.
+- **Os escuros fecham.** Temos de duas a cinco vezes mais pixels quase pretos. O pior quadro é a base adversária: contraste 0,126, cor 29 e borda 0,148, cerca de um terço abaixo da referência nas três medidas.
+- **Quase não há brilho.** Um oitavo dos pixels de brilho da referência: não há fogo que ilumine, nem efeito de habilidade.
+- **O que a medida não pega e a foto mostra:** a referência é vista de perto, com o herói grande, textura pintada à mão e interface em volta. As nossas vistas são afastadas, com unidades pequenas e sem interface.
+
+Limites: as capturas de loja são quadros escolhidos, de luta e de perto; quatro dos nossos oito são vistas afastadas. Só uma referência foi medida: não achamos capturas oficiais de partida de um segundo jogo do gênero. A medida barra nota alta sem lastro; ela não aprova nada sozinha.
+
+Os cinco itens que saem daqui estão no roadmap, fase 01, épico J (`AR-MAPA-044` a `AR-MAPA-048`): chão com detalhe fino, acentos de luz, escuros que não fecham, profundidade e foco, e a vista padrão de luta.
 
 ## 2. A planta em números
 

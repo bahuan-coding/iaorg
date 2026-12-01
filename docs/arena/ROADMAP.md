@@ -6,7 +6,7 @@ A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento 
 - As equipes, os júris, as réguas e o protocolo do voto: [`equipes/LEIA.md`](equipes/LEIA.md).
 - O acervo, por tópico: [`ACERVO.md`](ACERVO.md). O método de trabalho: [`METODO.md`](METODO.md). O contrato entre as peças: [`INTERFACES.md`](INTERFACES.md).
 
-**Em números:** 24 fases, 121 épicos e 628 itens. Hoje: 26 feitos, 40 em obra, 553 a fazer e 9 cancelados.
+**Em números:** 24 fases, 122 épicos e 633 itens. Hoje (01/12/2026, 10h20): 28 feitos, 41 em obra, 555 a fazer e 9 cancelados.
 
 ## Como este roadmap vive
 
@@ -73,8 +73,8 @@ Em 01/12/2026, 06h28, depois do conserto da auditoria independente.
 
 | Fase | Frente | Épicos | Itens | Feito | Em obra | A fazer | Cancelado | Quem constrói | O que falta para fechar |
 |---|---|---|---|---|---|---|---|---|---|
-| [00](roadmap/00-a-espinha-que-ja-existe.md) | A espinha que já existe | 4 | 31 | 14 | 1 | 9 | 7 | direção | limpar a pasta de trabalho e dar destino a cada arquivo pela metade |
-| [01](roadmap/01-mapa-e-motor.md) | O mapa e o motor | 9 | 43 | 0 | 30 | 13 | 0 | `mapa` | as três correções da rodada 3 (mata do lado adversário, luz do fim de tarde e da noite, tropa de distância média); o voto do júri; depois os encaixes e o acabamento |
+| [00](roadmap/00-a-espinha-que-ja-existe.md) | A espinha que já existe | 4 | 31 | 16 | 1 | 7 | 7 | direção | limpar a pasta de trabalho e dar destino a cada arquivo pela metade |
+| [01](roadmap/01-mapa-e-motor.md) | O mapa e o motor | 10 | 48 | 0 | 30 | 18 | 0 | `mapa` | a rodada 6 (seis acertos de aparência, em [`equipes/mapa-rodada-6.md`](equipes/mapa-rodada-6.md)) e o voto do júri; depois os encaixes, o acabamento e os cinco itens que a comparação com a referência pediu (épico J) |
 | [02](roadmap/02-unidades-herois-classes-niveis.md) | As unidades, os heróis, as classes e os níveis | 6 | 34 | 0 | 0 | 34 | 0 | `unidades` | tudo; depende dos encaixes do motor e das regras |
 | [03](roadmap/03-partida-e-sistemas.md) | A partida e os sistemas | 5 | 46 | 0 | 0 | 46 | 0 | `partida` | tudo; é a próxima equipe da fila |
 | [04](roadmap/04-dados-reais-ao-vivo.md) | Os dados reais ao vivo | 7 | 38 | 5 | 0 | 33 | 0 | `dados` | terminar o que está pela metade; GitHub, CI, publicação, mana; o servidor da partida |
@@ -87,7 +87,7 @@ Em 01/12/2026, 06h28, depois do conserto da auditoria independente.
 | [11](roadmap/11-desempenho.md) | Desempenho | 6 | 24 | 0 | 0 | 24 | 0 | `desempenho` | medir, orçar e provar no aparelho fraco |
 | [12](roadmap/12-privacidade-e-seguranca.md) | Privacidade e segurança | 5 | 31 | 1 | 0 | 30 | 0 | `privacidade` | a lista do que pode, o ataque e o relatório de dedução |
 | [13](roadmap/13-versao-interna.md) | A versão interna, com login | 5 | 30 | 0 | 0 | 30 | 0 | `interna` | consertar a porta, conferir de ponta a ponta e pôr o trabalho real do dono |
-| [14](roadmap/14-versao-publica.md) | A versão pública | 5 | 27 | 2 | 0 | 25 | 0 | `plataforma` | a montagem da Arena, a ponte, a prévia privada; o portão segue fechado |
+| [14](roadmap/14-versao-publica.md) | A versão pública | 5 | 27 | 2 | 1 | 24 | 0 | `plataforma` | a montagem da Arena, a ponte, a prévia privada; o portão segue fechado |
 | [15](roadmap/15-plataforma-custos-operacao.md) | Plataforma, custos e operação | 5 | 24 | 2 | 1 | 21 | 0 | `plataforma` | a vigia, o passo a passo e os custos confirmados |
 | [16](roadmap/16-testes-e-ci.md) | Testes e CI | 5 | 25 | 1 | 0 | 24 | 0 | `testes` | o comando único, os guardas e o ramo conferido |
 | [17](roadmap/17-documentacao-e-acervo.md) | Documentação e acervo | 4 | 24 | 0 | 8 | 16 | 0 | `acervo` | a auditoria do que foi escrito hoje; os guias; o registro das decisões |
@@ -97,7 +97,7 @@ Em 01/12/2026, 06h28, depois do conserto da auditoria independente.
 | [21](roadmap/21-acessibilidade-e-linguas.md) | Acessibilidade e línguas | 5 | 20 | 0 | 0 | 19 | 1 | `acesso` | a prova com ferramenta de verdade; inglês e espanhol |
 | [22](roadmap/22-lancamento.md) | Lançamento | 5 | 20 | 0 | 0 | 20 | 0 | `lancamento` | o voto geral, a sessão com o dono e a decisão dele |
 | [23](roadmap/23-depois-do-lancamento.md) | O depois do lançamento | 5 | 21 | 0 | 0 | 21 | 0 | várias | depois do lançamento |
-| | **Total** | **121** | **628** | **26** | **40** | **553** | **9** | | |
+| | **Total** | **122** | **633** | **28** | **41** | **555** | **9** | | |
 
 **O estado em uma frase.** A espinha de dados está feita e continua valendo; o mapa novo teve três rodadas (pré-votos de 8,25, 8,8 e 9,15, contra 9,5) e ainda não foi ao júri; o próximo passo do mapa é chamar o júri; todo o resto do jogo está por fazer; o site público está fechado; a versão interna está de pé, mas não responde.
 

@@ -110,6 +110,18 @@ Abre `/arena.html` e vê o mapa em diagonal, as três rotas, o rio, a selva e as
 | AR-MAPA-041 | Céu ligado a fato real: enquanto há incidente aberto, o céu sobre o rio fecha. | AR-PART-016 | mapa | partida | o céu só muda com o lance do Guardião; sem lance, céu normal | par de fotos com e sem o lance | P | a fazer |
 | AR-MAPA-042 | Quando `hud/` existe, o placar do topo e o minimapa simples do motor saem da tela; sem `hud/`, continuam como reserva de desenvolvimento. | AR-MAPA-030, AR-HUD-001, AR-HUD-007 | mapa | interface | com a pasta `hud/` presente há um placar só e um minimapa só; sem ela, a página abre como hoje | par de fotos, com e sem a pasta | P | a fazer |
 
+### Épico J · O que a comparação com a referência pediu
+
+Itens nascidos em 01/12/2026 de [`../comparacao/LEIA.md`](../comparacao/LEIA.md) e das medidas de [`../comparacao/medidas.md`](../comparacao/medidas.md). Entram depois de a passagem 1 passar no júri. A medida acompanha a foto e barra nota alta sem lastro; ela não aprova nada sozinha, e subir um número com ruído, sem ganho na foto, reprova.
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-044 | Chão com detalhe fino de perto: tufos, seixos, rachas, manchas de uso e marcas de roda junto às rotas, para o chão não ser cor lisa na vista de luta. | AR-MAPA-027 | mapa | mapa | nas vistas de zoom 3 ou mais, densidade de borda de 0,22 ou mais (referência sem interface: 0,224; hoje 0,203 na mediana), sem perder a leitura a um quarto | `scripts/medir-quadro.py` em `f2`, `j5` e `f11`, antes e depois, com as fotos | M | a fazer |
+| AR-MAPA-045 | Acentos de luz com significado: fogo de tocha e braseiro que ilumina o chão em volta, brilho nos cristais dos Núcleos e nas fontes. | AR-MAPA-027 | mapa | mapa | pixels com luminância acima de 0,92 entre 0,1% e 0,5% do quadro (referência: 0,30%; hoje 0,04%), todos em lugar com significado | `scripts/medir-quadro.py` e as fotos de dia e de noite | P | a fazer |
+| AR-MAPA-046 | Escuros que não fecham: sombra e lado adversário com leitura dentro do escuro. | AR-MAPA-027 | mapa | mapa | de dia, pixels com luminância abaixo de 0,08 em até 2% do quadro (referência: 0,8% a 1,8%; hoje 4,2% na mediana e 5% a 7% no lado adversário); na base adversária, contraste RMS de 0,16 ou mais (hoje 0,126) | `scripts/medir-quadro.py` em `f1`, `f5` e `f12`, com as fotos | P | a fazer |
+| AR-MAPA-047 | Profundidade e foco: névoa nos cantos do quadro, e lugares densos ao lado de lugares calmos, em vez de detalhe espalhado por igual. | AR-MAPA-027 | mapa | mapa | desvio entre células de 0,09 ou mais nas vistas de luta (referência: 0,096 a 0,111; hoje 0,072) | `scripts/medir-quadro.py` e as fotos | P | a fazer |
+| AR-MAPA-048 | A vista padrão de quem assiste é a de luta, não a do mapa inteiro: a página abre perto, com o herói grande o bastante para se ler; o mapa inteiro vira a vista afastada. | AR-MAPA-027, AR-UNID-001 | mapa | interface | na vista padrão, em 1600×900, um herói ocupa 4% ou mais da altura da tela; a vista afastada continua a um gesto | foto da vista padrão com a medida do herói em pixels | P | a fazer |
+
 ## Riscos
 
 - Modelo pronto mal colocado, flutuando ou fora de escala vale menos que nenhum. Só as fotos de perto mostram isso.
