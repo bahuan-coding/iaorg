@@ -1,0 +1,132 @@
+# Fase 01 · O mapa e o motor (`AR-MAPA`)
+
+[← Roadmap](../ROADMAP.md) · Constrói: [`mapa`](../equipes/mapa.md) · Júri e régua: [`mapa-voto`](../equipes/mapa-voto.md) · Acervo: [tópico "mapa"](../ACERVO.md#mapa)
+
+## Objetivo
+
+A Arena das Três Rotas inteira, na tela inteira, com o detalhe que a direção pede e um motor novo por baixo. É o que se vê primeiro, por isso vem primeiro. A fase tem três passagens: a primeira entrega o mapa com vida simulada; a segunda abre os encaixes para as outras equipes; a terceira dá o acabamento depois que as unidades de verdade estiverem em cima do mapa.
+
+## O que o dono vê quando a fase fecha
+
+Abre `/arena.html` e vê o mapa em diagonal, as três rotas, o rio, a selva e as duas bases, de dia ou de noite conforme a hora. Arrasta, aproxima, clica no minimapa. Os dois lados se distinguem de relance. Nada vazio, nada chapado, nada flutuando. O júri do mapa deu 9,5 ou mais.
+
+## Estado em 01/12/2026, 01h56
+
+- A equipe do mapa começou a passagem 1 às 00h46 e fez a primeira entrega por volta de 01h30, depois de sete rodadas de foto e crítica (`r0` a `r6`).
+- **O primeiro voto não passou.** É o voto dos quatro papéis que construíram, registrado em [`../votos/mapa-rodada-1.md`](../votos/mapa-rodada-1.md): 8,0, 8,0, 8,5 e 8,5; mediana 8,25, contra o mínimo de 9,5. O júri, que não construiu, ainda não foi chamado.
+- As três correções que o voto pede: misturar espécies na vegetação (hoje quase todas as árvores do nosso lado são o mesmo modelo); fazer o relevo aparecer na câmera inclinada (barrancos, rampas, degraus); e acertar luz e cor (grama saturada, fonte adversária chapada, sombras em faixas) e o pico de triângulos quando a sombra é refeita.
+- O que o voto diz que **não** ficou pronto: a torre que cai continua de pé no desenho; o fim de tarde não foi fotografado; os encontros têm poucas tropas; no celular em pé a câmera começa de perto e a borda do mapa aparece; nada foi medido em placa de vídeo.
+- Medidas registradas no voto (Chrome sem tela, renderização por software): modo leve com o mapa inteiro, 158 chamadas de desenho e 596 mil triângulos; no quadro que refaz a sombra, 252 e 1,10 milhão; modo pesado, 265 e 1,34 milhão; carrega em cerca de 5,5 s, com o console sem erro; modelos copiados, 3,39 MB.
+- O que existe no disco, sem gravar no git: `public/arena.html`, cerca de vinte arquivos na raiz de `public/arena/`, a pasta `public/arena/modelos/` e `scripts/foto-arena.mjs`. As fotos estão em `/hd/home/obra/iaorg-apoio/fotos/arena/` (as nove `final-…` e as das rodadas).
+- Por isso tudo da passagem 1 segue "em obra" e nada está "feito". O próximo passo é a mesma equipe refazer com as três correções.
+
+## Épicos e itens
+
+### Épico A · A planta
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-001 | Mapa quadrado visto em diagonal: nossa base embaixo à esquerda, a adversária em cima à direita. | — | mapa | mapa | na foto do mapa inteiro, as bases estão nos cantos certos e a diagonal se lê sem legenda | foto "mapa inteiro" | M | em obra |
+| AR-MAPA-002 | Três rotas: a de cima sobe pela esquerda e cruza o topo; a do meio corta em diagonal; a de baixo corre pela base e sobe pela direita. | AR-MAPA-001 | mapa | mapa | o jogador veterano traça as três rotas na foto de longe, sem ajuda | foto "mapa inteiro" com as rotas marcadas pelo júri | M | em obra |
+| AR-MAPA-003 | O rio na outra diagonal, com duas travessias por rota e duas covas, uma de cada lado do meio. | AR-MAPA-001 | mapa | mapa | seis travessias e duas covas contadas na foto | foto "rio e cova" | M | em obra |
+| AR-MAPA-004 | Bases em terreno alto, com rampas; Núcleo, duas torres do Núcleo e a fonte atrás dele. | AR-MAPA-001 | mapa | mapa | as rampas existem nas três rotas e a base se lê como lugar alto | fotos "nossa base" e "base adversária" | M | em obra |
+| AR-MAPA-005 | De cada lado: três torres por rota e um quartel por rota no alto da base. | AR-MAPA-002 | mapa | mapa | 18 torres de rota, 4 torres de Núcleo e 6 quartéis contados | foto "mapa inteiro" e lista impressa da planta | M | em obra |
+| AR-MAPA-006 | Selva entre as rotas, com trilhas, clareiras e acampamentos. As árvores são paredes. | AR-MAPA-002 | mapa | mapa | nenhuma trilha termina em parede; as clareiras se veem de longe | foto "selva" | M | em obra |
+| AR-MAPA-007 | A planta como dados: coordenadas das rotas, torres, quartéis, travessias, covas, acampamentos e bases num módulo sem Three.js. | AR-MAPA-001, AR-MAPA-002, AR-MAPA-003, AR-MAPA-005 | mapa | partida | um teste em Node importa a planta e confere contagens e que cada rota liga as duas bases | saída do teste | P | em obra |
+
+### Épico B · O terreno e a água
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-008 | Terreno contínuo feito por código, com relevo, degraus e barrancos. Sem ladrilho hexagonal. | AR-MAPA-001 | mapa | mapa | de perto se veem barranco e degrau; de longe o relevo não confunde as rotas | fotos "rota do meio de perto" e "mapa inteiro" | G | em obra |
+| AR-MAPA-009 | Chão que varia: grama, terra batida nas rotas com as bordas gastas, pedra nas bases. | AR-MAPA-008 | mapa | mapa | três tipos de chão reconhecíveis; nenhuma emenda reta visível | foto de perto de uma borda de rota | M | em obra |
+| AR-MAPA-010 | Rio com água animada, espuma nas margens, pedras e pontes. | AR-MAPA-003, AR-MAPA-008 | mapa | mapa | em duas fotos com 2 s de diferença a água mudou; a espuma acompanha a margem | duas fotos "rio" em sequência | M | em obra |
+| AR-MAPA-011 | Altura do terreno consultável, `alturaEm(x, z)`, para tudo pisar no chão. | AR-MAPA-008 | mapa | unidades | em 50 pontos sorteados a altura devolvida bate com a malha; nenhuma unidade flutua nem afunda | saída do teste e foto de perto | P | em obra |
+
+### Épico C · Vegetação, construções e objetos
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-012 | Floresta densa em instâncias, com várias espécies e vento. | AR-MAPA-006 | mapa | mapa | pelo menos quatro espécies do nosso lado; nenhuma fileira repetida visível | foto "selva" e contagem de instâncias | M | em obra |
+| AR-MAPA-013 | Construções dos pacotes CC0: torre de rota, torre do Núcleo, quartel, Núcleo com algo nosso por cima e as covas. | AR-MAPA-005 | mapa | mapa | nenhuma construção flutua, afunda ou está fora de escala em relação a um herói | fotos de perto de cada tipo | M | em obra |
+| AR-MAPA-014 | Só os modelos usados copiados para `public/arena/modelos/`, com a licença de cada pacote e o `LEIAME.md`. | AR-MAPA-013 | mapa | plataforma | a pasta soma até 4 MB; todo arquivo listado no `LEIAME.md`; a licença está ao lado | `du -sh` e leitura do `LEIAME.md` | P | em obra |
+| AR-MAPA-015 | Lado adversário gasto: atlas recolorido no carregamento, árvores secas, túmulos e cripta. | AR-MAPA-013 | mapa | mapa | o arquivo do atlas não foi editado; o lado adversário puxa para cinza, roxo e brasa | foto "base adversária" | M | em obra |
+| AR-MAPA-016 | Objetos de vida: ruínas, estátuas, lampiões, estandartes, cercas, carroças, fumaça nos acampamentos, pássaros, vaga-lumes. | AR-MAPA-012 | mapa | mapa | em qualquer recorte de um quarto do mapa há pelo menos três tipos de objeto | quatro fotos de quadrante | M | em obra |
+| AR-MAPA-017 | Dois lados, duas paletas, com a passagem no rio. | AR-MAPA-015 | mapa | mapa | a foto em tons de cinza ainda distingue os dois lados | foto "mapa inteiro" colorida e em cinza | P | em obra |
+
+### Épico D · Luz e clima
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-018 | Sol com sombra macia, névoa leve no fundo e brilho só onde há significado (fonte, Núcleo). | AR-MAPA-008 | mapa | mapa | nenhum clarão branco estourado; a sombra não esconde rota nem torre | fotos "mapa inteiro" e "modo pesado" | M | em obra |
+| AR-MAPA-019 | Dia e noite pelo relógio de verdade, com `?hora=` para forçar. | AR-MAPA-018 | mapa | mapa | fotos às 6h, 12h, 18h e 23h; rotas e torres legíveis nas quatro | quatro fotos com `?hora=` | M | em obra |
+
+### Épico E · Câmera e minimapa
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-020 | Câmera de espectador: perspectiva inclinada, arrastar, aproximar, limites do mapa; `?cam=x,z,zoom` para a foto. | AR-MAPA-001 | mapa | mapa | a câmera nunca mostra o fim do mundo; a mesma `?cam=` dá a mesma foto | fotos com três valores de `?cam=` | M | em obra |
+| AR-MAPA-021 | Minimapa no canto, com as rotas, as torres e os heróis; o clique leva ao lugar. | AR-MAPA-007, AR-MAPA-020 | mapa | interface | clicar em cinco pontos do minimapa leva a câmera aos cinco lugares certos | gravação curta ou cinco fotos | M | em obra |
+
+### Épico F · Vida simulada, para julgar o conjunto
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-022 | Simulador simples, separado do desenho: ondas saem dos quartéis, tropas adversárias vêm do outro lado, encontro no meio, uma torre leva dano. | AR-MAPA-007 | mapa | mapa | o desenho roda com o simulador desligado; o simulador não importa Three.js | leitura do código e foto com e sem simulador | M | em obra |
+| AR-MAPA-023 | Heróis (os aventureiros que já estão no repositório) pelas rotas e pela selva; esqueletos como tropas adversárias. | AR-MAPA-011, AR-MAPA-022 | mapa | mapa | pés no chão; ninguém atravessa árvore, torre ou água | foto "rota do meio de perto" | M | em obra |
+
+### Épico G · Qualidade, medida e voto
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-024 | Modo leve por padrão e modo pesado em `?modo=pesado` (sombras finas, brilho, mais vegetação e partículas). O pesado nunca liga sozinho. | AR-MAPA-018 | mapa | desempenho | a diferença se vê lado a lado; sem o parâmetro, é sempre leve | par de fotos leve e pesado | M | em obra |
+| AR-MAPA-025 | Orçamento do modo leve com o mapa inteiro na tela: até 600 chamadas de desenho e 600 mil triângulos. | AR-MAPA-024 | mapa | desempenho | os dois números dentro do teto, impressos pela câmera | saída de `scripts/foto-arena.mjs` | M | em obra |
+| AR-MAPA-026 | `scripts/foto-arena.mjs`: fotografa `/arena.html` com as opções de câmera e imprime erros do console, chamadas de desenho e triângulos. | AR-MAPA-020 | mapa | testes | roda sem tela e sai com erro se a página tiver erro no console | execução do script | P | em obra |
+| AR-MAPA-027 | As nove fotos da conferência, em pelo menos cinco rodadas: mapa inteiro, rota do meio de perto, rio e cova, nossa base, base adversária, selva, noite, modo pesado e 390×844. | AR-MAPA-026 | mapa | mapa | nove fotos por rodada em `/hd/home/obra/iaorg-apoio/fotos/arena/`, com a crítica de cada rodada | pastas `r1` a `r5` e as fichas de observação | M | em obra |
+| AR-MAPA-028 | Voto do júri do mapa sobre a passagem 1. A rodada 1, votada por quem construiu, deu 8,25 e não passou; o júri entra quando o voto de quem construiu chegar a 9,5. | AR-MAPA-027 | direção | mapa | mediana 9,5 ou mais e nenhum voto abaixo de 9 na régua do mapa | `docs/arena/votos/mapa-rodada-<n>.md`, com o voto do júri | P | a fazer |
+
+### Épico H · Passagem 2: os encaixes do motor
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-029 | `window.__arena` documentado: cena, câmera, planta, `alturaEm`, relógio, qualidade, `aoQuadro` e `aoLance`. | AR-MAPA-028, AR-PART-001 | mapa | partida | a seção 4 de `INTERFACES.md` bate com o código, linha a linha | um módulo de exemplo se instala sem editar o motor | M | a fazer |
+| AR-MAPA-030 | Carga opcional dos módulos das outras equipes por `import()`; a página segue sem eles. | AR-MAPA-029 | mapa | testes | apagar uma pasta de equipe por vez: a página abre sem erro no console | saída do teste de fumaça para cada caso | M | a fazer |
+| AR-MAPA-031 | Estados das construções: torre com dano em três níveis, torre caída, Núcleo com escudo e Núcleo caído, acionados por lance. | AR-MAPA-029 | mapa | mapa | cinco fotos por lado (inteira, três níveis, caída), legíveis de longe | dez fotos | M | a fazer |
+| AR-MAPA-032 | A vida simulada sai do motor quando a partida e o elenco existem; o simulador simples vira reserva de desenvolvimento. | AR-MAPA-030, AR-PART-006, AR-UNID-001 | mapa | partida | com as duas pastas presentes, nenhuma unidade nasce do simulador antigo | leitura do código e foto | P | a fazer |
+| AR-MAPA-033 | Cenário determinístico: a mesma semente dá a mesma floresta e os mesmos objetos. | AR-MAPA-012 | mapa | reprise | duas fotos da mesma câmera, em dois carregamentos com `?pausa=1`, são idênticas | comparação das duas imagens | P | a fazer |
+| AR-MAPA-034 | Pausa e instante do relógio (`?pausa=1`, `?t=`) para foto e reprise. | AR-MAPA-029 | mapa | reprise | com `?pausa=1` nada se move; `?t=` leva ao mesmo quadro sempre | duas fotos com o mesmo `?t=` | P | a fazer |
+| AR-MAPA-035 | Perda de contexto gráfico e aba escondida: o mapa volta sem recarregar e a animação para com a aba escondida. | AR-MAPA-029 | mapa | desempenho | forçar a perda de contexto e recuperar sem erro; uso de CPU perto de zero com a aba escondida | registro do teste | P | a fazer |
+| AR-MAPA-036 | De 390×844 a 3840×2160 sem distorção, com a densidade de pixels limitada por modo. | AR-MAPA-020 | mapa | desempenho | fotos em quatro tamanhos sem esticar nem cortar o mapa | quatro fotos | P | a fazer |
+
+### Épico I · Passagem 3: acabamento com as unidades de verdade
+
+| Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
+|---|---|---|---|---|---|---|---|---|
+| AR-MAPA-037 | Leitura das rotas com o elenco em cima: nenhuma árvore, estandarte ou efeito de cenário tapa a rota na vista padrão. | AR-UNID-013 | mapa | mapa | com uma partida cheia, o veterano acompanha as três rotas sem mover a câmera | foto "mapa inteiro" com partida cheia | M | a fazer |
+| AR-MAPA-038 | As duas covas prontas para o Guardião: espaço de combate, entrada e marca no chão. | AR-UNID-026 | mapa | mapa | o Guardião e cinco heróis cabem na cova sem atravessar parede | foto "cova com o Guardião" | P | a fazer |
+| AR-MAPA-039 | A nossa base pronta para o mensageiro e os fogos: caminho de chegada e praça. | AR-UNID-027 | mapa | mapa | o mensageiro entra pela rota e para na praça sem atravessar construção | sequência de três fotos | P | a fazer |
+| AR-MAPA-040 | Os lugares do mapa com nome original, para o narrador citar: lista na planta. | AR-MAPA-007, AR-NARR-005 | mapa | historia | todo nome está no glossário e nenhum é nome de lugar de jogo existente | busca da lista de termos proibidos | P | a fazer |
+| AR-MAPA-041 | Céu ligado a fato real: enquanto há incidente aberto, o céu sobre o rio fecha. | AR-PART-016 | mapa | partida | o céu só muda com o lance do Guardião; sem lance, céu normal | par de fotos com e sem o lance | P | a fazer |
+
+## Riscos
+
+- Modelo pronto mal colocado, flutuando ou fora de escala vale menos que nenhum. Só as fotos de perto mostram isso.
+- Mapa bonito e ilegível: detalhe demais em cima da rota. A leitura da rota manda no detalhe.
+- O motor nascer sem encaixes e as outras equipes precisarem editar os arquivos do mapa. Por isso a passagem 2 existe e vem antes do elenco.
+- Estourar o orçamento com a floresta. A conta é feita a cada rodada, não no fim.
+- Parecer o mapa de um jogo existente. As convenções são livres; o desenho exato é nosso.
+
+## O que NÃO fazer
+
+- Não usar as peças de ladrilho hexagonal dos pacotes como chão.
+- Não copiar a planta, as proporções exatas nem os nomes de lugares de nenhum jogo.
+- Não ligar o modo pesado sozinho, nem em aparelho forte.
+- Não baixar mais modelos sem o dono autorizar.
+- Não mexer no escritório nem nos mundos antigos para "aproveitar".
+
+## Diário da fase
+
+- 30/11/2026, 23h45: o dono autorizou baixar os modelos; pedido da equipe escrito.
+- 01/12/2026, 00h46: passagem 1 começou.
+- 01/12/2026, cerca de 01h30: primeira entrega; voto de quem construiu, mediana 8,25: não passou. Três correções pedidas: vegetação, relevo legível, luz e cor com o pico de sombra.
+- 01/12/2026: fase escrita no roadmap.

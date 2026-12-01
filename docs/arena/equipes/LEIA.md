@@ -1,0 +1,164 @@
+# As equipes da Arena
+
+O índice de todas as equipes: quem são, em que ordem entram, de quem dependem, que arquivos são de cada uma, que modelo usa cada papel, como se vota e o que acontece quando o voto reprova. Um arquivo por equipe, para qualquer pessoa ou agente pegar o trabalho sem a conversa de quem coordenou.
+
+Direção: [`../DIRECAO.md`](../DIRECAO.md) (vale por cima de tudo). Roadmap: [`../ROADMAP.md`](../ROADMAP.md). Contrato entre as peças: [`../INTERFACES.md`](../INTERFACES.md). Método: [`../METODO.md`](../METODO.md). Acervo: [`../ACERVO.md`](../ACERVO.md).
+
+## 1. O que é uma equipe
+
+Toda equipe tem duas metades, que nunca se misturam:
+
+- **Quem constrói:** de dois a quatro papéis que escrevem os arquivos da equipe e conferem o próprio trabalho em rodadas de prova.
+- **Quem vota (o júri):** quatro olhos diferentes, presididos por um dos sete heads da direção. O júri não constrói, não corrige e não recebe a conversa de quem construiu. Recebe os caminhos e a régua.
+
+A **régua** é a lista de 8 a 12 critérios da equipe, cada um com o que vale 10 e o que vale 7. Ela existe para o voto não ser de gosto.
+
+## 2. Regras que valem para todas
+
+- Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Ninguém faz commit nem mexe em git:** a direção de jogo confere e grava.
+- Antes de escrever, leia inteiros: a direção, o seu arquivo de equipe, a fase do roadmap que é sua e o tópico do acervo. Siga o método: observe, anote com prova, insira no contexto, avalie na régua, refaça.
+- Mexa **só** nos seus arquivos (seção 5). Se precisar de mudança em arquivo de outra equipe, não mude: descreva a mudança exata na resposta final (seção 9).
+- **Grave cedo no disco** uma primeira versão completa dos seus arquivos e melhore por cima. Se a sessão cair, o que está no disco é o que fica.
+- Estilo do projeto (`CONTRIBUTING.md`): JavaScript ESM sem etapa de build, sem dependência nova, textos em português do Brasil, frases curtas, comentário que explica o porquê.
+- **Tudo original.** As convenções do gênero de arena de três rotas são livres. Nome, herói, item, criatura, mapa, frase, melodia ou termo de marca de jogo existente são proibidos.
+- Nada estratégico, nenhuma senha, chave, token ou dado pessoal em código, documento, foto ou resposta. O repositório é público.
+- Servidores já no ar (não suba outro na mesma porta, não derrube): **4173** serve a pasta de trabalho inteira. A Arena abre em `/arena.html`.
+- Fotos de trabalho fora do repositório, em `/hd/home/obra/iaorg-apoio/fotos/<equipe>/r<rodada>/`. A pasta temporária do sistema some quando o aplicativo reinicia.
+- Nada vai a público. O portão (`mundos/portao.json`) fica fechado; só o dono abre.
+
+## 3. A direção de jogo
+
+É a linha principal de trabalho, não uma equipe da fila. Ela escreve os pedidos, dispara uma equipe por vez, chama o júri, grava no git, envia aos dois remotos, marca os estados no roadmap e leva ao dono o que só ele decide. Os itens que a direção constrói não têm júri próprio: passam por uma auditoria independente, que tenta derrubar o que foi feito, e a direção corrige.
+
+## 4. Ordem de entrada e dependências
+
+Fila indiana: **uma equipe por vez.** A ordem segue a da direção (o mapa; as unidades e a partida com dados simulados; a interface; a história, o narrador e os melhores momentos; a trilha e o som; o trabalho real ao vivo; o voto de todos).
+
+| Ordem | Equipe | Arquivo | Passo da direção | Entra depois de | Entrega para |
+|---|---|---|---|---|---|
+| 1 | `mapa`, passagem 1 | [`mapa.md`](mapa.md) e [`mapa-voto.md`](mapa-voto.md) | 1 | — | todas |
+| 2 | `partida` | [`partida.md`](partida.md) | 2 | — (usa a planta do mapa, se já existir) | `mapa`, `unidades`, `interface`, `historia`, `reprise`, `som`, `dados` |
+| 3 | `mapa`, passagem 2 | [`mapa-voto.md`](mapa-voto.md) | 2 | `mapa` 1 aprovada e `partida` | `unidades`, `interface`, `reprise`, `som` |
+| 4 | `unidades` | [`unidades.md`](unidades.md) | 2 | `mapa` 2 e `partida` | `interface`, `reprise`, `mapa` 3 |
+| 5 | `interface` | [`interface.md`](interface.md) | 3 | `mapa` 2, `partida`, `unidades` | `reprise`, `acesso` |
+| 6 | `historia` | [`historia.md`](historia.md) | 4 | `partida` | `interface`, `campanha`, `reprise`, `som` |
+| 7 | `campanha` | [`campanha.md`](campanha.md) | 4 | `partida`, `historia` | `reprise`, `plataforma`, `lancamento` |
+| 8 | `reprise` | [`reprise.md`](reprise.md) | 4 | `mapa` 2, `partida`, `unidades`, `interface`, `historia` | `som`, `plataforma`, `lancamento` |
+| 9 | `som` | [`som.md`](som.md) | 5 | `partida`, `historia`, `reprise` | `acesso` |
+| 10 | `dados` | [`dados.md`](dados.md) | 6 | `partida` | `interna`, `plataforma`, `privacidade` |
+| 11 | `interna` | [`interna.md`](interna.md) | 6 | `dados` | o dono, em privado |
+| 12 | `mapa`, passagem 3 | [`mapa-voto.md`](mapa-voto.md) | 7 | `unidades` | o voto geral |
+| 13 | `desempenho` | [`desempenho.md`](desempenho.md) | 7 | tudo o que se vê | o voto geral |
+| 14 | `privacidade` | [`privacidade.md`](privacidade.md) | 7 | `dados`, `interna` | `plataforma`, o voto geral |
+| 15 | `testes` | [`testes.md`](testes.md) | 7 | as regras e a tela | todas |
+| 16 | `acervo` | [`acervo.md`](acervo.md) | 7 | todas | todas |
+| 17 | `plataforma` | [`plataforma.md`](plataforma.md) | 7 | `reprise`, `privacidade` | o dono, na prévia privada |
+| 18 | voto geral e sessão com o dono | [`../roadmap/22-lancamento.md`](../roadmap/22-lancamento.md) | 7 | todas as de cima | o dono decide |
+| depois | `acesso`, `biblioteca`, `lancamento`, `multiempresa`, `editor` | cada um no seu arquivo | depois do dono | a decisão do dono | o mundo |
+
+Medir e atacar não esperam a vez: a cada equipe que fecha, uma coleta mede as quatro cenas de desempenho e o atacante de privacidade tenta o que tiver superfície pública. Isso é coleta e auditoria, não uma equipe nova na fila.
+
+## 5. Os arquivos de cada equipe
+
+**Duas equipes nunca escrevem o mesmo arquivo.** Cada linha desta tabela é de uma equipe só, para sempre. A regra que torna isso possível: a equipe do mapa é dona da página e dos arquivos soltos na raiz de `public/arena/`; todas as outras trabalham dentro da própria subpasta e se encaixam pelo contrato de [`../INTERFACES.md`](../INTERFACES.md), seção 4.
+
+| Equipe | Só ela escreve |
+|---|---|
+| `mapa` | `public/arena.html`; os arquivos soltos na raiz de `public/arena/` (não as subpastas das outras equipes); `public/arena/modelos/**`; `public/arena/_exemplo/**` (pasta de teste, apagada no fim); `scripts/foto-arena.mjs` |
+| `partida` | `public/arena/partida/**`; `scripts/test-partida.mjs`; `scripts/simular-partida.mjs`; `docs/arena/PARTIDA.md`; herdados da fila antiga: `public/rpg.js`, `server/rpg.js`, `scripts/test-rpg.mjs` |
+| `unidades` | `public/arena/elenco/**`; `docs/arena/ELENCO.md` |
+| `interface` | `public/arena/hud/**`; `docs/arena/HUD.md` |
+| `historia` | `public/arena/historia/**`; `scripts/test-narrador.mjs`; `docs/arena/NARRADOR.md`; `docs/arena/GLOSSARIO.md`; herdado: `public/narrativa/**` |
+| `campanha` | `public/arena/campanha/**`; `scripts/capitulos.mjs`; `scripts/test-campanha.mjs`; `docs/arena/CAMPANHA.md` |
+| `reprise` | `public/arena/diretor/**`; `scripts/gravar-reprise.mjs`; `scripts/test-reprise.mjs`; `docs/arena/REPRISE.md` |
+| `som` | `public/arena/som/**`; `scripts/ouvir-arena.mjs`; `docs/arena/SOM.md`; herdado: `public/som/**` |
+| `dados` | `public/arena/fontes/**`; `server/arena/**`; `server/station.js`; `server/vitrine.js`; `public/assinatura.js`; `public/vitrine-fonte.js`; `plugins/iaorg/**`; `scripts/test-station.mjs`; `scripts/test-vitrine.mjs`; `scripts/test-assinatura.mjs`; `scripts/test-arena-servidor.mjs`; `scripts/simular-estacao.mjs`; `scripts/demo-ao-vivo.mjs`; `scripts/empresa-demo.mjs`; `docs/estacao/CONTRATO.md`; `docs/mundos/CONTRATO.md`; `docs/arena/DADOS.md` |
+| `interna` | `docker-compose.interna.yml`; `scripts/interna.sh`; `scripts/foto-interna.mjs`; `docs/arena/INTERNA.md`; `public/mundos-ui.js`; em `public/app.js` e `public/index.html`, só as linhas da entrada da Arena |
+| `desempenho` | `scripts/medir-arena.mjs`; `scripts/orcamento-arena.mjs`; `public/arena/medidor/**`; `docs/arena/DESEMPENHO.md` |
+| `privacidade` | `scripts/test-vazamento.mjs`; `scripts/atacar-arena.mjs`; `docs/arena/PRIVACIDADE.md`; `docs/arena/AMEACAS.md` |
+| `plataforma` | `mundos/**`; `server/ponte.js`; `scripts/test-ponte.mjs`; `scripts/vigia-arena.mjs`; `docs/arena/OPERACAO.md`; `docs/chegada/CUSTOS.md` |
+| `testes` | `.github/workflows/**`; `scripts/conferir.mjs`; `scripts/test-arena-fumaca.mjs`; `scripts/fotos-de-regressao.mjs`; `scripts/guardas/**`; `docs/arena/TESTES.md` |
+| `acervo` | `docs/arena/ACERVO.md`; `docs/arena/METODO.md`; `docs/arena/DECISOES.md`; `docs/arena/fotos/**`; `docs/arena/guias/**`; `docs/arena/observacoes/LEIA.md`; `docs/arena/observacoes/_modelo.md`; `README.md`; `CONTRIBUTING.md` |
+| `biblioteca` | `pacotes/**`; `docs/arena/BIBLIOTECA.md`; `docs/arena/CREDITOS.md`; `.github/ISSUE_TEMPLATE/**`; `SECURITY.md` |
+| `multiempresa` | `server/multiempresa/**`; `public/arena/empresa/**`; `scripts/test-multiempresa.mjs`; `docs/arena/MULTIEMPRESA.md` |
+| `editor` | `public/arena/vestes/**`; `public/arena/editor/**`; `scripts/validar-veste.mjs`; `scripts/criar-veste.mjs`; `docs/arena/EDITOR.md` |
+| `acesso` | `public/arena/acesso/**`; `public/arena/idiomas/**`; `scripts/test-idiomas.mjs`; `docs/arena/ACESSIBILIDADE.md` |
+| `lancamento` | `docs/arena/lancamento/**` |
+| direção de jogo | `docs/arena/DIRECAO.md` (só por ordem do dono); `docs/arena/ROADMAP.md`; `docs/arena/roadmap/**`; `docs/arena/equipes/**`; `docs/arena/INTERFACES.md`; `docs/arena/votos/**`; `docs/chegada/RETOMAR.md`; `docs/chegada/ROTEIRO.md`; `docs/rpg/**` (só os ponteiros); `server/index.js`; `server/engine.js`; `scripts/mundo-dev.mjs`; `scripts/foto-mundo.mjs`; `package.json`; `package-lock.json`; `public/worlds/**` (só a limpeza dos itens `AR-BASE-017` e `AR-BASE-026`); o git |
+
+Três regras completam a tabela:
+
+- **Fichas de observação:** qualquer equipe cria uma ficha **nova** em `docs/arena/observacoes/<tópico>/`, com o nome `AAAA-MM-DD-<equipe>-<tela>.md`. Ninguém edita a ficha de outra equipe.
+- **O resto do repositório é o projeto base**, de outro autor. Ninguém edita sem item no roadmap e sem a direção decidir.
+- **O escritório e os mundos antigos** (`public/office.js`, `public/mundo.*`, `public/worlds/`, `docs/mundos/estudos/`) estão parados: sem trabalho novo.
+
+## 6. Que modelo usa cada papel
+
+Construção em Opus. Síntese, direção e auditoria (o júri) em Fable. Coleta em Sonnet ou Haiku. **Sempre uma equipe por vez; agentes Fable, um de cada vez.**
+
+| Papel | Modelo | Como |
+|---|---|---|
+| Quem constrói, em todas as equipes | Opus | um agente por equipe, que encarna os papéis; recebe o arquivo da equipe e os caminhos, não a conversa |
+| O júri, em todas as equipes | Fable | um agente que vota como os quatro olhos, um de cada vez, cada um com a própria lista de provas |
+| O júri na rodada geral e em tudo o que vai a público | Fable | quatro agentes em fila, um por olho, sem ler o voto do anterior |
+| A direção de jogo: pedidos, síntese, decisão, texto final, gravação | Fable | a linha principal |
+| Auditoria independente dos itens da direção | Fable | um agente que recebe só os caminhos e tenta derrubar |
+| Coleta: tirar fotos, rodar testes e medidas, extrair o histórico, listar arquivos | Sonnet ou Haiku | resumo curto com os caminhos; sem julgamento |
+
+Exceções por equipe: em `historia`, `campanha` e `lancamento`, o texto final que vai ao público (vocabulário do narrador, crônica, texto de lançamento) é escrito em Fable. Em `privacidade`, o atacante é Fable. Em `acervo`, a escrita é Fable e a conferência dos caminhos é coleta.
+
+Antes de disparar qualquer equipe, a direção confere o ritmo de uso da conta, como descreve [`../../chegada/RETOMAR.md`](../../chegada/RETOMAR.md). Se o ritmo mandar segurar, espera.
+
+## 7. O protocolo do voto
+
+1. **Pré-voto de quem construiu.** Ao fim de cada entrega, os próprios papéis votam na régua. Com mediana abaixo de 9,5, a rodada termina ali: o pré-voto é gravado, com as três correções, e a mesma equipe refaz, sem gastar o júri. Com 9,5 ou mais, a direção chama o júri. O pré-voto serve de triagem. **Nunca aprova nada sozinho.**
+2. **O júri recebe só os caminhos:** os arquivos, as fotos da última rodada, as medidas, os testes e a régua. Não recebe a conversa nem o pré-voto.
+3. **Cada olho confere por conta própria:** abre as fotos, tira as suas, roda os testes, mede. **Nota sem prova não vale.**
+4. **Cada olho dá uma nota a cada critério da régua**, de 0 a 10, de meio em meio ponto, com o caminho da prova e uma frase do que viu.
+5. **A nota do olho** é a média das notas dos critérios, arredondada para baixo em meio ponto. Trava: se algum critério ficou abaixo de 9, a nota do olho é a nota desse critério. Um defeito visível não se esconde na média.
+6. **A nota da equipe** é a mediana das quatro notas (a média das duas do meio). **Passa com 9,5 ou mais e nenhum voto abaixo de 9.**
+7. **Votos cruzados:** quando o roadmap diz que um item é votado por outro júri (desempenho, privacidade, acesso…), a direção chama esse júri só para esses itens, com os critérios da régua dele que se aplicam. O item só fecha com os dois aprovados.
+8. **Todo voto é gravado** em `docs/arena/votos/<equipe>-rodada-<n>.md`, no modelo de [`../votos/_modelo.md`](../votos/_modelo.md), dizendo quem votou: quem construiu (pré-voto) ou o júri. Só com o voto do júri aprovado a direção grava no git e marca "feito" no roadmap, com o caminho do voto. O primeiro registro que existe é [`../votos/mapa-rodada-1.md`](../votos/mapa-rodada-1.md): um pré-voto de 8,25, que não passou.
+9. **O júri nunca corrige.** Quem corrigiu não vota aquilo.
+10. **A régua não muda no meio de uma rodada.** Só a direção muda a régua, por escrito, entre rodadas.
+
+A escala é a mesma para todos:
+
+| Nota | Significa |
+|---|---|
+| 10 | referência mundial: alguém de fora mostraria para outras pessoas |
+| 9 | excelente, só com detalhes de gosto |
+| 8 | bom e sem defeito visível, mas sem brilho próprio |
+| 6 a 7 | funciona, com defeitos que qualquer pessoa nota |
+| 4 a 5 | incompleto ou confuso |
+| 0 a 3 | quebrado ou ausente |
+
+Exemplos: votos 9, 9,5, 10 e 10 dão mediana 9,75 e passam. Votos 9, 9, 10 e 10 dão 9,5 e passam. Votos 9, 9, 9,5 e 10 dão 9,25 e reprovam. Votos 8,5, 10, 10 e 10 reprovam, porque há um voto abaixo de 9.
+
+## 8. Quando o voto reprova
+
+1. O júri diz **as três correções que mais sobem a nota**, em ordem de ganho, cada uma ligada a um critério da régua e a uma prova.
+2. A direção transforma as três em um pedido curto para **a mesma equipe**. Quem constrói refaz.
+3. Na rodada seguinte o júri vota **todos** os critérios de novo, com provas novas. Não só os corrigidos.
+4. A rodada reprovada fica guardada: o arquivo do voto, as fotos da rodada e uma entrada em "o que foi reprovado e por quê", no acervo.
+5. Nada reprovado é marcado "feito" nem vai a público. A direção pode gravar no git como "em obra" o que não quebra nada, para não perder trabalho.
+6. **Três reprovações seguidas:** a direção para e revê o próprio pedido. O problema pode estar no pedido, na régua ou no tamanho da entrega. Ela escreve o diagnóstico, divide a entrega ou muda o caminho.
+7. Se o que falta é uma decisão que só o dono toma, vai para a lista "O que só o dono decide", no roadmap, com a recomendação.
+8. Dois olhos com dois pontos ou mais de diferença no mesmo critério: os dois escrevem o que viram, a prova é refeita com a mesma câmera, e vale a nota mais baixa até a prova mostrar o contrário.
+
+## 9. Pedidos entre equipes
+
+A equipe que precisa de algo num arquivo que não é dela escreve, na resposta final, o pedido exato: o arquivo, a mudança e o motivo. A direção transforma em item do roadmap para a equipe dona. Ninguém "dá um jeito" no arquivo do outro, nem para consertar.
+
+## 10. O formato da resposta final (todas as equipes)
+
+Curta, nesta ordem:
+
+1. O que ficou pronto, com os códigos dos itens do roadmap.
+2. As medidas.
+3. O que **não** ficou pronto ou não foi conferido, dito com todas as letras.
+4. Os caminhos das provas da última rodada (fotos, saídas de teste, medidas, gravações).
+5. O pré-voto de cada papel de quem construiu, de 0 a 10, com o motivo.
+6. Se a mediana do pré-voto ficou abaixo de 9,5: as três correções que mais sobem a nota.
+7. Os pedidos a outras equipes.
+8. As fichas de observação que escreveu.

@@ -1,5 +1,7 @@
 # Roteiro: IAORG Mundos
 
+> **O roadmap vivo agora é [`../arena/ROADMAP.md`](../arena/ROADMAP.md).** Este roteiro de dez fases é anterior à direção nova; o que continua valendo, o que mudou e o que morreu está lá.
+
 Escrito em 30/11/2026, na chegada do André ao projeto do Leandro. Este é o plano inteiro: o que já existe, o que está em curso e tudo o que falta para o IAORG virar a referência mundial de "ver o trabalho acontecer".
 
 ## A ideia em uma frase

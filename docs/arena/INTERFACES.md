@@ -1,0 +1,141 @@
+# Contrato da Arena: como as peças se encaixam
+
+Proposta da direção de jogo, escrita em 01/12/2026. É o ponto de partida de todas as equipes.
+
+- A equipe de partida e sistemas confirma ou corrige as seções 2, 3 e 7 na primeira entrega (item `AR-PART-001`).
+- A equipe do mapa confirma a seção 4 quando o motor estiver pronto (item `AR-MAPA-029`).
+- **O que ainda não foi conferido contra o código está marcado "a confirmar".**
+- Mudou? Mude aqui primeiro, e só depois no código. Quem muda é a direção de jogo.
+
+Direção: [`DIRECAO.md`](DIRECAO.md). Dono de cada arquivo: [`equipes/LEIA.md`](equipes/LEIA.md). Roadmap: [`ROADMAP.md`](ROADMAP.md).
+
+## 1. As camadas
+
+O trabalho entra por uma **fonte**, vira **lances** na **partida**, e os lances movem tudo o que se vê e se ouve.
+
+```
+fonte ──eventos de trabalho──▶ partida ──lances──▶ motor e elenco (o que se vê)
+                                   │               interface, narrador, som, diretor
+                                   └──────────────▶ gravação (a partida guardada)
+```
+
+| Camada | Onde fica | O que faz | Equipe dona |
+|---|---|---|---|
+| Fonte | `public/arena/fontes/` | entrega eventos de trabalho, sempre no mesmo formato | `dados` |
+| Partida | `public/arena/partida/` | transforma eventos de trabalho em lances e guarda o estado; código puro | `partida` |
+| Motor | `public/arena.html` e os arquivos na raiz de `public/arena/` | cena, mapa, luz, câmera, relógio, carga dos módulos | `mapa` |
+| Elenco | `public/arena/elenco/` | heróis, tropas, habilidades, Guardião, mensageiro | `unidades` |
+| Interface | `public/arena/hud/` | barra do topo, painel do herói, minimapa, registro, linha do tempo | `interface` |
+| Narrador | `public/arena/historia/` | a frase de cada lance e os anúncios | `historia` |
+| Campanha | `public/arena/campanha/` | os capítulos e a crônica | `campanha` |
+| Diretor | `public/arena/diretor/` | câmera que segue a ação, melhores momentos, reprise | `reprise` |
+| Som | `public/arena/som/` | trilha adaptativa e efeitos | `som` |
+| Acesso | `public/arena/acesso/`, `public/arena/idiomas/` | descrição em texto, teclado, línguas | `acesso` |
+
+Regra de ouro: **a partida não sabe desenhar e o desenho não sabe regra.** A partida roda no Node, sem navegador. O elenco só encena lances; nunca inventa um.
+
+## 2. Eventos de trabalho (o que entra)
+
+São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. Cada evento chega num envelope:
+
+```js
+{ seq: 412, em: 1764558000000, quem: 'v1a2b3c4d5e', projeto: 'p7f3a', ev: { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm' } } }
+```
+
+- `seq`: número que só cresce, por partida. Serve para retomar a conexão sem pular nem repetir.
+- `em`: hora do servidor, em milissegundos.
+- `quem`: código opaco da pessoa ou do agente.
+- `projeto`: código opaco da frente de trabalho. **A confirmar:** hoje a estação não envia o projeto (item `AR-DADO-007`).
+
+Campos já desenhados e pela metade na pasta de trabalho (contrato em [`docs/rpg/INTERFACES.md`](../rpg/INTERFACES.md), seção 2): `pedido.assinatura`, `agente.paralelo`, `gesto.gesto`, `nivel`.
+
+Eventos que a Arena precisa e que **ainda não existem** (cada um tem item no roadmap):
+
+| Evento | Campos | Item |
+|---|---|---|
+| `ci` | `ok: true \| false`, `fase: 'pendente' \| 'fim'` | `AR-DADO-016` |
+| `pr` com estado | `estado: 'aberto' \| 'revisao' \| 'aprovado' \| 'mesclado' \| 'fechado'` | `AR-DADO-011` |
+| `publicacao` | `ok: true \| false`, `volta?: true` | `AR-DADO-017` |
+| `incidente`, `auditoria` | `fase: 'abre' \| 'fecha'` | `AR-DADO-019` |
+| `mana` | `fracao: 0..1` (na pública, só a faixa) | `AR-DADO-020` |
+| `objetivo` | `progresso: 0..1`, `marcos: n`, `cumpridos: n`, `fim?: 'vitoria' \| 'tregua'` | `AR-DADO-033` |
+| `desfeito` | o commit ou a publicação foi desfeita | `AR-PART-024` |
+
+Nenhum evento leva texto livre na fonte pública. Na fonte interna, só os campos do nível `detalhe` de [`docs/estacao/CONTRATO.md`](../estacao/CONTRATO.md).
+
+## 3. Lances (o que sai da partida)
+
+O lance é a única coisa que o elenco, a interface, o narrador, o som e o diretor escutam. Vocabulário fixo. Cada lance tem `tipo`, `em`, e só números, opções de lista e códigos opacos.
+
+| Lance | Nasce de | Campos principais |
+|---|---|---|
+| `heroi_entra`, `heroi_sai`, `heroi_descansa` | estação liga, desliga, fica ociosa | `heroi` |
+| `heroi_trabalha` | ler, buscar, escrever, terminal, web, pensar | `heroi`, `rota`, `modo` |
+| `onda_sai` | commit | `rota`, `tropa` (um dos sete tipos), `tamanho` (`p`, `m`, `g`), `heroi` |
+| `onda_cruza` | push | `rota` |
+| `cerco` | Pull Request aberto, em revisão, aprovado, mesclado | `rota`, `fase` |
+| `adversarias_surgem` | teste que falha, tarefa travada, CI vermelho | `rota`, `motivo`, `forca` |
+| `adversarias_abatidas` | teste que passa, correção, CI verde | `rota`, `por` (`heroi` ou `torre`) |
+| `habilidade`, `suprema` | pedido ao Claude; pedido épico | `heroi`, `familia` (a intenção), `escala`, `energia` |
+| `invocacao` | subagentes | `heroi`, `n` |
+| `sequencia` | vários commits ou pedidos seguidos | `heroi`, `n` |
+| `torre_dano`, `torre_cai` | tarefa concluída; marco cumprido | `rota`, `torre`, `lado` |
+| `nucleo_cai` | objetivo cumprido | `lado`, `fim` |
+| `guardiao_surge`, `guardiao_vencido` | auditoria ou incidente abre e fecha | `cova` |
+| `mensageiro` | publicação em produção | `ok` |
+| `mana` | orçamento de tokens | `fracao` ou `faixa` |
+| `nivel` | o herói subiu de nível | `heroi`, `nivel` |
+| `dia`, `noite` | hora do dia | |
+| `gesto`, `aplauso`, `marca`, `chamado` | quem trabalha e quem assiste | conforme o caso |
+
+Funções da partida (**a confirmar** na primeira entrega da equipe):
+
+```js
+// public/arena/partida/index.js — puro: serve no navegador e no Node, sem Three.js
+export function novaPartida(config)       // { planta, projetos, herois, objetivo, semente, inicioEm }
+export function aplicar(partida, evento)  // recebe um envelope da seção 2 e devolve os lances gerados
+export function avancar(partida, agora)   // o tempo passou: ondas marcham, encontros acontecem; devolve lances
+export function retrato(partida)          // o estado para desenhar: heróis, ondas, torres, Núcleos, Guardião, mana, relógio
+export const REGRAS                       // a tabela pública das regras (vira docs/arena/PARTIDA.md)
+```
+
+**Determinismo:** os mesmos eventos, na mesma ordem, com a mesma semente, dão sempre a mesma partida. Nada de `Math.random()` sem semente nem de relógio escondido na partida e no elenco. É isso que permite a linha do tempo, a reprise e o vídeo idêntico.
+
+## 4. O motor e o encaixe dos módulos (a confirmar)
+
+O motor é construído pela equipe do mapa. Em 01/12/2026 a página já expõe um objeto `window.__arena` (em `public/arena/main.js`); o que ele oferece ainda não foi conferido contra esta proposta. A proposta de encaixe, que a equipe confirma no item `AR-MAPA-029`:
+
+- A página expõe `window.__arena` com: a cena, a câmera, a planta (rotas, torres, quartéis, travessias, covas, bases, com coordenadas), `alturaEm(x, z)`, o relógio, a qualidade (`leve` ou `pesado`), `aoQuadro(fn)` e `aoLance(fn)`.
+- Cada pasta de equipe tem um `index.js` que exporta `instalar(arena)` e devolve `{ descartar() }`.
+- O motor carrega cada módulo com `import()` e **segue sem ele** se a pasta não existir. Apagar a pasta de uma equipe nunca quebra a página.
+- Uma equipe nunca edita arquivo de outra. Se o encaixe não servir, descreve a mudança na resposta final, e a direção transforma em item para a equipe dona.
+
+## 5. Parâmetros da página
+
+Já existem na página, feitos pela equipe do mapa: `?hora=` (força a hora do dia), `?cam=x,z,zoom` (câmera para a foto), `?modo=pesado` e `?adiantar=` (adianta a simulação em segundos, para a foto).
+
+Propostos para as próximas equipes (**a confirmar**): `?fonte=simulada|gravada|vitrine|interna`, `?partida=<arquivo de gravação>`, `?t=<segundos>` (instante), `?pausa=1`, `?telao=1`, `?foto=1` (esconde a interface) e `?foto=2` (mostra), `?seguir=<código opaco>`, `?medidor=1`.
+
+## 6. Pública e interna
+
+| Dado | Fonte pública | Fonte interna |
+|---|---|---|
+| quem | código opaco e classe (ou primeiro nome, se o dono escolher) | nome |
+| projeto | número da rota, sem nome | nome do repositório, no nível `detalhe` |
+| commit | tipo e tamanho | também o assunto, no nível `detalhe` |
+| objetivo | progresso; título só se o dono escrever um texto público | título real e marcos |
+| assinatura do pedido | energia, escala, intenção, rajada | também foco e runas, no nível `detalhe` |
+| mana | faixa (cheia, meia, baixa, vazia) | fração |
+| texto do pedido, conteúdo de arquivo, saída de comando, caminho | nunca | nunca |
+
+A lista do que pode sair é a única regra: o que não está nela não sai. O saneamento continua sendo o de `server/vitrine.js`.
+
+## 7. Gravação
+
+Uma partida guardada é um arquivo com: versão das regras, a planta, os heróis (código, classe), a semente e os envelopes da seção 2 em ordem. Tocar a gravação refaz a partida igual. A gravação pública só tem dados da fonte pública; a interna nunca vai para o site público nem para o repositório.
+
+## 8. Como conferir
+
+- Porta **4173**: a pasta de trabalho inteira, ao vivo (`node scripts/mundo-dev.mjs`). A Arena abre em `/arena.html`.
+- Fotos de trabalho fora do repositório, em `/hd/home/obra/iaorg-apoio/fotos/<equipe>/`. Fotos de registro, pequenas, em `docs/arena/fotos/`.
+- Votos em `docs/arena/votos/`. Fichas de observação em `docs/arena/observacoes/`. O método está em [`METODO.md`](METODO.md).

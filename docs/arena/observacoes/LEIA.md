@@ -1,0 +1,27 @@
+# Fichas de observação
+
+Aqui ficam as observações feitas durante o trabalho, por tópico. É o passo 2 e o passo 6 do método ([`../METODO.md`](../METODO.md)): olhar com prova e devolver ao acervo o que se viu.
+
+## Regras da pasta
+
+- Uma pasta por tópico do acervo: `mapa/`, `unidades/`, `partida/`, `dados/`, `historia/`, `interface/`, `som/`, `desempenho/`, `privacidade/`, `interna/`, `publica/`, `custos/`, `testes/`, `biblioteca/`, `multiempresa/`. A pasta nasce com a primeira ficha.
+- Nome do arquivo: `AAAA-MM-DD-<equipe>-<tela>.md`. A equipe é a que observou (`mapa`, `partida`, `direcao`…). A tela é curta, sem espaço.
+- Cada ficha é um arquivo novo. **Ninguém edita a ficha de outra equipe.** Se a observação mudou, escreva uma ficha nova e cite a antiga.
+- Copie [`_modelo.md`](_modelo.md). Os seis campos são obrigatórios.
+- Sem prova, a ficha não vale. A prova é um caminho, um número com unidade, uma linha de saída ou um hash, com data e hora.
+- Fotos grandes ficam fora do repositório, em `/hd/home/obra/iaorg-apoio/fotos/<equipe>/r<rodada>/`. A ficha cita o caminho.
+- Nada estratégico, nenhuma senha, chave, token ou dado pessoal. Não compare pessoas. Quem observou aparece pelo papel, não pelo nome.
+- Ficha boa é curta: vinte linhas bastam.
+
+## O que acontece com uma ficha
+
+A direção de jogo lê o campo "O que subir" e transforma cada linha em uma correção para a equipe dona ou em um item novo do roadmap. A ficha continua aqui, como registro do que se viu naquele dia.
+
+## Fichas que já existem
+
+| Data | Tópico | Ficha | Em uma linha |
+|---|---|---|---|
+| 01/12/2026 | interna | [`interna/2026-12-01-direcao-conteiner-sem-saude.md`](interna/2026-12-01-direcao-conteiner-sem-saude.md) | os contêineres estão de pé, mas o aplicativo não responde: porta errada |
+| 01/12/2026 | testes | [`testes/2026-12-01-direcao-testes-na-pasta-de-trabalho.md`](testes/2026-12-01-direcao-testes-na-pasta-de-trabalho.md) | oito testes passam; `vitrine` falha em 2 e `rpg` em 7; o ramo não é conferido pelo CI |
+| 01/12/2026 | pública | [`publica/2026-12-01-direcao-portao-fechado.md`](publica/2026-12-01-direcao-portao-fechado.md) | o endereço público responde só a página vazia: portão fechado |
+| 01/12/2026 | dados | [`dados/2026-12-01-direcao-linha-de-comando-sem-login.md`](dados/2026-12-01-direcao-linha-de-comando-sem-login.md) | a linha de comando do Claude Code não está logada: a prova real da estação espera |
