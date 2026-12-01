@@ -1,6 +1,18 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 14h15 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 15h45 (vale por cima do resto deste arquivo)
+
+- **A partida simulada está na tela** (`/arena.html`, commit `ca75b47`): ondas, heróis, torres que atiram e caem, o Guardião do rio, a queda do Núcleo, habilidades, registro de lances e câmera que acompanha. Pré-voto do elenco: 7,0. O André recebeu o vídeo às 15h40 (`/hd/home/obra/iaorg-apoio/fotos/arena/sim/partida-simulada-leve.mp4`).
+- **Rodando (se a sessão cair, disparar de novo com o mesmo pedido; o que está em disco vale):**
+  - elenco, rodada 2 (Opus; [`../arena/equipes/elenco-rodada-2.md`](../arena/equipes/elenco-rodada-2.md)); é o único time que abre navegador agora; vídeo esperado em `/hd/home/obra/iaorg-apoio/fotos/arena/sim2/partida-simulada-v3-leve.mp4`: mandar ao André quando sair;
+  - partida, rodada 4 (Opus, só Node; [`../arena/equipes/partida-rodada-4.md`](../arena/equipes/partida-rodada-4.md)), que começa pelo perfil de demonstração para o elenco.
+- **Júris:** o da partida deu 6,75 na rodada 2; a rodada 3 (pré-voto 7,5) está gravada em `f6b4e9b`. Chamar o júri da partida depois da rodada 4 e o júri do elenco depois da rodada 2 (Fable, um por vez; o do elenco fotografa, então roda sozinho).
+- **Depois:** a direção vira a versão 3 das regras para padrão (com o elenco parado); rodada 8 do mapa, que está pela metade ([`../arena/equipes/mapa-rodada-8.md`](../arena/equipes/mapa-rodada-8.md), sem tocar nos arquivos emprestados ao elenco); interface.
+- **Regra de máquina (o travamento das 12h39 veio daqui):** capturas uma por vez, por software, sem `--gpu`; só um time que abre navegador por vez. Está em `docs/arena/equipes/LEIA.md` e a fila está em `scripts/fila-captura.mjs`.
+- **O servidor da pasta de trabalho cai junto com a sessão.** Subir de novo: `node scripts/mundo-dev.mjs` (porta 4173), em segundo plano.
+- O portão segue fechado. Nada público antes de o André ver.
+
+## Estado em 01/12/2026, 14h15
 
 - **Ordem do André às 14h06:** "chame o time, quero que você simule tudo: o Roshan, as torres, o time avançando, tudo". Às 14h08: "continue, tá indo no caminho certo". O nosso chefe do rio é o Guardião do rio, criatura original.
 - **Rodando (se a sessão cair, disparar de novo com o mesmo pedido; o que estiver em disco vale):**
