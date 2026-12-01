@@ -1,9 +1,16 @@
 // IAORG Arena: o mapa na tela inteira. Este arquivo só monta as peças e roda o laço:
-// terreno, água, floresta, construções, luz, unidades, vida, câmera e minimapa vêm cada um do seu módulo.
+// terreno, água, floresta, construções, luz, câmera e minimapa vêm cada um do seu módulo; a partida vem de
+// public/arena/partida/ e o que se mexe (heróis, tropas, Guardião, efeitos) vem do elenco, carregado por import().
 //
 // Parâmetros: ?modo=pesado (sombra fina a cada quadro, brilho, mais mata e partículas), ?hora=0..24
-// (força a hora; sem ele, segue o relógio de Brasília), ?cam=x,z,zoom (zoom 1 = mapa inteiro),
-// ?adiantar=segundos (a partida já começa andando), ?foto=1 (esconde as dicas), ?info=1 (contadores).
+// (força a hora; sem ele, segue a hora da partida), ?cam=x,z,zoom (zoom 1 = mapa inteiro), ?foto=1 (esconde as
+// dicas), ?info=1 (contadores).
+// A partida (INTERFACES.md, seções 4 e 5): ?fonte=simulada (padrão: o dia comprimido da fonte simulada) ou
+// ?fonte=demo (o simulador antigo, de reserva); ?t=segundos (pula para esse instante da tela); ?vel=N (segundos
+// da partida por segundo de tela; padrão 144, a escala do dia comprimido, com os trechos parados acelerados; com
+// ?vel= a velocidade é fixa); ?semente=N (a mesma semente dá a mesma partida); ?manual=1 (o tempo só anda com
+// __arena.passo(seg): o vídeo a passo fixo); ?movimento=reduzido (como prefers-reduced-motion); ?elenco=0 (sem
+// o elenco: só o mapa e a partida no placar).
 import * as THREE from 'three';
 import { criarTerreno } from './terreno.js';
 import { criarAgua } from './agua.js';
@@ -14,18 +21,31 @@ import { criarMoldura } from './moldura.js';
 import { criarLuz, criarBrilhos, horaDoRelogio } from './luz.js';
 import { criarCamera } from './camera.js';
 import { criarMinimapa } from './minimapa.js';
-import { criarUnidades } from './unidades.js';
-import { criarSimulador } from './simulador.js';
 import { criarVida } from './vida.js';
 import { tempo as tempoVento } from './modelos.js';
 import { lod } from './lod.js';
+import * as planta from './planta.js';
 
 const q = new URLSearchParams(location.search);
 const pesado = q.get('modo') === 'pesado';
 const foto = q.has('foto');
-const arena = (window.__arena = { pronto: false, erro: null, info: {}, pesado });
+const fonte = q.get('fonte') === 'demo' ? 'demo' : 'simulada';
+const manual = q.get('manual') === '1';
+const reduzido = q.get('movimento') === 'reduzido' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const arena = (window.__arena = { pronto: false, erro: null, info: {}, pesado, qualidade: pesado ? 'pesado' : 'leve', fonte, reduzido, planta });
 lod.sempre = pesado;
 document.body.classList.toggle('foto', foto);
+
+// ---------- os encaixes (INTERFACES.md, seção 4) ----------
+// aoQuadro(fn): fn(dt, t) a cada quadro (dt já com a câmera lenta); aoLance(fn): fn(lance) a cada lance da
+// partida; aoQueda(fn): fn({ tipo: 'torre'|'nucleo', id, lado }) quando a queda começa na tela (uma por vez);
+// aoReinicio(fn): a partida seguinte começou. Cada um devolve a função que desliga. Erro de quem escuta não
+// derruba o motor: vai para o console uma vez por ouvinte.
+const ouvintes = { quadro: new Set(), lance: new Set(), queda: new Set(), reinicio: new Set() };
+const ligar = (k) => (fn) => { ouvintes[k].add(fn); return () => ouvintes[k].delete(fn); };
+const jaFalhou = new WeakSet();
+const avisar = (k, ...a) => { for (const fn of ouvintes[k]) { try { fn(...a); } catch (e) { if (!jaFalhou.has(fn)) { jaFalhou.add(fn); console.error(`arena.${k}: ${e.stack || e.message}`); } } } };
+Object.assign(arena, { aoQuadro: ligar('quadro'), aoLance: ligar('lance'), aoQueda: ligar('queda'), aoReinicio: ligar('reinicio') });
 
 const canvas = document.getElementById('arena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: foto });
@@ -39,6 +59,128 @@ const camera = criarCamera(canvas);
 const luz = criarLuz({ cena, renderer, pesado });
 const carregando = document.getElementById('carregando');
 const etapa = (t) => { if (carregando) carregando.querySelector('span').textContent = t; };
+
+// ---------- o palco: o estado das construções que o motor desenha ----------
+// As torres e os Núcleos na tela. A partida diz quando cada torre racha e cai; o palco mostra uma queda por vez
+// (3,2 s entre uma e outra), de fora para dentro, na ordem dos lances, e a vida desce devagar até o número do
+// lance, para os três níveis de dano (rachadura, fumaça, fogo) se verem. construcoes.js, vida.js e o minimapa
+// leem `palco.estado` (o mesmo formato do simulador antigo).
+function novoPalco() {
+  return {
+    estado: {
+      tempo: 0, tropas: [], herois: [], disparos: [],
+      torres: planta.TORRES.map((t) => ({ id: t.id, lado: t.lado, rota: t.rota, tier: t.tier, pos: t.pos, vida: 1, vidaAlvo: 1, vidaMax: 1, golpe: 0, escudo: 0, caida: false, caidaT: 0 })),
+      nucleos: { nos: { caido: false, caidoT: 0 }, eles: { caido: false, caidoT: 0 } },
+    },
+    fila: [], proxQueda: 0,
+    posTropa: () => ({ x: 0, z: 0, dx: 0, dz: 1 }),
+  };
+}
+let palco = novoPalco();
+const ESPACO_QUEDA = 3.2;
+function palcoLance(l, silencioso) {
+  const est = palco.estado;
+  if (l.tipo === 'torre_dano') { const t = est.torres.find((x) => x.id === l.torre); if (t) { t.vidaAlvo = Math.min(t.vidaAlvo, l.vida); if (silencioso) t.vida = t.vidaAlvo; } }
+  if (l.tipo === 'torre_cai') {
+    const t = est.torres.find((x) => x.id === l.torre);
+    if (t && silencioso) { t.caida = true; t.caidaT = est.tempo - 999; t.vida = t.vidaAlvo = 0; } else if (t) palco.fila.push({ tipo: 'torre', id: t.id, lado: t.lado });
+  }
+  // pressão (falha aberta há tempo) na nossa torre de fora da rota: o véu de runas; o abate a leva embora
+  if (l.tipo === 'pressao' || (l.tipo === 'adversarias_abatidas' && l.pressao != null)) {
+    const t = est.torres.find((x) => x.id === `nos-${l.rota}-1`); if (t) t.escudo = l.tipo === 'pressao' ? (l.nivel || 0) : l.pressao;
+  }
+  if (l.tipo === 'nucleo_cai') {
+    const n = est.nucleos[l.lado];
+    if (n && silencioso) { n.caido = true; n.caidoT = est.tempo - 999; } else if (n) palco.fila.push({ tipo: 'nucleo', id: `nucleo-${l.lado}`, lado: l.lado });
+  }
+}
+function palcoPasso(dt) {
+  const est = palco.estado;
+  est.tempo += dt;
+  for (const t of est.torres) { t.golpe = Math.max(0, t.golpe - dt * 1.5); if (!t.caida && t.vida > t.vidaAlvo) t.vida = Math.max(t.vidaAlvo, t.vida - dt * 0.14); }
+  if (palco.fila.length && est.tempo >= palco.proxQueda) {
+    const qd = palco.fila.shift();
+    if (qd.tipo === 'torre') { const t = est.torres.find((x) => x.id === qd.id); t.caida = true; t.caidaT = est.tempo; t.vida = t.vidaAlvo = 0; }
+    else { const n = est.nucleos[qd.lado]; n.caido = true; n.caidoT = est.tempo; }
+    palco.proxQueda = est.tempo + (qd.tipo === 'nucleo' ? 6 : ESPACO_QUEDA);
+    avisar('queda', qd);
+  }
+}
+
+// ---------- a partida: a fonte simulada tocada no relógio da tela ----------
+// Lances de "calma" não seguram o ritmo: num trecho sem lance de jogo a tela acelera (até 8 vezes), para a partida
+// inteira caber em poucos minutos sem pular nada; perto de um lance de jogo volta à velocidade normal.
+const CALMOS = new Set(['heroi_trabalha', 'trabalho_longo', 'heroi_descansa', 'mana', 'dia', 'noite', 'habilidade', 'pausa', 'nivel', 'item', 'classe']);
+async function criarPartida() {
+  const P = await import('./partida/index.js');
+  const F = await import('./partida/fonte-simulada.js');
+  const T = await import('./partida/texto.js');
+  const velBase = +q.get('vel') || F.ESCALA_DIA_COMPRIMIDO;
+  const fixa = q.has('vel');
+  const montar = (semente) => {
+    const grav = F.diaComprimido({ semente });
+    const env = grav.envelopes;
+    const t0 = env[0].em - 3000;
+    const { lances } = P.tocar(grav, env.at(-1).em + 6 * 3600_000);
+    const fimL = lances.find((l) => l.tipo === 'partida_fim');
+    const fimM = fimL ? fimL.em : env.at(-1).em;
+    const vivos = lances.filter((l) => !CALMOS.has(l.tipo)).map((l) => l.em);
+    // tabela: segundo de tela (a cada 0,1) → instante da partida (ms). Determinística: a mesma semente, a mesma tabela.
+    const tab = [t0];
+    let m = t0, j = 0;
+    while (m < fimM + 2000 && tab.length < 200_000) {
+      while (j < vivos.length && vivos[j] <= m) j++;
+      const prox = j < vivos.length ? vivos[j] : fimM;
+      const folga = (prox - m) / 1000 / velBase; // segundos de tela até o próximo lance de jogo
+      const k = fixa ? 1 : Math.max(1, Math.min(8, folga / 2.5));
+      m += 0.1 * velBase * 1000 * k; tab.push(m);
+    }
+    return { semente, grav, env, t0, fimM, tab, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: true }), fimTela: null, total: lances.length };
+  };
+  const emTela = (D, t) => {
+    const f = t / 0.1, i = Math.floor(f);
+    if (i >= D.tab.length - 1) return D.tab.at(-1) + (t - (D.tab.length - 1) * 0.1) * velBase * 1000;
+    return D.tab[i] + (D.tab[i + 1] - D.tab[i]) * (f - i);
+  };
+  let D = montar(+q.get('semente') || 5);
+  let tTela = 0, ret = null, aceleracao = 1;
+  const recentes = []; // os últimos lances (para o registro da tela)
+  const andar = (ate, silencioso) => {
+    const novos = [];
+    while (D.i < D.env.length && D.env[D.i].em <= ate) novos.push(...P.aplicar(D.partida, D.env[D.i++]));
+    novos.push(...P.avancar(D.partida, ate));
+    for (const l of novos) {
+      palcoLance(l, silencioso);
+      recentes.push(l); if (recentes.length > 60) recentes.shift();
+      if (!silencioso) avisar('lance', l);
+    }
+    ret = P.retrato(D.partida);
+  };
+  return {
+    P, T,
+    get retrato() { return ret; },
+    get recentes() { return recentes; },
+    get tTela() { return tTela; },
+    get aceleracao() { return aceleracao; },
+    get vel() { return velBase; },
+    get semente() { return D.semente; },
+    get fim() { return D.partida.fim; },
+    get t0() { return D.t0; },
+    /** Pula para o instante t (segundos de tela) sem tocar os lances: o elenco monta a cena pelo retrato. */
+    pular(t) { tTela = Math.max(0, t); andar(emTela(D, tTela), true); },
+    passo(dt) {
+      const antes = emTela(D, tTela);
+      tTela += dt;
+      const ate = emTela(D, tTela);
+      aceleracao = dt > 0 ? (ate - antes) / 1000 / dt / velBase : 1;
+      andar(ate, false);
+      // a partida acabou e a última queda já passou: a partida seguinte começa
+      if (D.partida.fim && !palco.fila.length) { if (D.fimTela == null) D.fimTela = tTela; if (tTela - D.fimTela > 14) return 'reinicio'; }
+      return null;
+    },
+    reiniciar() { D = montar(D.semente + 1); tTela = 0; recentes.length = 0; andar(D.t0, true); },
+  };
+}
 
 async function montar() {
   etapa('Erguendo o terreno');
@@ -59,14 +201,33 @@ async function montar() {
   const brilhos = criarBrilhos(construcoes.luzes);
   cena.add(brilhos.objeto);
   construcoes.aoApagarLuz = brilhos.apagar; // a torre que cai apaga o seu farol
+  // retrato das luzes acesas, para a partida seguinte reacender os faróis das torres que caíram
+  const luzesAcesas = [];
+  brilhos.objeto.traverse((o) => { if (o.geometry?.attributes?.tam) luzesAcesas.push([o.geometry.attributes.tam, Float32Array.from(o.geometry.attributes.tam.array)]); if (o.isInstancedMesh) luzesAcesas.push([o.instanceMatrix, Float32Array.from(o.instanceMatrix.array)]); });
+  const reacender = () => { for (const [a, orig] of luzesAcesas) { a.array.set(orig); a.needsUpdate = true; } };
 
   etapa('Chamando os heróis');
-  const sim = criarSimulador({});
-  const adiantar = +q.get('adiantar') || 0;
-  if (adiantar) sim.adiantar(adiantar);
-  const unidades = await criarUnidades({ cena, altura: terreno.altura, sim, construcoes, pesado, camera: camera.cam });
-  const vida = criarVida({ cena, campos: terreno.campos, altura: terreno.altura, construcoes, sim, pesado });
-  const mini = criarMinimapa({ campos: terreno.campos, arvores: floresta.arvores, sim, construcoes, camera });
+  let sim = null, unidades = null, partida = null;
+  if (fonte === 'demo') {
+    // reserva: o simulador antigo, que inventa a vida do mapa (sem partida, sem elenco)
+    const [{ criarSimulador }, { criarUnidades }] = await Promise.all([import('./simulador.js'), import('./unidades.js')]);
+    sim = criarSimulador({});
+    const adiantar = +q.get('adiantar') || 0;
+    if (adiantar) sim.adiantar(adiantar);
+    unidades = await criarUnidades({ cena, altura: terreno.altura, sim, construcoes, pesado, camera: camera.cam });
+  } else {
+    partida = await criarPartida();
+    partida.pular(+q.get('t') || 0);
+    palco.estado.tempo = 0;
+    for (const t of palco.estado.torres) if (t.caida) t.caidaT = -999;
+  }
+  const estado = () => (sim ? sim.estado : palco.estado);
+  const fonteCena = { get estado() { return estado(); }, posTropa: (tp) => (sim ? sim.posTropa(tp) : palco.posTropa(tp)) };
+  // vida.js solta fumaça das ruínas por 90 s depois da queda; com a partida derrubando onze torres, o lado deles
+  // virava uma névoa branca (e clara demais à noite). Para vida.js a queda parece 78 s mais velha: 12 s de fumaça.
+  const fonteVida = { get estado() { const e = estado(); if (sim) return e; return { tempo: e.tempo, torres: e.torres.map((t) => (t.caida ? { ...t, caidaT: (t.caidaT || 0) - 78 } : t)) }; } };
+  const vida = criarVida({ cena, campos: terreno.campos, altura: terreno.altura, construcoes, sim: fonteVida, pesado });
+  const mini = criarMinimapa({ campos: terreno.campos, arvores: floresta.arvores, sim: fonteCena, construcoes, camera });
 
   // pós-processamento só no modo pesado: brilho onde há emissão (fonte, Núcleo, disparos, lampiões)
   let composer = null;
@@ -90,45 +251,94 @@ async function montar() {
   redimensionar();
   addEventListener('resize', redimensionar);
   const pc = (q.get('cam') || '').split(',').map(Number);
-  if (pc.length >= 2 && pc.every((n) => !Number.isNaN(n))) camera.irPara(pc[0], pc[1], pc[2] || 1, true);
-  else camera.irPara(0, 0, 1, true); // sempre começa com o mapa inteiro (no celular em pé também)
+  const camFixa = pc.length >= 2 && pc.every((n) => !Number.isNaN(n));
+  if (camFixa) camera.irPara(pc[0], pc[1], pc[2] || 1, true);
+  else if (partida) camera.irPara(-38, 38, 2.9, true); // a vista de luta (o diretor do elenco leva ao lance)
+  else camera.irPara(0, 0, 1, true);
+  arena.camFixa = camFixa;
 
   const horaFixa = q.get('hora');
-  luz.aplicarHora(horaDoRelogio(horaFixa));
+  const horaDaPartida = () => { const r = partida?.retrato?.relogio; return r ? r.hora + r.minuto / 60 : null; };
+  let horaAplicada = horaFixa != null ? horaDoRelogio(horaFixa) : horaDaPartida() ?? horaDoRelogio();
+  luz.aplicarHora(horaAplicada);
   let ultimaHora = performance.now();
 
-  // barra do topo: relógio da partida, torres de pé de cada lado, sol ou lua da hora de verdade
+  // barra do topo: relógio da partida, torres de pé de cada lado, sol ou lua da hora do mapa
   const relogio = document.getElementById('relogio'), placarNos = document.getElementById('torresNos'), placarEles = document.getElementById('torresEles'), ceu = document.getElementById('ceu');
   const hud = () => {
-    const s = Math.floor(sim.estado.tempo), mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
-    relogio.textContent = `${mm}:${ss}`;
-    placarNos.textContent = sim.estado.torres.filter((t) => t.lado === 'nos' && !t.caida).length;
-    placarEles.textContent = sim.estado.torres.filter((t) => t.lado === 'eles' && !t.caida).length;
+    const est = estado();
+    if (partida?.retrato) {
+      const d = Math.max(0, Math.floor(partida.retrato.relogio.decorrido / 1000)), hh = Math.floor(d / 3600), mm = Math.floor((d % 3600) / 60);
+      relogio.textContent = `${hh}h${String(mm).padStart(2, '0')}`;
+    } else { const s = Math.floor(est.tempo); relogio.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+    placarNos.textContent = est.torres.filter((t) => t.lado === 'nos' && !t.caida).length;
+    placarEles.textContent = est.torres.filter((t) => t.lado === 'eles' && !t.caida).length;
     const h = luz.estado.hora;
-    ceu.textContent = `${luz.estado.noite > 0.5 ? '☾' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+    ceu.textContent = `${luz.estado.noite > 0.5 ? '☾' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}${partida ? `  ×${Math.round(partida.vel * partida.aceleracao)}` : ''}`;
   };
+
+  // câmera lenta (a suprema pede um instante; o movimento reduzido não tem)
+  let lento = 1, lentoAte = 0;
+  arena.cameraLenta = (fator, seg) => { if (reduzido) return; lento = fator; lentoAte = arena.relogio.tela + seg; };
 
   // distância focal em pixels: o nível de detalhe (lod.js) troca pela altura na tela, não pela distância pura
   const focal = () => innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.cam.fov) / 2));
   const alvoVazio = new THREE.WebGLRenderTarget(1, 1);
   const camVazia = new THREE.PerspectiveCamera(10, 1, 1, 2); camVazia.position.set(0, 5000, 0); camVazia.lookAt(0, 6000, 0); camVazia.updateMatrixWorld();
   const relogioT = new THREE.Clock();
-  let t = adiantar, quadros = 0, acumHud = 0, fpsN = 0, fpsT = performance.now();
+  let t = 0, tTelaVisual = 0, quadros = 0, acumHud = 0, fpsN = 0, fpsT = performance.now(), dtManual = 0;
   const info = arena.info;
+  arena.relogio = {
+    get tela() { return tTelaVisual; },
+    get partida() { return partida ? partida.tTela : tTelaVisual; },
+    get agora() { return partida?.retrato?.relogio.agora ?? null; },
+    get decorrido() { return partida?.retrato?.relogio.decorrido ?? null; },
+    get vel() { return partida ? partida.vel * partida.aceleracao : 1; },
+    get semente() { return partida?.semente ?? null; },
+  };
+  arena.retrato = () => partida?.retrato || null;
+  arena.recentes = () => partida?.recentes || [];
+  arena.frase = (l) => partida?.T.frase(l) ?? '';
+  arena.tituloDaClasse = (id) => partida?.T.tituloDaClasse(id) ?? id;
+  arena.lance = (l) => avisar('lance', l);
+  arena.alturaEm = (x, z) => terreno.altura(x, z);
+  arena.palco = () => palco;
+
+  function passoDoTempo(dtReal) {
+    const dt = dtReal * (tTelaVisual < lentoAte ? lento : 1);
+    tTelaVisual += dt;
+    if (partida) {
+      if (partida.passo(dt) === 'reinicio') {
+        palco = novoPalco(); construcoes.reiniciar?.(); reacender(); partida.reiniciar();
+        avisar('reinicio', partida.retrato);
+      }
+      palcoPasso(dt);
+      if (horaFixa == null) { const h = horaDaPartida(); if (h != null && Math.abs(h - horaAplicada) > 0.04 && performance.now() - ultimaHora > 120) { luz.aplicarHora(h); horaAplicada = h; ultimaHora = performance.now(); } }
+    } else {
+      sim.passo(dt);
+      if (horaFixa == null && performance.now() - ultimaHora > 60_000) { luz.aplicarHora(horaDoRelogio()); ultimaHora = performance.now(); }
+    }
+    return dt;
+  }
+
   function laco() {
     requestAnimationFrame(laco);
-    const dt = Math.min(relogioT.getDelta(), 0.1);
+    let dtReal = Math.min(relogioT.getDelta(), 0.1);
+    // relógio manual: depois dos três primeiros quadros, só desenha quando __arena.passo pede (por software cada
+    // quadro custa segundos; desenhar à toa entre um pedido e outro triplicava o tempo do vídeo)
+    if (manual && quadros >= 3 && !esperaQuadro) return;
+    if (manual) { dtReal = dtManual; dtManual = 0; }
+    const dt = passoDoTempo(dtReal);
     t += dt;
-    sim.passo(dt);
     tempoVento.value = t;
-    if (!horaFixa && performance.now() - ultimaHora > 60_000) { luz.aplicarHora(horaDoRelogio()); ultimaHora = performance.now(); }
-    camera.atualizar(dt, terreno.altura);
+    camera.atualizar(manual ? (dt || 1 / 60) : dtReal, terreno.altura);
     luz.ajustarNevoa(camera.distancia);
     terreno.uLonge.value = Math.min(1, Math.max(0, (2.2 - camera.zoom) / 1.2));
     terreno.uNoite.value = luz.estado.noite;
     agua.atualizar(t, luz.estado);
-    construcoes.atualizar(t, sim.estado, luz.estado.noite);
-    unidades.atualizar(dt, t);
+    construcoes.atualizar(t, estado(), luz.estado.noite);
+    unidades?.atualizar(dt, t);
+    avisar('quadro', dt, t);
     vida.atualizar(dt, t, luz, camera.distancia);
     brilhos.mat.uniforms.uNoite.value = luz.estado.noite; brilhos.pocaMat.opacity = luz.estado.noite * 0.55; brilhos.pocaDiaMat.opacity = (1 - luz.estado.noite) * 0.45; brilhos.mat.uniforms.uTempo.value = t; brilhos.mat.uniforms.uEscala.value = innerHeight * 0.9;
     renderer.info.reset();
@@ -141,7 +351,8 @@ async function montar() {
       renderer.setRenderTarget(alvoVazio); renderer.render(cena, camVazia); renderer.setRenderTarget(null);
       const ri = renderer.info.render;
       info.chamadasComSombra = ri.calls; info.triangulosComSombra = ri.triangles;
-      return;
+      if (!manual) return;
+      renderer.info.reset(); // no relógio manual cada passo desenha o quadro inteiro (o vídeo não pode repetir um quadro)
     }
     lod.atualizar(camera.cam, focal());
     if (composer) composer.render(dt); else renderer.render(cena, camera.cam);
@@ -150,11 +361,19 @@ async function montar() {
     if (pesado) { info.chamadasComSombra = ri.calls; info.triangulosComSombra = ri.triangles; }
     info.zoom = +camera.zoom.toFixed(2); info.distMax = Math.round(camera.distMax); info.alvo = [+camera.alvo.x.toFixed(1), +camera.alvo.z.toFixed(1)];
     mini.desenhar();
-    acumHud += dt; if (acumHud > 0.25) { hud(); acumHud = 0; }
+    acumHud += dtReal || 1 / 30; if (acumHud > 0.25) { hud(); acumHud = 0; }
     fpsN++; if (performance.now() - fpsT > 2000) { info.fps = +(fpsN * 1000 / (performance.now() - fpsT)).toFixed(1); fpsN = 0; fpsT = performance.now(); }
     if (++quadros === 3) { arena.pronto = true; carregando?.remove(); }
     if (q.has('info') && quadros % 15 === 0) document.getElementById('info').textContent = `${info.chamadas} chamadas · ${(info.triangulos / 1000).toFixed(0)} mil triângulos · zoom ${info.zoom}`;
+    if (esperaQuadro) { const ok = esperaQuadro; esperaQuadro = null; ok(); }
   }
+  // relógio manual: anda `seg` segundos de tela em passos de no máximo 1/30 e resolve depois de desenhar o quadro
+  let esperaQuadro = null;
+  arena.passo = (seg = 1 / 12) => new Promise((ok) => {
+    const n = Math.max(1, Math.ceil(seg * 30 - 1e-6)), d = seg / n;
+    for (let k = 0; k < n - 1; k++) { const dt = passoDoTempo(d); t += dt; construcoes.atualizar(t, estado(), luz.estado.noite); avisar('quadro', dt, t); camera.atualizar(d, terreno.altura); }
+    dtManual = d; esperaQuadro = ok;
+  });
   // para conferir o orçamento: triângulos por grupo de objetos (o que pesa mais primeiro)
   // (sem sombra, só o que a câmera desenha: o que está fora do campo de visão não conta, como no quadro)
   const fr = new THREE.Frustum(), mv = new THREE.Matrix4();
@@ -175,7 +394,16 @@ async function montar() {
     const total = Object.values(por).reduce((a, b) => a + b, 0);
     return `total ${Math.round(total / 1000)}k · ` + Object.entries(por).sort((a, b) => b[1] - a[1]).slice(0, 28).map(([k, v]) => `${k}:${Math.round(v / 1000)}k`).join(' ');
   };
-  Object.assign(arena, { sim, camera, renderer, cena, luz, terreno, lod });
+  Object.assign(arena, { sim, camera, renderer, cena, luz, terreno, lod, construcoes, mini, brilhos });
+
+  // o elenco: tudo o que se mexe. Carregado por import(); sem a pasta, a página segue com o mapa e o placar.
+  if (partida && q.get('elenco') !== '0') {
+    etapa('Chamando o elenco');
+    try {
+      const m = await import('./elenco/index.js');
+      arena.elenco = await m.instalar(arena);
+    } catch (e) { arena.elenco = null; if (!/Failed to fetch|Cannot find|404/.test(e.message)) console.error(`elenco: ${e.stack || e.message}`); }
+  }
   laco();
 }
 

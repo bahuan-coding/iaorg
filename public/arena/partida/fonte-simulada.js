@@ -118,6 +118,29 @@ export function comNiveis(brutos, historicos = {}) {
   return saida;
 }
 
+/**
+ * Versão 3 das regras: o marco e a vitória são fato que a empresa informa (o evento `objetivo`), e não conta de
+ * tarefas da partida. A simulação faz o papel do servidor: conta as tarefas do plano (cada id uma vez) e, um
+ * segundo depois da tarefa que fecha um marco, informa `objetivo { id, marcos, cumpridos, progresso }`; com o
+ * plano inteiro feito, `objetivo { fim: vitoria }`. Sem marcos, informa o progresso a cada 1/12 do plano.
+ */
+export function informarObjetivo(brutos, { id, tarefas, marcos = 0 }) {
+  const T = Math.max(1, tarefas || 0), saida = [];
+  const vistas = new Set();
+  let feitas = 0, cumpridos = 0, doze = 0, fim = false;
+  for (const b of [...brutos].sort((a, c) => a[0] - c[0])) {
+    const [em, quem, , ev] = b;
+    if (fim || ev.tipo !== 'tarefa_concluida' || !ev.id || vistas.has(ev.id)) continue;
+    vistas.add(ev.id); feitas++;
+    const progresso = Math.min(1, feitas / T);
+    const c = marcos > 0 ? Math.min(marcos, Math.floor((feitas * marcos) / T)) : 0, d = Math.floor(12 * progresso + 1e-9);
+    if (feitas >= T) { saida.push([em + SEG, quem, null, { tipo: 'objetivo', id, marcos, cumpridos: marcos, progresso: 1, fim: 'vitoria' }]); fim = true; continue; }
+    if ((marcos > 0 && c > cumpridos) || (marcos === 0 && d > doze)) saida.push([em + SEG, quem, null, { tipo: 'objetivo', id, marcos, cumpridos: c, progresso: Math.round(progresso * 1000) / 1000 }]);
+    cumpridos = c; doze = d;
+  }
+  return saida;
+}
+
 /** Ordena, numera e embrulha nos envelopes do contrato (INTERFACES.md, seção 2). */
 export function envelopar(brutos, { sim = true } = {}) {
   const ord = brutos.map((b, i) => [b, i]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]).map(([b]) => b);
@@ -128,7 +151,7 @@ export function envelopar(brutos, { sim = true } = {}) {
  * Um time simulado por `dias` dias. perfis: lista de { perfil, quem, projeto }. Devolve a gravação
  * (INTERFACES.md, seção 7), sempre com `simulacao: true`.
  */
-export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, perfis, tarefas, marcos = 0, comTime = true, extras = [], objetivoId = 'objetivo-simulado' } = {}) {
+export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, perfis, tarefas, marcos = 0, comTime = true, extras = [], objetivoId = 'objetivo-simulado', versao } = {}) {
   const r = aleatorio(semente);
   const time = perfis || [{ perfil: 'pequenos', quem: 'h-pequenos', projeto: 'p-app' }, { perfil: 'grandes', quem: 'h-grandes', projeto: 'p-api' }, { perfil: 'agente', quem: 'h-agente', projeto: 'p-dados' }];
   const cont = { commits: 0, tarefas: 0, pushes: [] };
@@ -140,13 +163,15 @@ export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 
   if (comTime) brutos.push(...eventosDoTime({ dias, inicioEm, r, cont, time }));
   brutos.push(...extras);
   const totalTarefas = brutos.filter((b) => b[3].tipo === 'tarefa_concluida').length;
+  const plano = tarefas ?? Math.max(3, Math.round(totalTarefas * 0.95));
+  if (+versao >= 3) brutos.push(...informarObjetivo(brutos, { id: objetivoId, tarefas: plano, marcos }));
   const historicos = Object.fromEntries(time.map((m) => [m.quem, HISTORICO[m.perfil] || {}]));
   brutos = comNiveis(brutos.sort((a, b) => a[0] - b[0]), historicos);
   const envelopes = envelopar(brutos);
   return {
-    formato: 'iaorg-arena-gravacao', regras: VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    formato: 'iaorg-arena-gravacao', regras: +versao >= 3 ? +versao : VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
     config: { semente, inicioEm, fuso, simulacao: true, projetos: [...new Set(time.map((m) => m.projeto))], herois: time.map((m) => ({ quem: m.quem, agente: m.perfil === 'agente', historico: HISTORICO[m.perfil], nivel: nivelDe(xpInicial(HISTORICO[m.perfil] || {})).nivel })),
-      objetivo: { id: objetivoId, tarefas: tarefas ?? Math.max(3, Math.round(totalTarefas * 0.95)), marcos } },
+      objetivo: { id: objetivoId, tarefas: plano, marcos }, ...(+versao >= 3 ? { versao: +versao } : {}) },
     envelopes,
   };
 }
@@ -207,7 +232,7 @@ function eventosDoTime({ dias, inicioEm, r, cont, time }) {
  * dia: as torres caem ao longo da tarde e o Núcleo cai com a última tarefa. Sempre simulação.
  */
 export const ESCALA_DIA_COMPRIMIDO = 144;
-export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180 } = {}) {
+export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, versao } = {}) {
   const A = 'h-pequenos', B = 'h-grandes', C = 'h-agente';
   const hm = (h, m = 0) => inicioEm + h * H + m * MIN;
   const extras = [
@@ -224,7 +249,7 @@ export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3)
     [hm(16, 20), C, 'p-dados', { tipo: 'tarefa_destravada', id: 'trava-longa', agente: true }],
     [hm(16, 40), B, null, { tipo: 'publicacao', ok: true }],
   ];
-  return simularTime({ dias: 1, semente, inicioEm, fuso, marcos: 4, extras, objetivoId: 'objetivo-do-dia', tarefas: undefined });
+  return simularTime({ dias: 1, semente, inicioEm, fuso, marcos: 4, extras, objetivoId: 'objetivo-do-dia', tarefas: undefined, versao });
 }
 
 /**
@@ -232,7 +257,7 @@ export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3)
  * tipos de lance, começando às 17:52 da empresa (para o anoitecer cair dentro). Objetivo pequeno: 6 tarefas
  * e 3 marcos, para as torres caírem e o Núcleo cair no fim. Sempre simulação.
  */
-export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 52), fuso = -180 } = {}) {
+export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 52), fuso = -180, versao } = {}) {
   const r = aleatorio(semente);
   const A = 'h-pequenos', B = 'h-grandes', C = 'h-agente';
   const brutos = [];
@@ -305,12 +330,13 @@ export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 
   // a torcida: efeito, nunca muda a partida
   ev(442, null, null, { tipo: 'aplauso', n: 5 }); ev(318, null, null, { tipo: 'marca', x: -0.3, z: 0.3 });
   void r;
+  if (+versao >= 3) brutos.push(...informarObjetivo(brutos, { id: 'objetivo-dez-minutos', tarefas: 6, marcos: 3 }));
   const niv = comNiveis(brutos.sort((a, b) => a[0] - b[0]));
   // o servidor avisa uma subida de nível no meio (a pessoa A já vinha de longe)
   niv.push([em(130), A, null, { tipo: 'nivel', nivel: 7 }]);
   return {
-    formato: 'iaorg-arena-gravacao', regras: VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
-    config: { semente, inicioEm, fuso, simulacao: true, projetos: ['p-app', 'p-api', 'p-dados'],
+    formato: 'iaorg-arena-gravacao', regras: +versao >= 3 ? +versao : VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    config: { semente, inicioEm, fuso, simulacao: true, projetos: ['p-app', 'p-api', 'p-dados'], ...(+versao >= 3 ? { versao: +versao } : {}),
       herois: [{ quem: A, historico: { fix: 20, test: 6 }, nivel: 6 }, { quem: B, historico: { feat: 12, refactor: 3 }, nivel: 9 }, { quem: C, agente: true }],
       objetivo: { id: 'objetivo-dez-minutos', tarefas: 6, marcos: 3 } },
     envelopes: envelopar(niv),

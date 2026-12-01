@@ -1,0 +1,222 @@
+// Os heróis: um aventureiro KayKit por pessoa ou agente, com o personagem da classe (public/arquetipos.js),
+// maior que a tropa (como o gênero faz), anel no chão na cor da classe e, por cima, a placa com o título, o nível
+// e a barra. Tudo o que o herói faz vem do retrato e dos lances:
+//   heroi_entra: surge na fonte e anda até a rota dele;  heroi_trabalha: fica na frente da rota, atrás da onda;
+//   adversárias na rota (choque, pressão): luta com elas;  adversarias_abatidas por ele: o golpe forte;
+//   heroi_descansa: senta onde está (na rota) ou volta à fonte;  reuniao: vai à praça da base;
+//   Guardião aberto com ele na lista: vai à cova;  heroi_sai: volta à fonte e some;  classe: troca o personagem.
+// O herói anda pela rota (a fração da curva), não atravessa a mata, exceto no caminho da cova.
+import * as THREE from 'three';
+import { buildCharacter } from '/avatars.js';
+import { ROTAS, FONTE, PRACA, COVAS } from '../planta.js';
+import { naRota, fracaoDe, classeDe, ROTA_IDX, semente } from './comum.js';
+
+const VEL = 7.5, ESCALA = 1.42, BASE_F = 0.035;
+
+export async function instalar(arena, pecas) {
+  const { cena, alturaEm } = arena, cam = arena.camera.cam;
+  const tropas = pecas.tropas;
+  const g = new THREE.Group(); g.name = 'elenco-herois'; cena.add(g);
+  const rnd = semente(33);
+  const herois = new Map();
+  const camada = document.createElement('div'); camada.className = 'rotulos'; document.body.appendChild(camada);
+  const v = new THREE.Vector3();
+
+  // marcador de longe (o esqueleto animado só de perto): um losango na cor da classe sobre um pilar
+  const marcaGeo = new THREE.OctahedronGeometry(1, 0); marcaGeo.scale(0.9, 1.4, 0.9);
+  const marcas = new THREE.InstancedMesh(marcaGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 16);
+  marcas.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48).fill(1), 3); marcas.count = 0; marcas.frustumCulled = false; g.add(marcas);
+
+  async function montarCorpo(h) {
+    const C = classeDe(h.classe);
+    const c = await buildCharacter({ char: C.personagem || 'knight', outfit: C.cor, parts: { HelmetVisor: false } }, h.id, C.cor);
+    c.root.traverse((o) => { if (o.isMesh) { o.castShadow = arena.pesado; o.receiveShadow = false; } });
+    c.root.scale.setScalar(ESCALA);
+    // anel no chão na cor da classe, com borda escura (lê sobre a terra clara da rota)
+    const anel = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.12, 32), new THREE.MeshBasicMaterial({ color: C.cor, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+    const borda = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.24, 32), new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.7, depthWrite: false }));
+    for (const a of [anel, borda]) { a.rotation.x = -Math.PI / 2; a.position.y = 0.09; a.renderOrder = 2; c.root.add(a); }
+    // faixa de nível, lida sem ler a barra: 1 a 4 nenhum aro a mais; 5 a 9 um aro de prata; 10 ou mais, dois de ouro
+    c.aros = [1.36, 1.56].map((r, i) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.12, 32), new THREE.MeshBasicMaterial({ color: '#e8e4dc', transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; m.renderOrder = 2; m.visible = false; c.root.add(m); return m; });
+    c.play('Idle_A', { fade: 0 });
+    return c;
+  }
+  function placa(h) {
+    const el = document.createElement('div'); el.className = 'rotulo';
+    el.innerHTML = '<span class="nv"></span><span class="nome"></span><i class="barra"><b></b></i>';
+    camada.appendChild(el);
+    return el;
+  }
+  async function novoHeroi(r, entrou) {
+    const H = { id: r.id, classe: r.classe, nivel: r.nivel, agente: r.agente, estado: r.estado, rota: ROTA_IDX[r.rota] ?? 1, on: null, f: 0, x: FONTE.nos[0] + (rnd() - 0.5) * 3, z: FONTE.nos[1] + (rnd() - 0.5) * 3, rumo: Math.PI * 0.75, vida: 1, alfa: entrou ? 0 : 1, anim: '', golpeAte: 0, onde: null, lat: (rnd() < 0.5 ? -1 : 1) * (2.6 + rnd() * 0.8) /* ao lado da onda, não dentro dela */, corpo: null, el: placa(r), carregando: true };
+    herois.set(r.id, H);
+    try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
+    H.carregando = false;
+    if (!entrou) { const alvo = alvoDe(H); const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo; if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; } }
+    return H;
+  }
+
+  // um gesto que o lance pede (golpe forte, habilidade, aceno), pelo relógio da tela
+  function forcar(H, anim, seg) { H.forcado = { anim, ate: arena.relogio.tela + seg }; }
+
+  // ---------- para onde o herói vai ----------
+  function frenteDaRota(r) {
+    const { ondas, advs } = tropas.frentes();
+    let nossa = -1, deles = 2, briga = null;
+    for (const w of ondas.values()) if (w.rota === r && !w.saindo) nossa = Math.max(nossa, w.f);
+    for (const b of advs.values()) if (b.rota === r && !b.morte) { if (b.f < deles) { deles = b.f; briga = b; } }
+    return { nossa, deles, briga };
+  }
+  const fTorreFora = (r) => { const T = arena.planta.TORRES.find((t) => t.id === `nos-${ROTAS[r].id}-1`); return T ? T.s / ROTAS[r].comp : 0.3; };
+  function alvoDe(H) {
+    const ret = arena.retrato();
+    const gu = ret?.guardiao?.find((x) => x && x.herois.includes(H.id));
+    if (H.estado === 'fora') return { tipo: 'ponto', x: FONTE.nos[0], z: FONTE.nos[1], some: true };
+    if (gu && H.estado === 'trabalha') { const c = COVAS.find((k) => k.lado === gu.cova); const a = H.lat * 1.4 + (gu.cova === 'nos' ? 2.4 : -0.7); return { tipo: 'ponto', x: c.pos[0] + Math.cos(a) * 9, z: c.pos[1] + Math.sin(a) * 9, cova: c }; }
+    if (H.estado === 'reuniao') return { tipo: 'ponto', x: PRACA.nos[0] + H.lat * 1.3, z: PRACA.nos[1] - H.lat * 0.4 };
+    if (H.estado === 'descansa' && H.onde === 'fonte') return { tipo: 'ponto', x: FONTE.nos[0] + H.lat * 1.6, z: FONTE.nos[1] - 3.5 };
+    if (H.estado === 'descansa') return { tipo: 'aqui' };
+    const { nossa, deles, briga } = frenteDaRota(H.rota);
+    const comp = ROTAS[H.rota].comp;
+    // tropas adversárias na rota: o herói vai bater nelas (na frente da nossa onda, ou diante da nossa torre)
+    if (briga && (briga.estado === 'choque' || briga.estado === 'pressiona')) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, deles - 2.6 / comp), luta: briga };
+    // o cerco da rota (as ondas que cruzaram e batem na torre deles): o herói avança com ele, um pouco atrás
+    const cerco = tropas.frentes().cercos[H.rota];
+    const fc = cerco.tropas.length ? fracaoDe(H.rota, cerco.tropas[0].x, cerco.tropas[0].z) : -1;
+    if (fc > 0 && fc > nossa) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, fc - 5 / comp) };
+    if (nossa > 0) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, nossa - 3.2 / comp) };
+    return { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / comp };
+  }
+
+  function andar(H, alvo, dt) {
+    const passo = VEL * dt;
+    if (alvo.tipo === 'aqui') return true;
+    if (alvo.tipo === 'rota') {
+      if (H.on === alvo.r) {
+        const comp = ROTAS[H.on].comp, d = alvo.f - H.f;
+        H.f += Math.sign(d) * Math.min(Math.abs(d), passo / comp);
+        const p = naRota(H.on, H.f, H.lat); H.rumo = Math.atan2(p.dx, p.dz) + (d < 0 ? Math.PI : 0);
+        const chegou = Math.abs(d) * comp < 0.3; H.x = p.x; H.z = p.z; return chegou;
+      }
+      if (H.on != null) return andar(H, { tipo: 'rota', r: H.on, f: BASE_F }, dt) && ((H.on = null), false);
+      // fora da rota: vai até a entrada da rota (perto da base) e entra
+      const e = naRota(alvo.r, BASE_F, H.lat);
+      if (reto(H, e.x, e.z, passo)) { H.on = alvo.r; H.f = BASE_F; }
+      return false;
+    }
+    // ponto: sai da rota no ponto mais perto do destino (a cova) ou pela base (fonte, praça)
+    if (H.on != null) {
+      const fs = alvo.cova ? fracaoDe(H.on, alvo.x, alvo.z) : BASE_F;
+      if (andar(H, { tipo: 'rota', r: H.on, f: fs }, dt)) H.on = null;
+      return false;
+    }
+    return reto(H, alvo.x, alvo.z, passo);
+  }
+  function reto(H, x, z, passo) {
+    const dx = x - H.x, dz = z - H.z, d = Math.hypot(dx, dz);
+    if (d < 0.3) return true;
+    H.x += dx / d * Math.min(d, passo); H.z += dz / d * Math.min(d, passo); H.rumo = Math.atan2(dx, dz);
+    return false;
+  }
+
+  // ---------- lances ----------
+  const desliga = [];
+  desliga.push(arena.aoLance((l) => {
+    const H = l.heroi ? herois.get(l.heroi) : null;
+    if (l.tipo === 'heroi_entra' && !H) novoHeroi({ id: l.heroi, classe: l.classe, nivel: l.nivel, agente: l.agente, estado: 'trabalha', rota: l.rota }, true);
+    if (!H) return;
+    if (l.tipo === 'heroi_entra') { H.estado = 'trabalha'; H.saindo = false; H.alfa = Math.min(H.alfa, 1); }
+    if (l.tipo === 'heroi_descansa') H.onde = l.onde;
+    if (l.tipo === 'classe' && l.classe !== H.classe) {
+      H.classe = l.classe;
+      montarCorpo(H).then((c) => { if (H.corpo) g.remove(H.corpo.root); H.corpo = c; g.add(c.root); H.anim = ''; forcar(H, 'Spawn_Ground', 1.2); }).catch(() => {});
+    }
+    if (l.tipo === 'nivel') H.nivel = l.nivel;
+    if (l.tipo === 'adversarias_abatidas' && l.por === 'heroi') { H.golpeAte = arena.relogio.tela + 1.1; forcar(H, classeDe(H.classe).personagem === 'mage' ? 'Throw' : 'Chop', 1.1); }
+    if (l.tipo === 'habilidade' || l.tipo === 'suprema') forcar(H, l.tipo === 'suprema' ? 'Cheering' : 'Throw', l.tipo === 'suprema' ? 1.8 : 0.9);
+    if (l.tipo === 'gesto') forcar(H, l.gesto === 'acenar' ? 'Waving' : 'Cheering', 2);
+    if (l.tipo === 'chamado') forcar(H, 'Waving', 2);
+  }));
+  async function sincronizar(ret, imediato) {
+    for (const r of ret?.herois || []) {
+      let H = herois.get(r.id);
+      if (!H && r.estado !== 'fora') H = await novoHeroi(r, !imediato);
+      if (!H) continue;
+      H.estado = r.estado; H.nivel = r.nivel; H.rota = ROTA_IDX[r.rota] ?? H.rota; H.agente = r.agente; H.aura = r.aura; H.invocacoes = r.invocacoes;
+      if (r.classe !== H.classe && imediato) H.classe = r.classe;
+    }
+  }
+  desliga.push(arena.aoReinicio((ret) => { for (const H of herois.values()) { if (H.corpo) g.remove(H.corpo.root); H.el.remove(); } herois.clear(); sincronizar(ret, true); }));
+  await sincronizar(arena.retrato(), true);
+
+  // ---------- quadro ----------
+  const o3 = new THREE.Object3D(), cor = new THREE.Color();
+  function atualizar(dt) {
+    const ret = arena.retrato();
+    if (ret) for (const r of ret.herois) { const H = herois.get(r.id); if (H) { H.estado = r.estado; H.nivel = r.nivel; H.rota = ROTA_IDX[r.rota] ?? H.rota; H.aura = r.aura; H.sequencia = r.sequencia; H.invocacoes = r.invocacoes; } else if (r.estado !== 'fora' && !herois.has(r.id)) novoHeroi(r, true); }
+    const cp = cam.position, W = innerWidth, Hh = innerHeight;
+    let nm = 0;
+    for (const H of herois.values()) {
+      if (H.carregando) continue;
+      const alvo = alvoDe(H);
+      const chegou = andar(H, alvo, dt);
+      const y = alturaEm(H.x, H.z);
+      // luta: adversárias vivas a menos de 7, com o herói trabalhando (o lance as pôs ali)
+      const perto = H.estado === 'trabalha' && tropas ? tropas.perto(H.x, H.z, 7.5, 'eles') : [];
+      const brigando = perto.length > 0 && chegou;
+      const tGuard = alvo.cova && chegou;
+      if (brigando) { const u = perto[0]; H.rumo = Math.atan2(u.x - H.x, u.z - H.z); }
+      if (tGuard) H.rumo = Math.atan2(alvo.cova.pos[0] - H.x, alvo.cova.pos[1] - H.z);
+      if (alvo.some && chegou) { H.alfa -= dt * 1.2; if (H.alfa <= 0) { if (H.corpo) g.remove(H.corpo.root); H.el.remove(); herois.delete(H.id); continue; } }
+      else H.alfa = Math.min(1, H.alfa + dt * 1.5);
+      const mago = classeDe(H.classe).personagem === 'mage';
+      let anim = 'Idle_A';
+      if (!chegou) anim = 'Running_A';
+      else if (H.estado === 'descansa') anim = H.onde === 'fonte' ? 'Sit_Floor_Idle' : 'Sit_Floor_Idle';
+      else if (brigando || tGuard) anim = mago ? 'Throw' : 'Chop';
+      else if (H.estado === 'reuniao') anim = 'Idle_B';
+      else if (H.estado === 'trabalha') anim = 'Idle_A';
+      if (brigando && perto[0]) {
+        // golpe: a cada ciclo do clipe, faísca no alvo e ele estremece
+        H.cic = (H.cic || 0) + dt * 1.1; if (H.cic > 1) { H.cic = 0; const u = perto[0]; u.golpe = 1; tropas.soltar(u.x, y + 1.2, u.z, 5, classeDe(H.classe).cor, 3.6, 0.16, 0.45); }
+      }
+      H.vida += ((brigando || tGuard ? 0.62 : 1) - H.vida) * Math.min(1, dt * (brigando || tGuard ? 0.35 : 0.6));
+      if (H.corpo) {
+        const c = H.corpo;
+        if (H.forcado && arena.relogio.tela < H.forcado.ate) anim = H.forcado.anim;
+        if (anim !== H.anim) { c.play(anim, { fade: 0.18 }); H.anim = anim; }
+        c.root.position.set(H.x, y - (1 - H.alfa) * 1.2, H.z);
+        if (c.aros) { const faixa = H.nivel >= 10 ? 2 : H.nivel >= 5 ? 1 : 0; c.aros.forEach((m, i) => { m.visible = i < faixa; m.material.color.set(faixa === 2 ? '#ffd76a' : '#e8e4dc'); }); }
+        let dr = H.rumo - c.root.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.root.rotation.y += dr * Math.min(1, dt * 10);
+        const dist = cp.distanceTo(v.set(H.x, y + 1.5, H.z));
+        const deperto = dist < 190;
+        c.root.visible = deperto;
+        if (deperto) c.update(dt);
+        else if (nm < 16) { o3.position.set(H.x, y + 2.2, H.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar(1.6); o3.updateMatrix(); marcas.setMatrixAt(nm, o3.matrix); marcas.setColorAt(nm, cor.set(classeDe(H.classe).cor)); nm++; }
+        // a placa: título, nível e barra, acima da cabeça
+        v.set(H.x, y + 3.55 * (ESCALA / 1.42) + 0.4, H.z).project(cam);
+        const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && H.alfa > 0.1;
+        H.el.style.display = vis ? '' : 'none';
+        if (vis) {
+          const C = classeDe(H.classe);
+          H.el.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * Hh).toFixed(1)}px) translate(-50%, -100%)`;
+          H.el.style.setProperty('--cor', C.cor);
+          H.el.style.opacity = H.alfa.toFixed(2);
+          const nv = H.el.firstChild, nome = nv.nextSibling, bar = nome.nextSibling.firstChild;
+          if (nv.textContent !== String(H.nivel)) nv.textContent = H.nivel;
+          const titulo = `${C.titulo}${H.agente ? ' ◆' : ''}`;
+          if (nome.textContent !== titulo) nome.textContent = titulo;
+          bar.style.width = `${Math.round(H.vida * 100)}%`;
+          H.el.classList.toggle('longe', dist > 150);
+        }
+      }
+      H.y = y; H.chegou = chegou; H.brigando = brigando;
+    }
+    marcas.count = nm; marcas.visible = nm > 0; marcas.instanceMatrix.needsUpdate = true; marcas.instanceColor.needsUpdate = true;
+  }
+  desliga.push(arena.aoQuadro(atualizar));
+  return {
+    herois,
+    descartar() { for (const d of desliga) d(); cena.remove(g); camada.remove(); },
+  };
+}

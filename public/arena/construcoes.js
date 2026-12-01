@@ -389,7 +389,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // do lado deles a mancha é um anel de cinza clara em volta do centro queimado (preto sobre chão escuro sumia)
   const cinzaTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(12,10,10,0.95)'); gr.addColorStop(0.28, 'rgba(30,24,22,0.9)'); gr.addColorStop(0.42, 'rgba(205,195,200,0.92)'); gr.addColorStop(0.7, 'rgba(180,170,176,0.6)'); gr.addColorStop(1, 'rgba(160,150,156,0)');
+    gr.addColorStop(0, 'rgba(12,10,10,0.95)'); gr.addColorStop(0.28, 'rgba(30,24,22,0.9)'); gr.addColorStop(0.42, 'rgba(150,140,146,0.55)'); gr.addColorStop(0.7, 'rgba(130,122,128,0.3)'); /* (entrada do elenco: o anel claro brilhava como um disco branco à noite, com onze torres caídas) */ gr.addColorStop(1, 'rgba(160,150,156,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   })();
   const queimadoTex = (() => {
@@ -497,6 +497,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // ¼; de dia são discretos (não estouram), à noite acendem.
   const feixeGeo = new THREE.CylinderGeometry(1.0, 2.4, 46, 18, 1, true); feixeGeo.translate(0, 23, 0);
   for (const lado of ['nos', 'eles']) {
+    const nAntes = g.children.length; // (entrada do elenco: tudo o que o Núcleo põe na cena vai para um grupo, que pode cair)
     const [x, z] = NUCLEO[lado], y = alt(x, z), sc = S * 1.45, ALT_PATAMAR = 2.2;
     const ry = lado === 'nos' ? Math.PI * 0.75 : -Math.PI * 0.25;
     const cor = lado === 'nos' ? COR.nos : COR.eles;
@@ -566,7 +567,12 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       if (lado === 'nos') halo.material.color.set('#ff9a2a').lerp(corHalo, ceu.noite);
       feixeMat.uniforms.uForca.value = (0.22 + 0.4 * ceu.noite) * (0.92 + 0.08 * Math.sin(t * 1.7));
     });
-    nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(cx0, yCr, cz0), cristalMat, anelMat };
+    // o grupo do Núcleo: o que ele pôs na cena (degraus, patamar, castelo, cristal, anéis, halo, feixe) cai junto
+    const grupoN = new THREE.Group(); grupoN.name = `nucleo-${lado}`; grupoN.position.set(x, y, z);
+    const internoN = new THREE.Group(); internoN.position.set(-x, -y, -z); grupoN.add(internoN);
+    for (const o of g.children.slice(nAntes)) internoN.add(o);
+    g.add(grupoN);
+    nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(cx0, yCr, cz0), cristalMat, anelMat, grupo: grupoN, cristal, anel, halo, feixe, estrela, iLuz: luzes.length, yBase };
     luzes.push({ pos: new THREE.Vector3(cx0, yCr, cz0), cor, tam: 6, chao: yC + 0.1, noite: true });
 
   }
@@ -918,7 +924,126 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     void ossudo; void pedraE; void estE;
   } catch (e) { console.warn('estátuas: ' + e.message); }
 
+  // ---------- estados das construções (entrada do elenco, 01/12/2026): dano, queda do Núcleo, escudo, reinício ----------
+  // Dano em três níveis que se leem de relance, pela vida que o palco (main.js) desce devagar até a do lance:
+  //   rachadura (vida < 0,8): fendas escuras na base; fumaça (< 0,6): vida.js já solta a fumaça do topo;
+  //   fogo (< 0,32): chamas no topo e as fendas acendem em brasa. A torre balança um pouco quando leva golpe.
+  const FENDAS = 4, CHAMAS = 5;
+  const fendaGeo = new THREE.BoxGeometry(0.2, 1, 0.12); fendaGeo.translate(0, 0.5, 0);
+  const fendas = new THREE.InstancedMesh(fendaGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), torres.length * FENDAS * 2);
+  fendas.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(torres.length * FENDAS * 2 * 3).fill(0.08), 3);
+  fendas.frustumCulled = false; fendas.name = 'fendas'; fendas.count = 0; g.add(fendas);
+  const chamaGeo = new THREE.ConeGeometry(0.55, 1.9, 6, 1, true); chamaGeo.translate(0, 0.95, 0);
+  const chamaMat = new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const chamas = new THREE.InstancedMesh(chamaGeo, chamaMat, torres.length * CHAMAS);
+  chamas.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(torres.length * CHAMAS * 3).fill(1), 3);
+  chamas.frustumCulled = false; chamas.name = 'chamas'; chamas.count = 0; chamas.renderOrder = 5; g.add(chamas);
+  // escudo: a nossa torre de fora sob pressão (falha aberta há tempo) ganha um véu de runas; nunca cai por isso
+  const escudoGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const escudoMat = new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.11, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const escudos = new THREE.InstancedMesh(escudoGeo, escudoMat, torres.length); escudos.count = 0; escudos.frustumCulled = false; escudos.renderOrder = 4; escudos.name = 'escudos'; g.add(escudos);
+  const fendaDe = torres.map((t) => Array.from({ length: FENDAS }, (_, k) => ({ a: (k / FENDAS) * 6.28 + r() * 0.9, h: 1.6 + r() * 1.6, y0: 0.3 + r() * 1.2, inc: (r() - 0.5) * 0.9 })));
+  const cBrasa = new THREE.Color('#ff6a1a'), cEscura = new THREE.Color('#140c0a'), cTmp = new THREE.Color();
+  const porId = new Map(torres.map((t, i) => [t.id, i]));
+  animados.push((t, estado) => {
+    if (!estado?.torres) return;
+    let nf = 0, nc = 0, ne = 0;
+    for (const tr of estado.torres) {
+      const i = porId.get(tr.id); if (i == null || tr.caida) continue;
+      const T = torres[i], v = tr.vida ?? 1;
+      if (tr.escudo > 0) { o3rTmp.position.set(T.pos[0], T.y, T.pos[1]); o3rTmp.rotation.set(0, t * 0.3, 0); o3rTmp.scale.set(4.3, 9.5 + Math.sin(t * 2) * 0.3, 4.3); o3rTmp.updateMatrix(); escudos.setMatrixAt(ne++, o3rTmp.matrix); }
+      if (v >= 0.8) continue;
+      const fogo = v < 0.32, k = Math.min(1, (0.8 - v) / 0.25);
+      cTmp.copy(cEscura).lerp(cBrasa, fogo ? 0.75 + 0.25 * Math.sin(t * 9 + i) : 0);
+      for (const f of fendaDe[i]) {
+        // uma fenda em zigue-zague: dois traços tortos, um sobre o outro, na face da base
+        for (let s2 = 0; s2 < 2; s2++) {
+          const rr = 2.32, a = f.a + s2 * 0.12;
+          o3rTmp.position.set(T.pos[0] + Math.cos(a) * rr, T.y + f.y0 + s2 * f.h * 0.5 * k, T.pos[1] + Math.sin(a) * rr);
+          o3rTmp.rotation.set(0, -a + Math.PI / 2, (s2 ? -1 : 1) * (0.35 + f.inc * 0.3)); o3rTmp.scale.set(1, f.h * 0.55 * k, 1); o3rTmp.updateMatrix();
+          fendas.setMatrixAt(nf, o3rTmp.matrix); fendas.setColorAt(nf, cTmp); nf++;
+        }
+      }
+      if (fogo) for (let c = 0; c < CHAMAS; c++) {
+        const a = c * 1.26 + i, d = c ? 1.1 : 0, fl = 0.75 + 0.35 * Math.sin(t * (7 + c) + i * 3) + 0.15 * Math.sin(t * 17 + c);
+        o3rTmp.position.set(T.topo.x + Math.cos(a) * d, T.topo.y - 1.6 + (c ? -0.4 : 0), T.topo.z + Math.sin(a) * d);
+        o3rTmp.rotation.set(Math.sin(t * 3 + c) * 0.15, a, Math.cos(t * 2.5 + c) * 0.15); o3rTmp.scale.set(c ? 0.8 : 1.25, fl * (c ? 1.1 : 1.7), c ? 0.8 : 1.25); o3rTmp.updateMatrix();
+        chamas.setMatrixAt(nc, o3rTmp.matrix); chamas.setColorAt(nc, cTmp.set(c ? '#ff5a1a' : '#ffb03a')); nc++;
+      }
+    }
+    fendas.count = nf; fendas.instanceMatrix.needsUpdate = true; fendas.instanceColor.needsUpdate = true;
+    chamas.count = nc; chamas.instanceMatrix.needsUpdate = true; chamas.instanceColor.needsUpdate = true;
+    escudos.count = ne; escudos.instanceMatrix.needsUpdate = true;
+    // a torre que leva golpe treme (o topo, um instante)
+    for (const tr of estado.torres) {
+      if (tr.caida || !(tr.golpe > 0.05) || quedas.has(tr.id)) continue;
+      const T = torres[porId.get(tr.id)]; if (!T) continue;
+      const it = malhasTorre[`${T.lado}-${T.inst.tipo}`].itens[T.inst.i], sacode = Math.sin(t * 60) * 0.08 * tr.golpe;
+      o3r.position.set(it.x + sacode, it.y, it.z); o3r.rotation.set(0, it.ry, sacode * 0.4); o3r.scale.setScalar(it.s); o3r.updateMatrix();
+      for (const m of malhasTorre[`${T.lado}-${T.inst.tipo}`].grupo.children) { m.setMatrixAt(T.inst.i, o3r.matrix); m.instanceMatrix.needsUpdate = true; }
+    }
+  });
+
+  // queda do Núcleo: treme, o cristal apaga e despenca, o castelo afunda inclinando e o entulho fica no lugar
+  const ruinaNucleo = {};
+  for (const lado of ['nos', 'eles']) {
+    const N = nucleos[lado]; if (!N) continue;
+    const grupo = new THREE.Group(); grupo.visible = false; grupo.name = 'ruina-nucleo';
+    const blocos = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), pedraRuina[lado], 34);
+    for (let k = 0; k < 34; k++) {
+      const a = r() * 6.3, d = k < 10 ? r() * 3.5 : 3 + r() * 8, x = Math.cos(a) * d, z = Math.sin(a) * d, sc = k < 10 ? 1.6 + r() * 1.6 : 0.6 + r() * 1.1;
+      o3rTmp.position.set(x, alt(N.pos.x + x, N.pos.z + z) - N.pos.y + sc * 0.35 + (k < 10 ? 1.2 + r() * 1.8 : 0), z); o3rTmp.rotation.set(r() * 3, r() * 3, r() * 3); o3rTmp.scale.set(sc, sc * 0.7, sc * 0.9); o3rTmp.updateMatrix(); blocos.setMatrixAt(k, o3rTmp.matrix);
+    }
+    blocos.instanceMatrix.needsUpdate = true; blocos.castShadow = blocos.receiveShadow = true; blocos.computeBoundingSphere(); grupo.add(blocos);
+    const brasas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.35, 0), matBrasaRuina, 16);
+    for (let k = 0; k < 16; k++) { const a = r() * 6.3, d = r() * 8; brasas.setMatrixAt(k, new THREE.Matrix4().makeTranslation(Math.cos(a) * d, alt(N.pos.x + Math.cos(a) * d, N.pos.z + Math.sin(a) * d) - N.pos.y + 0.4, Math.sin(a) * d)); }
+    brasas.instanceMatrix.needsUpdate = true; brasas.computeBoundingSphere(); grupo.add(brasas);
+    grupo.position.copy(N.pos); g.add(grupo);
+    ruinaNucleo[lado] = grupo;
+  }
+  const quedaNucleo = {};
+  animados.push((t, estado) => {
+    if (!estado?.nucleos) return;
+    for (const lado of ['nos', 'eles']) {
+      const N = nucleos[lado], en = estado.nucleos[lado]; if (!N || !en) continue;
+      if (en.caido && quedaNucleo[lado] == null) { quedaNucleo[lado] = (estado.tempo - (en.caidoT ?? estado.tempo)) > 10 ? -1e9 : t; apagarLuz(N.iLuz); }
+      if (quedaNucleo[lado] == null) continue;
+      const e = t - quedaNucleo[lado];
+      // 0 a 1,4 s: treme; 1,4 a 4 s: afunda e inclina; depois some e fica o entulho
+      const tremor = e < 1.4 ? Math.sin(e * 55) * 0.25 * (e / 1.4) : 0, k = Math.min(1, Math.max(0, (e - 1.4) / 2.6));
+      N.grupo.position.set(N.pos.x + tremor, N.pos.y - k * k * 16, N.pos.z + tremor * 0.6);
+      N.grupo.rotation.set(k * 0.32, 0, -k * 0.22);
+      N.cristalMat.emissiveIntensity = Math.max(0, 1 - e / 1.2) * 1.2;
+      N.feixe.visible = N.halo.visible = N.estrela.visible = e < 1.0;
+      if (e > 1.6) ruinaNucleo[lado].visible = true;
+      if (k >= 1) N.grupo.visible = false;
+    }
+  });
+
+  // a partida seguinte: tudo de pé de novo (torres, discos, faróis, ruínas escondidas, Núcleos inteiros)
+  const origDisco = {}, origFarol = {};
+  for (const l of ['nos', 'eles']) { origDisco[l] = Float32Array.from(discoTorre[l].instanceMatrix.array); origFarol[l] = Float32Array.from(faroTorre[l].instanceMatrix.array); }
+  function reiniciar() {
+    for (const id of quedas.keys()) {
+      const T = torres.find((x) => x.id === id);
+      poseTopo(T, 0);
+      const it = malhasTorre[`${T.lado}-base`].itens[T.inst.iBase];
+      o3r.position.set(it.x, it.y, it.z); o3r.rotation.set(0, it.ry, 0); o3r.scale.setScalar(it.s); o3r.updateMatrix();
+      for (const m of malhasTorre[`${T.lado}-base`].grupo.children) { m.setMatrixAt(T.inst.iBase, o3r.matrix); m.instanceMatrix.needsUpdate = true; }
+      ruinaDe.get(id).grupo.visible = false;
+    }
+    quedas.clear(); caidas.clear();
+    for (const m of grpQueimado.children) m.count = 0;
+    for (const l of ['nos', 'eles']) { discoTorre[l].instanceMatrix.array.set(origDisco[l]); discoTorre[l].instanceMatrix.needsUpdate = true; faroTorre[l].instanceMatrix.array.set(origFarol[l]); faroTorre[l].instanceMatrix.needsUpdate = true; }
+    for (const lado of ['nos', 'eles']) {
+      const N = nucleos[lado]; if (!N) continue;
+      quedaNucleo[lado] = null; N.grupo.visible = true; N.grupo.position.copy(N.pos); N.grupo.rotation.set(0, 0, 0);
+      N.feixe.visible = N.halo.visible = N.estrela.visible = true; ruinaNucleo[lado].visible = false;
+    }
+  }
+
   return {
+    reiniciar,
     grupo: g, torres, nucleos, luzes, malhasTorre, chamines,
     /** main.js liga o farol de cada torre aos brilhos (luz.js), para a torre que cai apagar o seu. */
     set aoApagarLuz(fn) { apagarLuz = fn; },

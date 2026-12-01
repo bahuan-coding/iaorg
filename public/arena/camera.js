@@ -25,6 +25,9 @@ export function criarCamera(canvas) {
   const plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
   const ray = new THREE.Raycaster();
   const margens = { esq: 0, topo: 0 };
+  // o último gesto de quem assiste (o diretor do elenco devolve o controle por 20 s) e a suavidade do movimento
+  let ultimoGesto = -1e9, suavidade = 9;
+  const gesto = () => { ultimoGesto = performance.now(); suavidade = 9; };
 
   // para onde a câmera recua no chão (de costas para onde olha): (sen giro, cos giro); 0 = para o sul
   const recuo = () => [Math.sin(GIRO), Math.cos(GIRO)];
@@ -96,6 +99,7 @@ export function criarCamera(canvas) {
   const toques = new Map();
   let arrasto = null, pinca = null;
   canvas.addEventListener('pointerdown', (e) => {
+    gesto();
     canvas.setPointerCapture(e.pointerId);
     toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (toques.size === 1) { posicionar(alvoSuave, distSuave); arrasto = { p: noChao(e.clientX, e.clientY), alvo: alvo.clone() }; }
@@ -116,14 +120,14 @@ export function criarCamera(canvas) {
   const soltar = (e) => { toques.delete(e.pointerId); if (toques.size < 2) pinca = null; if (!toques.size) arrasto = null; };
   canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
   canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
+    e.preventDefault(); gesto();
     const f = Math.exp(e.deltaY * 0.0012), p = noChao(e.clientX, e.clientY);
     const antes = dist; dist *= f; limitar();
     if (p && dist < antes) alvo.lerp(new THREE.Vector3(p.x, 0, p.z), 1 - dist / antes);
     limitar();
   }, { passive: false });
   const teclas = new Set();
-  addEventListener('keydown', (e) => teclas.add(e.key.toLowerCase()));
+  addEventListener('keydown', (e) => { teclas.add(e.key.toLowerCase()); gesto(); });
   addEventListener('keyup', (e) => teclas.delete(e.key.toLowerCase()));
 
   return {
@@ -137,6 +141,11 @@ export function criarCamera(canvas) {
     get alvo() { return alvoSuave; },
     /** Giro da vista em torno do eixo vertical (0 deitado; -45° no celular em pé): o minimapa gira junto. */
     get giro() { return GIRO; },
+    /** Quando foi o último gesto de quem assiste (performance.now). */
+    get ultimoGesto() { return ultimoGesto; },
+    /** Rapidez com que a câmera chega ao alvo (9: quase na hora; o diretor usa ~2 para um movimento de transmissão). */
+    set suavidade(v) { suavidade = v; },
+    get suavidade() { return suavidade; },
     /** Vai para um ponto (minimapa, foto). zoom opcional: 1 = mapa inteiro. */
     irPara(x, z, zoom, imediato = false) {
       alvo.set(x, 0, z);
@@ -155,7 +164,7 @@ export function criarCamera(canvas) {
       if (teclas.has('arrowup') || teclas.has('w')) dir(0, -1);
       if (teclas.has('arrowdown') || teclas.has('s')) dir(0, 1);
       if (teclas.size) limitar();
-      const k = 1 - Math.exp(-dt * 9);
+      const k = 1 - Math.exp(-dt * suavidade);
       alvoSuave.lerp(alvo, k); distSuave += (dist - distSuave) * k;
       // de perto, o alvo acompanha a altura do chão (subir na base não enfia a câmera no barranco)
       const perto = 1 - Math.min(1, (distSuave - distMin) / 120);

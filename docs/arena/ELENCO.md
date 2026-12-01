@@ -1,0 +1,94 @@
+# O elenco da Arena: o catálogo
+
+Entrada "a partida inteira na tela" ([`equipes/partida-na-tela.md`](equipes/partida-na-tela.md)), 01/12/2026, rodada 1. Código em `public/arena/elenco/`; encaixes no motor em `public/arena/main.js`. Provas (fora do repositório) em `/hd/home/obra/iaorg-apoio/fotos/arena/sim/`.
+
+Regra de ouro: **nada se mexe sem um lance.** O elenco lê o retrato da partida (`partida/index.js`, `retrato()`) e escuta os lances (`arena.aoLance`). Com a fonte parada, as tropas ficam na pose de espera e os heróis na de descanso.
+
+## Os encaixes (número 1)
+
+| O quê | Onde | Como |
+|---|---|---|
+| `window.__arena` | `main.js` | `cena`, `camera`, `planta` (o módulo inteiro), `alturaEm(x, z)`, `relogio` (`tela`, `agora`, `decorrido`, `vel`, `semente`), `qualidade`, `reduzido`, `aoQuadro(fn)`, `aoLance(fn)`, `aoQueda(fn)`, `aoReinicio(fn)`, `lance(l)`, `retrato()`, `recentes()`, `frase(l)`, `palco()`, `passo(seg)` |
+| A partida simulada | `main.js` (`criarPartida`) | `diaComprimido({ semente })` tocado no relógio da tela; 144 s de partida por segundo de tela, e os trechos sem lance de jogo acelerados até 8 vezes (a partida inteira cabe em ~6,5 min). A tabela tela → partida é fixa por semente: a mesma semente dá a mesma partida |
+| Parâmetros | página | `?t=` (segundos de tela), `?vel=` (fixa a velocidade), `?semente=`, `?manual=1` (o tempo só anda com `__arena.passo(seg)`: o vídeo a passo fixo), `?fonte=demo` (o simulador antigo), `?elenco=0`, `?movimento=reduzido` |
+| O palco | `main.js` | o estado das construções: a vida da torre desce devagar até a do lance (os três níveis de dano aparecem), uma queda por vez (3,2 s entre uma e outra, 6 s depois do Núcleo), escudo da pressão. `construcoes.js`, `vida.js` e o minimapa leem o palco |
+| O elenco | `elenco/index.js` | `import()` com `instalar(arena)`; sem a pasta, a página abre com o mapa, o placar e a partida andando. Peça que falha não derruba as outras |
+| A partida seguinte | `main.js` | 14 s depois da última queda, a semente seguinte; `construcoes.reiniciar()` ergue as torres e o Núcleo, os faróis reacendem |
+
+## As unidades
+
+| Unidade | Arquivo | Do que é feita | Nasce de | De perto / de longe |
+|---|---|---|---|---|
+| Tropa nossa | `tropas.js` | Knight assado (andar 6 quadros, golpe 6, espera 1), armadura na cor do tipo; 1,95 de altura | `onda_sai`; espera no rio sem push; `onda_cruza`; `onda_chega` (cerco); `onda_recua` | assada até 80 de distância (no máximo 30, as mais perto); depois boneco de 80 triângulos na cor do tipo |
+| Estandarte da onda | `tropas.js` | haste e bandeira de frente para a câmera, com a forma do tipo: estrela (criação), cruz (correção), losango (reforma), seta (ligeira), anel (vigia), livro (escribas), martelo (sapadores) | a onda | cresce até 1,8 vez de longe; lê em tons de cinza |
+| Tropa adversária | `tropas.js` | esqueleto por motivo: lacaio (teste), guerreiro (CI), ladino (trava) | `adversarias_surgem`; cai em fila (0,18 s entre uma e outra) com lascas de osso em `adversarias_abatidas` | assada / boneco roxo |
+| Cerco | `tropas.js` | as tropas que chegaram, em volta da primeira torre deles de pé na rota; a torre treme a cada golpe | `onda_chega`, `cerco` | quando a torre cai, o cerco anda até a próxima: é o avanço |
+| Placa de contagem | `tropas.js` | número da onda na cor do time | a onda | só de longe (câmera acima de 150) |
+| Herói | `herois.js` | aventureiro KayKit da classe (`arquetipos.js`), 1,42 vez o tamanho do escritório; anel da classe com borda escura; placa com nível, título (◆ para agente de IA) e barra | `heroi_entra` (surge na fonte), `heroi_trabalha` (na frente da rota, ao lado da onda), luta com as adversárias na rota, `heroi_descansa` (senta), `reuniao` (praça), Guardião aberto (vai à cova), `heroi_sai` (volta à fonte e some), `classe` (troca o personagem) | esqueleto animado até 190; depois um losango na cor da classe |
+| Guardião do rio | `guardiao.js` | colosso de seixos do leito presos por veios de brasa, musgo nos ombros, cabeça de laje com olhos de brasa; 12,5 de altura (~4 heróis); por código | `guardiao_surge`: lama onde a água recua, fendas de brasa em raios, chão escurecido, sobe tremendo; bate no chão (onda de choque) quando há herói na cova; `guardiao_vencido`: as brasas apagam e ele se desfaz em seixos que rolam e afundam | placa "Guardião do rio" com barra (a barra desce com a luta, mas só o lance o vence) |
+| Mensageiro | `efeitos.js` | Rogue dourado correndo | `mensageiro`: corre da beira do rio pela rota do meio até a praça; fogos se `ok`; `volta`: caminho contrário | |
+
+## As construções vivas (estados no motor, `construcoes.js`)
+
+| Estado | Lê como | Vem de |
+|---|---|---|
+| Rachadura (vida < 0,8) | fendas escuras em zigue-zague na base | `torre_dano` |
+| Fumaça (vida < 0,6) | a fumaça de `vida.js` | `torre_dano` |
+| Fogo (vida < 0,32) | cinco chamas no topo; as fendas acendem em brasa | `torre_dano` |
+| Golpe | o topo treme | o cerco batendo |
+| Escudo | véu dourado sobre a nossa torre de fora | `pressao` (some com o abate) |
+| Queda | o topo desaba (1,4 s), poeira, lascas, o entulho e o chão queimado ficam | `torre_cai`, uma por vez |
+| Núcleo | treme 1,4 s, o cristal apaga, afunda inclinado, fica o entulho com brasas | `nucleo_cai` |
+| Tiro | projétil de luz em arco com rastro, na cor do time, em quem está no alcance (14) | a partida pôs a tropa ali; o abate pela torre (`por: 'torre'`) manda um tiro forte em cada tropa que cai |
+
+## Os efeitos (`efeitos.js`), todos com fim em até 2,4 s
+
+| Família | Cor | Forma |
+|---|---|---|
+| criar | ouro | coluna que sobe |
+| consertar | verde | cruz que sobe e anel |
+| melhorar | laranja | três anéis em espiral subindo |
+| explorar | ciano | leque à frente do herói |
+| planejar | anil | quadro e quadro girado no chão |
+| revisar | lilás | olho (elipse) com pupila |
+| ensinar | creme | três orbes em órbita |
+| lançar | vermelho | flecha que corre à frente |
+| conversar | rosa | duas ondas |
+| simples | branco quente | anel |
+
+Escala: pequena 1, média 1,45, épica 2,4 (a suprema, 3,2). A energia dá a força. `trabalho_longo` repete a habilidade da família.
+
+| Lance | Efeito |
+|---|---|
+| `suprema` | a forma da família em 3,2, onda de choque até 70 de raio, coluna de 60 de altura, 0,9 s de câmera lenta, anúncio "Suprema: <família>" |
+| `invocacao` | `n` luzes na cor da classe em órbita do herói (até 12); `n: 0` as desfaz |
+| `sequencia` | aura (anel) na cor da classe no chão, enquanto aberta |
+| `nivel` | três anéis que sobem; o número do nível acende |
+| `item` | orbe dourado sobre a cabeça e o nome do feito na placa |
+| `nucleo_cai` | poeira, a onda de luz dourada que corre o mapa, "Objetivo cumprido", fogos sobre a nossa base |
+| reinício | "A partida seguinte começa" |
+
+## A tela mínima (`tela.js`, provisória) e a câmera (`diretor.js`)
+
+- Placar do topo (motor): relógio da partida (decorrido), torres de pé de cada lado, hora do mapa e a velocidade (×144). Abaixo, um disco por herói (cor da classe, nível, título; apagado quando descansa).
+- Registro dos últimos seis lances em palavras (`partida/texto.js`), com o título da classe no lugar do código do herói; os lances de jogo em negrito.
+- Minimapa: ondas (cor do tipo), adversárias (roxo), heróis (disco da classe), Guardião (laranja), torres caídas (X).
+- Diretor: abre na vista de luta (zoom 3,7: o herói com ~6% da altura da tela a 720 linhas) seguindo o herói que luta; vai ao Núcleo (5), torre que cai e Guardião (4), suprema (3), choque de ondas (2), mensageiro (1); fica de 4 a 8 s; quedas seguidas seguram a câmera. Qualquer gesto devolve o controle por 20 s. Com `?cam=`, o diretor não mexe.
+
+## Movimento reduzido
+
+Sem câmera lenta, sem fogos, onda de luz mais fraca, aura sem pulsar, Guardião sobe sem tremer.
+
+## As fotos (rodada 1)
+
+`/hd/home/obra/iaorg-apoio/fotos/arena/sim/`: `r1-choque*` (choque na rota de baixo), `r2-heroi*` (o herói e o escudo da pressão), `r2-guardiao*` (o Guardião surge), `r3-queda*` (torres caindo, câmera do diretor), `r3-nucleo2*` (o Núcleo cai), `video/` (os quadros do vídeo) e `partida-simulada.mp4`.
+
+## As rodadas de prova e crítica (rodada 1 desta entrada)
+
+1. `r1-choque*`: as tropas paravam a 3 unidades uma da outra (a folga da partida) e não se tocavam; a bandeira virava uma barra branca deitada. Corrigido: as frentes andam até a outra no choque; a bandeira olha para a câmera.
+2. `r2-heroi*`, `r2-guardiao*`: herói sem posição ao pular com `?t=` (descansando); o herói dentro da onda; o Guardião pequeno, com musgo demais e um disco escuro no céu que lia como defeito. Corrigido: posição na rota, herói ao lado da onda, Guardião de 12,5, sem o disco do céu.
+3. `r3-queda*`, `r3-nucleo*`: a câmera voltava ao herói entre duas quedas seguidas; a fumaça das ruínas (90 s em `vida.js`) cobria a base deles; a onda de luz passava de 2 s. Corrigido: a câmera segura quedas seguidas; 12 s de fumaça por ruína; a onda dura 2,2 s.
+4. `video/v1-*` (vídeo v1): o esqueleto lilás virava borrão; o anúncio da suprema sumia quando o Guardião caía no mesmo instante; o anel de cinza das ruínas deles brilhava branco à noite; depois de um pulo, o cerco da base deles ficava vazio; o herói ficava para trás quando as ondas entravam no cerco. Corrigido: esqueleto cor de osso com disco roxo, anúncio cortado volta depois do grande, anel de cinza mais escuro, o cerco se completa pela rota, o herói avança com o cerco.
+5. `r4-cerco*`, `video/v2-*` (vídeo v2): conferência das correções e o mensageiro.
+
+A medida de máquina (`python3 -I scripts/medir-quadro.py`) nas vistas de luta `r2-heroi-q3`, `r1-choque-q3`, `r3-queda-q2`, `r3-queda-q4`, `r2-guardiao-q4` (medianas; entre parênteses o Dota 2 de `comparacao/LEIA.md`): contraste 0,188 (0,178), cor 53,6 (46,5), borda 0,198 (0,235), desvio entre regiões 0,074 (0,111), retenção a um quarto 0,70 (0,52), escuros 0,9% (1,8%), claros 0,09% (0,30%).

@@ -79,6 +79,7 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
   cv.addEventListener('pointerup', () => { segurando = false; });
 
   const corTorre = { nos: '#ffd76a', eles: '#ff5a6e' };
+  const extras = new Set();
   function desenhar() {
     if (!S) return;
     ctx.imageSmoothingEnabled = true;
@@ -116,6 +117,8 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
       ctx.beginPath(); ctx.arc(px(h.x), pz(h.z), 4.2 * u, 0, 6.3);
       ctx.fillStyle = h.cor; ctx.fill(); ctx.lineWidth = 1.4 * u; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
+    // o que o elenco põe no minimapa (ondas, heróis, o Guardião): cada um desenha com as mesmas medidas
+    for (const fn of extras) { try { fn(ctx, px, pz, u); } catch { /* o minimapa nunca quebra por um extra */ } }
     // o que a câmera mostra
     const c = camera.cantosNoChao();
     if (c.every(Boolean)) {
@@ -124,5 +127,5 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
     }
     ctx.restore();
   }
-  return { desenhar, redimensionar };
+  return { desenhar, redimensionar, /** fn(ctx, px, pz, u): desenha por cima, antes do retângulo da câmera. */ aoDesenhar(fn) { extras.add(fn); return () => extras.delete(fn); } };
 }

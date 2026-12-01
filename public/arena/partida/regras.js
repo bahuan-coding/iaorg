@@ -45,6 +45,20 @@ const V1 = Object.freeze({
     LONGO: null,                // o pedido que segue em andamento vira lance
     PRESSAO_NO_ABATE: false,    // a pressão que sai com o abate vai no próprio lance do abate
     COMPASSO_CERCO: 0,          // o cerco recebe as ondas nesse compasso (como o quartel solta); quem chega espera ao pé da torre
+    // o que a versão 3 mudou (rodada 3, o voto do júri); nas versões 1 e 2 fica desligado
+    TETO_MINUTO: 0,             // eventos com lance por minuto, por herói (e os do time, juntos); acima, o evento é recusado
+    MARCO_INFORMADO: false,     // marco e vitória só pelo evento `objetivo` (a tarefa nunca conta marco)
+    TORRE_COM_TRABALHO: false,  // a torre do marco cai numa rota onde uma onda nossa chegou ao cerco, de fora para dentro
+    DANO_COM_EFEITO: false,     // `torre_dano` só sai quando a vida da torre muda
+    CERCO_POR_HEROI: false,     // o PR entrega ou recua só as ondas do herói dele; mesclado entrega também as que ainda marcham
+    SEQ_CRESCE_CADA: 0,         // `sequencia { fase: cresce }` no máximo uma vez nesse intervalo, por herói
+    LANTERNA_NA_ARENA: false,   // a lanterna do rio só para quem ainda está na arena quando o Guardião é vencido
+    DESFEITO_NO_QUARTEL: false, // o commit desfeito com a onda ainda no quartel sai da onda que se forma
+    PAUSA_COM_CAUSA: false,     // a mana fecha só a pausa que ela abriu (a pausa avisada fecha com o aviso)
+    HEROI_NA_COVA: false,       // o herói que vai à cova do Guardião tem lance (`heroi_trabalha { modo: guardiao }`)
+    RELOGIO_INICIO: false,      // o primeiro `dia`/`noite` diz que é o estado inicial (`inicio: true`), não uma virada
+    REF_UMA_VEZ: false,         // o mesmo commit (mesmo `ref`) reenviado não vira onda de novo; a tarefa sem id não conta
+    MARCA_DEDUCAO: false,       // o lance leva `deduzido: true` quando o fato foi deduzido pela fonte (o push do git)
 });
 
 export const VERSOES = {
@@ -62,6 +76,28 @@ export const VERSOES = {
     COMPASSO_CERCO: 30 * SEG,
   }),
 };
+// versão 3 (01/12/2026, o voto do júri da rodada 2): marco e vitória informados, torre só onde houve trabalho,
+// lance sem efeito não sai, sem o eco do trabalho longo, cerco por herói, teto de lances por minuto. Só se pede
+// por configuração (`novaPartida({ versao: 3 })`): a padrão segue a 2 até a direção virar.
+VERSOES[3] = Object.freeze({
+  ...VERSOES[2],
+  LONGO: null,
+  TETO_MINUTO: 6,
+  MARCO_INFORMADO: true,
+  TORRE_COM_TRABALHO: true,
+  DANO_COM_EFEITO: true,
+  CERCO_POR_HEROI: true,
+  SEQ_CRESCE_CADA: 30 * SEG,
+  LANTERNA_NA_ARENA: true,
+  DESFEITO_NO_QUARTEL: true,
+  PAUSA_COM_CAUSA: true,
+  HEROI_NA_COVA: true,
+  RELOGIO_INICIO: true,
+  REF_UMA_VEZ: true,
+  MARCA_DEDUCAO: true,
+});
+/** A versão mais nova das regras (a que as provas da rodada usam); a padrão de `novaPartida` é VERSAO_REGRAS. */
+export const VERSAO_NOVA = 3;
 
 /** As sete tropas: o tipo do commit. Nomes descritivos até o glossário da história. */
 export const TROPAS = {
@@ -239,9 +275,33 @@ export const REGRAS = [
   { id: 'repetido', linha: null, item: 'AR-PART-038', trabalho: 'envelope repetido ou forjado', partida: 'nada',
     regra: 'Envelope com `seq` repetido ou fora de ordem é ignorado; tarefa conta uma vez por id; campos estranhos são aparados; a partida só aceita o que a fonte autenticada entregou.',
     exemplo: 'o mesmo envelope duas vezes → a segunda não gera lance', teste: 'abuso' },
+  { id: 'porta', linha: null, item: 'AR-PART-038', trabalho: 'envelope forjado', partida: 'nada (recusado antes de mudar o estado)',
+    regra: 'Quem, projeto e ids são códigos opacos (texto ou número, sem nome interno do JavaScript); o seq é inteiro seguro que não salta mais de um milhão; o em não salta mais de 400 dias; até 200 heróis.',
+    exemplo: '`quem: __proto__` → recusado ("quem inválido"); `seq: 1e300` → recusado, e o envelope seguinte entra', teste: 'abuso, ataque' },
+  { id: 'juntam', linha: null, item: 'AR-PART-043', trabalho: 'várias ondas paradas do mesmo herói', partida: 'uma onda só',
+    regra: 'Ondas paradas do mesmo herói no mesmo ponto da rota (na beira do rio, no choque) viram uma só: os commits somam e a onda ganha uma tropa por onda que entra, até 12.',
+    exemplo: 'seis commits grandes, um por minuto, sem push → uma onda na beira do rio, com 6 commits e 12 tropas', teste: 'ondas que se juntam' },
+  { id: 'teto-falhas', linha: null, item: 'AR-PART-010', trabalho: 'muitas falhas na mesma rota', partida: 'reforço da falha mais antiga',
+    regra: 'Uma rota guarda até 8 falhas abertas; a nona reforça a mais antiga da rota (+1 de força) e é abatida junto com ela.',
+    exemplo: 'nove pessoas com teste falhando na rota do meio → 8 falhas; o teste da 1ª passa e abate as tropas das duas', teste: 'teto de falhas' },
   { id: 'versao', linha: null, item: 'AR-PLAT-022', trabalho: 'regra que muda', partida: 'gravação antiga',
     regra: 'Toda gravação leva a versão das regras e toca sempre com os números daquela versão.',
     exemplo: 'gravação da versão 1 toca igual depois que a versão 2 existir', teste: 'versão' },
+];
+
+/**
+ * A versão 3 (rodada 3, o voto do júri): o que muda quando ela é pedida (`novaPartida({ versao: 3 })`). A padrão
+ * segue a 2 até a direção virar; a porta do envelope (linha `porta`) vale nas duas.
+ */
+export const VERSAO3 = [
+  { id: 'marco-informado', item: 'AR-PART-014', regra: 'Marco e vitória são fato informado: só o evento `objetivo` (com o id do objetivo) derruba torre; o Núcleo cai só com `objetivo { fim: vitoria }`; a tarefa racha e nunca derruba nem vence; tarefa sem id não conta.', teste: 'marco informado' },
+  { id: 'torre-com-trabalho', item: 'AR-PART-014', regra: 'A torre do marco cai numa rota onde uma onda nossa chegou ao cerco, de fora para dentro em cada rota; o Núcleo, depois de uma rota inteira; sem rota assim, a queda espera a primeira onda chegar; na vitória as rotas vazias ficam de pé.', teste: 'torre com trabalho' },
+  { id: 'efeito', item: 'AR-PART-043', regra: 'Lance sem efeito não sai: `torre_dano` só quando a vida da torre muda; em 10% a tarefa vira trabalho do herói. O trabalho longo (`trabalho_longo`) sai: era eco do pedido.', teste: 'lance com efeito' },
+  { id: 'cerco-por-heroi', item: 'AR-PART-022', regra: 'O Pull Request é do herói: mesclado entrega (e fechado faz recuar) só as ondas dele no cerco; mesclado entrega também as dele que já cruzaram e ainda marcham, quando chegam.', teste: 'cerco por herói' },
+  { id: 'teto-minuto', item: 'AR-PART-038', regra: 'No máximo 6 lances por minuto por herói, e 6 dos eventos do time; acima, o evento é recusado (sair, fim de turno, frequentes, commit e objetivo passam); a sequência que cresce tem lance a cada 30 s.', teste: 'abuso, ataque rajada' },
+  { id: 'ref-uma-vez', item: 'AR-PART-038', regra: 'O mesmo commit (mesmo `ref`) reenviado não vira onda de novo.', teste: 'abuso, ataque mesmo commit' },
+  { id: 'git-v3', item: 'AR-PART-045', regra: 'Na importação do git, o tipo pesa as linhas por tipo de arquivo antes das palavras do assunto; "(#N)" no fim do assunto é PR mesclado por squash (push e PR deduzidos); o lance do push deduzido leva `deduzido: true`.', teste: 'git (versão 3)' },
+  { id: 'resto-v3', item: 'AR-PART-016', regra: 'A lanterna só para quem está na arena; commit desfeito no quartel sai da onda; a mana não fecha a pausa avisada; ir à cova do Guardião é lance; o primeiro dia ou noite leva `inicio: true`.', teste: 'v3, o resto do voto' },
 ];
 
 /** O que NÃO vira lance, e por quê. Tudo o que entra e não está aqui gera pelo menos um lance. */
@@ -283,6 +343,10 @@ export function documento() {
   L.push('', '## O que faltava na tabela', '');
   L.push('| No trabalho | Na partida | A regra | Exemplo | Item |', '|---|---|---|---|---|');
   for (const r of REGRAS.filter((x) => !x.linha)) L.push(`| ${esc(r.trabalho)} | ${esc(r.partida)} | ${esc(r.regra)} | ${esc(r.exemplo)} | ${r.item} |`);
+  L.push('', '## A versão 3 das regras (pedida por configuração; a padrão segue a 2)', '');
+  L.push('| O que muda | A regra na versão 3 | Item |', '|---|---|---|');
+  for (const r of VERSAO3) L.push(`| ${r.id} | ${esc(r.regra)} | ${r.item} |`);
+  L.push('', 'Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Só na versão 3: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`.');
   L.push('', '## As sete tropas e as famílias de habilidade', '');
   L.push('| Tipo do commit | Tropa |', '|---|---|');
   for (const [k, v] of Object.entries(TROPAS)) L.push(`| \`${k}\` | ${v} |`);

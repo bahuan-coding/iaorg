@@ -16,6 +16,14 @@
 //     tempo, e a onda nasceria depois do push que a levou.
 //   - arquivos gerados (package-lock.json e os outros travamentos de dependência) não contam no tamanho.
 //   - nada de teste, tarefa, CI, publicação: o git log não tem, e a partida não inventa.
+//
+// Com `versao: 3` (as regras da rodada 3; a padrão segue como acima):
+//   - o tipo do commit pesa as LINHAS por tipo de arquivo antes das palavras do assunto: "versão", "testes" ou
+//     "doc" no assunto de um commit de milhares de linhas de código novo não o fazem chore, test ou docs
+//     (o prefixo convencional, "fix:", "docs(x):"…, segue decidindo). Fato: os arquivos e as linhas.
+//   - assunto que termina com "(#N)" é Pull Request mesclado por squash: o commit já está no ramo principal, então
+//     vêm o push (1 s depois) e o `pr { estado: mesclado }` (2 s depois), os dois com `deduzido` no envelope.
+//     DEDUÇÃO pela marca do GitHub, escrita no envelope; o lance do push leva `deduzido: true`.
 import { classificarCommit, tamanhoCommit } from '../../arquetipos.js';
 
 const LEVA = 2 * 3600_000;
@@ -46,6 +54,39 @@ export function lerGitLog(texto) {
   return commits;
 }
 
+// tipos de arquivo (os mesmos padrões de public/arquetipos.js, `classificarCommit`)
+const ARQ_TESTE = /(^|\/)(test|tests|__tests__|spec)\/|\.(test|spec)\.[a-z]+$|(^|\/)test[-_][^/]+$/;
+const ARQ_DOC = /\.(md|mdx|rst|txt)$|(^|\/)docs?\//;
+const ARQ_CHORE = /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|dockerfile|docker-compose[^/]*|\.github\/.*|\.gitignore|[^/]*\.ya?ml|[^/]*\.toml|makefile)$/;
+const PREFIXO = /^(\w+)(?:\([^)]*\))?!?:\s/;
+
+/**
+ * Versão 3: o tipo pelo peso das linhas. 1) prefixo convencional decide (classificarCommit); 2) se 60% ou mais das
+ * linhas são de teste, de documento ou de configuração, é test, docs ou chore; 3) as palavras de conserto,
+ * reforma e desempenho do assunto decidem fix, refactor e perf; 4) as de teste, documento e configuração só
+ * decidem se esse tipo de arquivo tem 30% ou mais das linhas; 5) o resto é feat (código novo).
+ */
+export function classificarPorLinhas(assunto, arquivos) {
+  const s = String(assunto || '').trim();
+  const m = s.match(PREFIXO);
+  const porPalavra = classificarCommit(s, []);
+  if (m && /^(feat|fix|refactor|perf|test|docs|chore|feature|bugfix|hotfix|style|tests|doc|build|ci|deps|revert)$/i.test(m[1])) return porPalavra;
+  const peso = { test: 0, docs: 0, chore: 0, codigo: 0 };
+  let total = 0;
+  for (const [a, b, cam] of arquivos) {
+    if (GERADO.test(cam)) continue;
+    const c = String(cam).toLowerCase(), n = a + b;
+    total += n;
+    peso[ARQ_TESTE.test(c) ? 'test' : ARQ_DOC.test(c) ? 'docs' : ARQ_CHORE.test(c) ? 'chore' : 'codigo'] += n;
+  }
+  if (!total) return classificarCommit(s, arquivos.map((x) => x[2]));
+  for (const k of ['test', 'docs', 'chore']) if (peso[k] >= 0.6 * total) return k;
+  if (['fix', 'refactor', 'perf'].includes(porPalavra)) return porPalavra;
+  if (['test', 'docs', 'chore'].includes(porPalavra) && peso[porPalavra] >= 0.3 * total) return porPalavra;
+  return 'feat';
+}
+const SQUASH = /\(#(\d+)\)\s*$/;
+
 /** A frente de trabalho de um commit: a pasta de cima com mais linhas mexidas (arquivo solto na raiz: 'raiz'). */
 export function projetoDe(c) {
   const peso = {};
@@ -58,7 +99,8 @@ export function projetoDe(c) {
  * Os envelopes de um histórico. Devolve { envelopes, config, mapa } onde `mapa[seq]` diz de que commit veio
  * cada envelope (para conferir lance por lance contra o git log).
  */
-export function gitParaEnvelopes(commits, { fuso = -180, reverte = {} } = {}) {
+export function gitParaEnvelopes(commits, { fuso = -180, reverte = {}, versao } = {}) {
+  const v3 = +versao >= 3;
   const brutos = [];
   const porHash = new Set(commits.map((c) => c.hash));
   const ultimoDe = {};
@@ -77,8 +119,15 @@ export function gitParaEnvelopes(commits, { fuso = -180, reverte = {} } = {}) {
     if (!c.arquivos.length) continue;
     const proprios = c.arquivos.filter((a) => !GERADO.test(a[2]));
     const mais = proprios.reduce((s, a) => s + a[0], 0), menos = proprios.reduce((s, a) => s + a[1], 0);
-    const tipo = classificarCommit(c.assunto, c.arquivos.map((a) => a[2]));
+    const tipo = v3 ? classificarPorLinhas(c.assunto, c.arquivos) : classificarCommit(c.assunto, c.arquivos.map((a) => a[2]));
     brutos.push([c.em, c.quem, projeto, { tipo: 'commit', commit: { tipo, tamanho: tamanhoCommit(mais, menos), mais, menos, ref: c.hash.slice(0, 12) } }, c.hash]);
+    const sq = v3 && SQUASH.exec(c.assunto);
+    if (sq) {
+      // Pull Request mesclado por squash: o commit já chegou ao ramo principal
+      brutos.push([c.em + 1000, c.quem, projeto, { tipo: 'push', deduzido: 'squash: o commit já está no ramo principal' }, c.hash]);
+      brutos.push([c.em + 2000, c.quem, projeto, { tipo: 'pr', estado: 'mesclado', deduzido: `squash do PR #${sq[1]}` }, c.hash]);
+      continue; // não entra na leva: o push dele já saiu
+    }
     const projetos = ultimoDe[c.quem]?.projetos || [];
     ultimoDe[c.quem] = { em: c.em, hash: c.hash, projetos: projetos.includes(projeto) ? projetos : projetos.concat(projeto) };
     // a leva continua; o push sai quando ela fecha
@@ -92,6 +141,6 @@ export function gitParaEnvelopes(commits, { fuso = -180, reverte = {} } = {}) {
   const inicioEm = ord.length ? ord[0][0] - 60_000 : 0;
   return {
     envelopes, mapa,
-    config: { semente: 1, inicioEm, fuso, simulacao: false, herois: quemNaOrdem.map((quem) => ({ quem })), objetivo: { id: 'historico-do-git' } },
+    config: { semente: 1, inicioEm, fuso, simulacao: false, herois: quemNaOrdem.map((quem) => ({ quem })), objetivo: { id: 'historico-do-git' }, ...(v3 ? { versao: 3 } : {}) },
   };
 }

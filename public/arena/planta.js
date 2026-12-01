@@ -237,3 +237,8 @@ export const ACAMPAMENTOS = [], TRILHAS = [], RUINAS = [];
 
 // ---------- lugares nomeados (para o minimapa e para quem assiste) ----------
 export const NOMES_ROTA = ['cima', 'meio', 'baixo'];
+
+// ---------- a praça da base ----------
+// Onde os heróis se reúnem (lance `reuniao`) e aonde o mensageiro chega: na frente do Núcleo, sobre os degraus,
+// entre as duas torres que o guardam, no começo da rota do meio. A deles é o espelho (S1).
+export const PRACA = { nos: [-61.5, 61.5], eles: S1([-61.5, 61.5]) };
