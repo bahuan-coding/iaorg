@@ -1,5 +1,11 @@
 # Voto da equipe do mapa e do motor · rodada 3 (01/12/2026)
 
+- **Data e hora:** 01/12/2026, gravado às 05h20 (commit `d866bdd`). Cabeçalho do modelo acrescentado pela direção em 01/12/2026, 06h24, no conserto da auditoria.
+- **Quem votou:** quem construiu, pré-voto (os quatro papéis de `equipes/mapa.md`). O júri não votou.
+- **O que foi julgado:** `AR-MAPA-001` a `AR-MAPA-027`, na pasta de trabalho de 01/12/2026, gravada no commit `d866bdd`.
+- **Régua usada:** `docs/arena/equipes/mapa-voto.md`, seção "Régua do voto" (tabela "Pré-voto pela régua do júri", abaixo).
+- **Pela conta de `equipes/LEIA.md`, seção 7, este pré-voto dá 9,0.** A média dos doze critérios da tabela abaixo é 9,28, que arredondada para baixo em meio ponto dá 9,0. A mediana de 9,15 escrita abaixo saiu das notas soltas de cada papel, que não são de meio em meio ponto.
+
 Mediana **9,15** (mínimo para passar: 9,5 e nenhum voto abaixo de 9). **Não passou.** Foram 5 rodadas inteiras de foto e crítica, cada uma com as 14 vistas (as nove do pedido, o fim de tarde, o zoom médio, a selva deles, o celular no fim de tarde e a moldura deles), mais as fotos de teste. As fotos estão em `/hd/home/obra/iaorg-apoio/fotos/arena/`: as finais vão de `r3-final-1-mapa-inteiro.png` a `r3-final-14-moldura-deles.png`, e as rodadas são `r3-1-` a `r3-4-`. As fotos `r3-celular`, `r3-cova` etc., sem número, são da rodada 1 e ficaram como estavam. Nada foi gravado no git e nada foi publicado.
 
 | Papel | Nota | Motivo |

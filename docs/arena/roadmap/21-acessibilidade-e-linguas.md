@@ -43,7 +43,7 @@ Liga o leitor de tela e acompanha a partida de olhos fechados. Troca para inglê
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-ACES-011 | Tudo o que o som diz, a tela diz: nenhuma informação só sonora. | AR-SOM-021 | acesso | acesso | com o som desligado, uma pessoa acompanha dez lances e acerta dez | ficha com as respostas | P | a fazer |
-| AR-ACES-012 | Legendas do narrador, se um dia houver narração em voz. | AR-POS-011 | acesso | acesso | toda fala tem legenda no mesmo instante | gravação | P | a fazer |
+| AR-ACES-012 | Legendas do narrador, se um dia houver narração em voz. Cancelado: depende de uma voz que não está decidida; a legenda entra como aceite de `AR-POS-011`. | AR-POS-011 | acesso | acesso | toda fala tem legenda no mesmo instante | gravação | P | cancelado |
 
 ### Épico D · Línguas
 
@@ -54,7 +54,7 @@ Liga o leitor de tela e acompanha a partida de olhos fechados. Troca para inglê
 | AR-ACES-015 | A língua vem do navegador, pode ser trocada num seletor e fica no endereço. | AR-ACES-013 | acesso | interface | o endereço com a língua abre na língua certa em outro aparelho | teste em `scripts/test-idiomas.mjs` | P | a fazer |
 | AR-ACES-016 | Datas, números e plurais certos nas três línguas. | AR-ACES-014 | acesso | acesso | "1 tropa" e "5 tropas", datas e horas saem certos nas três | teste com casos de borda | P | a fazer |
 | AR-ACES-017 | Nenhum texto fixo fora do dicionário. | AR-ACES-013 | acesso | testes | a varredura não acha texto de interface escrito direto no código | saída da varredura | P | a fazer |
-| AR-ACES-018 | Os nomes originais dos lugares, das tropas e das habilidades nas três línguas, sem cair em nome de jogo existente em nenhuma delas. | AR-ACES-014, AR-NARR-005 | acesso | historia | a lista de termos proibidos é aplicada nas três línguas | saída do guarda de originalidade | M | a fazer |
+| AR-ACES-018 | Os nomes originais dos lugares, das tropas e das habilidades nas três línguas, sem cair em nome de jogo existente em nenhuma delas. | AR-ACES-014, AR-NARR-005, AR-DOCS-024 | acesso | historia | a lista de termos proibidos é aplicada nas três línguas | saída do guarda de originalidade | M | a fazer |
 
 ### Épico E · A prova
 

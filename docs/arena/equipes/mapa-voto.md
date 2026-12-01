@@ -1,6 +1,6 @@
 # Mapa e motor: o júri, a régua e as passagens 2 e 3
 
-Este arquivo completa [`mapa.md`](mapa.md), que é o pedido da passagem 1 e está em uso pela equipe que constrói agora. Por isso `mapa.md` não foi alterado: o júri, a régua e as duas passagens seguintes ficam aqui.
+Este arquivo completa [`mapa.md`](mapa.md), que é o pedido da passagem 1 e está em uso pela equipe que constrói agora. Por isso `mapa.md` só recebeu, em 01/12/2026, os consertos da auditoria independente (o que ler, os arquivos, as fichas de observação e o formato da resposta): o júri, a régua e as duas passagens seguintes ficam aqui.
 
 Fase do roadmap: [`../roadmap/01-mapa-e-motor.md`](../roadmap/01-mapa-e-motor.md). Regras de todas as equipes e protocolo do voto: [`LEIA.md`](LEIA.md).
 
@@ -12,15 +12,15 @@ Os quatro papéis de `mapa.md`: diretor de arte de cenário, artista técnico de
 
 Itens da passagem 1: `AR-MAPA-001` a `AR-MAPA-027`. Em outras fases, a equipe do mapa também constrói `AR-DESE-012` e `AR-DESE-017` (com a equipe do desempenho) e, depois do lançamento, `AR-POS-014`.
 
-## Onde a passagem 1 está (01/12/2026, 01h56)
+## Onde a passagem 1 está (01/12/2026, 05h20)
 
-A primeira entrega foi votada pelos quatro papéis que construíram e **não passou**: mediana 8,25 ([`../votos/mapa-rodada-1.md`](../votos/mapa-rodada-1.md)). As três correções pedidas, em ordem de ganho:
+Três rodadas foram votadas pelos quatro papéis que construíram e **nenhuma passou**: medianas 8,25, 8,8 e 9,15 ([`../votos/mapa-rodada-1.md`](../votos/mapa-rodada-1.md), [`../votos/mapa-rodada-2.md`](../votos/mapa-rodada-2.md), [`../votos/mapa-rodada-3.md`](../votos/mapa-rodada-3.md)). Pela conta de [`LEIA.md`](LEIA.md), seção 7, a rodada 3 dá 9,0. As três correções da rodada 3, em ordem de ganho:
 
-1. **Vegetação:** misturar espécies de verdade e pôr sub-bosque na beira das rotas e das trilhas.
-2. **Relevo legível:** barrancos, rampas e degraus têm que aparecer na câmera inclinada.
-3. **Luz, cor e pico de sombra:** baixar a saturação da grama e da fonte adversária, clarear as sombras das árvores, fotografar o fim de tarde e acabar com o pico de triângulos quando a sombra é refeita.
+1. **Mata do lado adversário mais densa e mais desenhada:** adensar os blocos internos com a árvore torta, para ela voltar a ser parede; quebrar a copa em guarda-chuva em pedaços pendentes; pôr árvores meio-vivas nas duas margens do rio, para a passagem ser gradual.
+2. **Luz do fim de tarde e da noite:** contraluz dourado nas copas e nas quinas; brasa das fendas mais viva à noite; no celular em pé, uma faixa de céu de verdade.
+3. **Tropa de distância média:** uma versão simplificada da tropa assada, para a pose animada valer até 150 de distância sem estourar o orçamento.
 
-A mesma equipe refaz. O júri abaixo só é chamado quando o voto de quem construiu chegar a 9,5. O que o voto lista como não pronto (a torre que cai e continua de pé no desenho, os encontros com poucas tropas, o celular em pé) entra na conta do júri.
+Pela seção 7, item 1, de [`LEIA.md`](LEIA.md), depois de três pré-votos seguidos abaixo de 9,5 a direção chama o júri abaixo assim mesmo, para um olhar de fora: **é o próximo passo do mapa.** Antes, a direção decide com a equipe a contagem das travessias (ficha [`../observacoes/mapa/2026-12-01-direcao-travessias.md`](../observacoes/mapa/2026-12-01-direcao-travessias.md)). O que o voto lista como não pronto entra na conta do júri.
 
 ## Quem vota: o júri do head de Mapa e arte
 
@@ -56,7 +56,7 @@ Votos cruzados da passagem 1: o júri de `desempenho` vota os itens `AR-MAPA-024
 
 ## Passagem 2: os encaixes do motor
 
-Entra depois de a passagem 1 ser aprovada e de a equipe da partida entregar o contrato. Itens `AR-MAPA-029` a `AR-MAPA-036`.
+Entra depois de a passagem 1 ser aprovada e de a equipe da partida entregar o contrato. Itens `AR-MAPA-029` a `AR-MAPA-031` e `AR-MAPA-033` a `AR-MAPA-036`.
 
 **Leia também:** [`../INTERFACES.md`](../INTERFACES.md) inteiro e `public/arena/partida/` (as regras e os lances, se já existirem).
 
@@ -69,22 +69,21 @@ Entra depois de a passagem 1 ser aprovada e de a equipe da partida entregar o co
 5. **Pausa e instante:** `?pausa=1` e `?t=`.
 6. **Perda de contexto gráfico e aba escondida:** volta sem recarregar; para de animar com a aba escondida.
 7. **De 390×844 a 3840×2160** sem distorção.
-8. **A vida simulada sai** quando `partida/` e `elenco/` estão presentes. O simulador simples fica como reserva de desenvolvimento.
-9. Um módulo de exemplo, na pasta de teste da própria equipe (`public/arena/_exemplo/`), que se instala sem editar nenhum arquivo do motor. Apague a pasta no fim.
+8. Um módulo de exemplo, na pasta de teste da própria equipe (`public/arena/_exemplo/`), que se instala sem editar nenhum arquivo do motor. Apague a pasta no fim.
 
 ### Conferência
 
 - Apague, uma por vez, cada pasta de equipe que existir e fotografe: nenhuma pode gerar erro no console.
 - Duas fotos da mesma câmera em dois carregamentos, com `?pausa=1`: têm que ser idênticas.
-- Dez fotos dos estados das construções, cinco de cada lado.
+- Catorze fotos dos estados das construções, sete de cada lado (torre inteira, três níveis de dano, torre caída, Núcleo com escudo e Núcleo caído).
 - As nove fotos da passagem 1 de novo: nada pode ter piorado. Meça chamadas de desenho e triângulos antes e depois.
 - Pelo menos três rodadas.
 
-Votos cruzados da passagem 2: `partida` (`AR-MAPA-029`, `AR-MAPA-032`), `testes` (`AR-MAPA-030`), `reprise` (`AR-MAPA-033`, `AR-MAPA-034`) e `desempenho` (`AR-MAPA-035`, `AR-MAPA-036`). O júri do mapa vota `AR-MAPA-031` com os critérios 7, 8 e 11.
+Votos cruzados da passagem 2: `partida` (`AR-MAPA-029`), `testes` (`AR-MAPA-030`), `reprise` (`AR-MAPA-033`, `AR-MAPA-034`) e `desempenho` (`AR-MAPA-035`, `AR-MAPA-036`). O júri do mapa vota `AR-MAPA-031` com os critérios 7, 8 e 11.
 
 ## Passagem 3: acabamento com as unidades de verdade
 
-Entra depois de a equipe das unidades fechar. Itens `AR-MAPA-037` a `AR-MAPA-041`.
+Entra depois de a equipe das unidades fechar. Itens `AR-MAPA-032` e `AR-MAPA-037` a `AR-MAPA-041`.
 
 ### Entregue
 
@@ -93,6 +92,7 @@ Entra depois de a equipe das unidades fechar. Itens `AR-MAPA-037` a `AR-MAPA-041
 3. **A nossa base pronta para o mensageiro e os fogos:** caminho de chegada e praça.
 4. **Os lugares do mapa com os nomes do glossário**, na planta, para o narrador citar.
 5. **O céu sobre o rio fecha enquanto o Guardião está presente.** Só com o lance; sem lance, céu normal.
+6. **A vida simulada sai** quando `partida/` e `elenco/` estão presentes. O simulador simples fica como reserva de desenvolvimento (`AR-MAPA-032`, que depende do elenco; o júri da partida vota este item).
 
 ### Conferência
 

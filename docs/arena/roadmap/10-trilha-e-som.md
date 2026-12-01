@@ -22,7 +22,7 @@ Liga o som com um clique. A música é calma quando o time está calmo, cresce q
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-SOM-001 | Motor de áudio por síntese em `public/arena/som/`, a partir da matéria-prima: instrumentos, agendador com antecedência, reverberação por código, compressor e limitador. | AR-BASE-015, AR-MAPA-030 | som | som | nenhum arquivo de som no repositório; o motor roda ao vivo e fora do tempo real | `scripts/ouvir-arena.mjs` | G | a fazer |
+| AR-SOM-001 | Motor de áudio por síntese em `public/arena/som/`, a partir da matéria-prima: instrumentos, agendador com antecedência, reverberação por código, compressor e limitador. | AR-MAPA-030 | som | som | nenhum arquivo de som no repositório; o motor roda ao vivo e fora do tempo real | `scripts/ouvir-arena.mjs` | G | a fazer |
 | AR-SOM-002 | Começa desligado; liga com um clique; pausa com a aba escondida; lembra a escolha. | AR-SOM-001 | som | interface | sem clique, nenhum som; com a aba escondida, uso de CPU do áudio perto de zero | teste e medida | P | a fazer |
 | AR-SOM-003 | `scripts/ouvir-arena.mjs`: toca uma sequência fixa de lances sem tela, mede pico, volume médio, amostras cortadas, silêncio e centro do espectro, e grava o WAV quando pedido. | AR-SOM-001 | som | testes | o script sai com erro se o áudio cortar ou ficar mudo | execução do script | M | a fazer |
 | AR-SOM-004 | Volume confortável: pico até −3 dBFS e volume médio perto de −20 dBFS, em todos os estados. | AR-SOM-003 | som | som | nenhuma amostra cortada em 10 minutos de partida cheia | tabela de medidas | P | a fazer |
@@ -31,12 +31,12 @@ Liga o som com um clique. A música é calma quando o time está calmo, cresce q
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-SOM-005 | O tema da Arena, original: tom, modo, andamento, instrumentos e pelo menos quatro seções. | AR-SOM-001 | som | som | o ouvinte de sessão longa escuta 60 minutos e não aponta cansaço nem laço evidente | ficha do ouvinte e o WAV | G | a fazer |
-| AR-SOM-006 | Dois lados na música: o nosso tema e o do lado adversário, misturados conforme o lugar da câmera e o estado da partida. | AR-SOM-005 | som | som | levar a câmera de uma base à outra muda o clima sem tranco | gravação com o som | M | a fazer |
+| AR-SOM-005 | O tema da Arena, original: tom, modo, andamento, instrumentos e pelo menos quatro seções. | AR-SOM-001 | som | som | o ouvinte de sessão longa escuta 60 minutos e não aponta cansaço nem laço evidente | ficha do ouvinte e o WAV **(prova humana)** | G | a fazer |
+| AR-SOM-006 | Dois lados na música: o nosso tema e o do lado adversário, misturados conforme o lugar da câmera e o estado da partida. | AR-SOM-005 | som | som | levar a câmera de uma base à outra muda o clima sem tranco | gravação com o som **(prova humana)** | M | a fazer |
 | AR-SOM-007 | Trilha adaptativa em camadas: calmaria, marcha, confronto, Guardião e vitória. As camadas entram no compasso. | AR-SOM-005, AR-PART-001 | som | som | cinco estados reconhecíveis; nenhuma entrada fora do compasso | cinco WAVs e a medida das entradas | G | a fazer |
-| AR-SOM-008 | Dia e noite na música: a instrumentação muda com a hora do mapa. | AR-SOM-007, AR-PART-020 | som | som | meio-dia e meia-noite soam diferentes e são a mesma música | par de WAVs | P | a fazer |
+| AR-SOM-008 | Dia e noite na música: a instrumentação muda com a hora do mapa. | AR-SOM-007, AR-PART-020 | som | som | meio-dia e meia-noite soam diferentes e são a mesma música | par de WAVs **(prova humana)** | P | a fazer |
 | AR-SOM-009 | Mana baixa: a música afina, com menos camadas. | AR-SOM-007, AR-PART-018 | som | som | a mudança se ouve nas quatro faixas de mana | quatro WAVs curtos | P | a fazer |
-| AR-SOM-010 | Tema da vitória e tema da trégua. | AR-SOM-005, AR-PART-015, AR-PART-029 | som | som | os dois fins têm músicas que não se confundem | par de WAVs | M | a fazer |
+| AR-SOM-010 | Tema da vitória e tema da trégua. | AR-SOM-005, AR-PART-015, AR-PART-029 | som | som | os dois fins têm músicas que não se confundem | par de WAVs **(prova humana)** | M | a fazer |
 | AR-SOM-011 | A trilha da reprise: segue as marcas de corte do roteiro. | AR-SOM-007, AR-NARR-019 | som | reprise | as entradas caem nos cortes; o fecho coincide com o último quadro | gravação da reprise com o som | M | a fazer |
 
 ### Épico C · Os efeitos
@@ -54,9 +54,9 @@ Liga o som com um clique. A música é calma quando o time está calmo, cresce q
 |---|---|---|---|---|---|---|---|---|
 | AR-SOM-016 | `docs/arena/SOM.md`: a ficha da trilha e de cada motivo, e a tabela das medidas. | AR-SOM-005, AR-SOM-012 | som | acervo | cada motivo tem nome, lance, notas e a medida | leitura do documento | P | a fazer |
 | AR-SOM-017 | Um WAV de 60 s de cada estado, guardado fora do repositório, em `/hd/home/obra/iaorg-apoio/som/`. | AR-SOM-003 | som | som | os arquivos existem e nenhum está no git | `ls` da pasta e `git status` | P | a fazer |
-| AR-SOM-018 | Teste de reconhecimento: dez motivos tocados sem imagem. | AR-SOM-012 | som | som | o ouvinte acerta oito de dez depois de cinco minutos de uso | ficha com as respostas | P | a fazer |
+| AR-SOM-018 | Teste de reconhecimento: dez motivos tocados sem imagem. | AR-SOM-012 | som | som | o ouvinte acerta oito de dez depois de cinco minutos de uso | ficha com as respostas **(prova humana)** | P | a fazer |
 | AR-SOM-019 | Originalidade: nenhuma melodia, progressão característica ou timbre que seja assinatura de obra existente. O compositor escreve de onde veio cada ideia. | AR-SOM-005 | som | som | o parecer de originalidade está em `SOM.md`, tema por tema | leitura do parecer | P | a fazer |
-| AR-SOM-020 | Custo do áudio medido no aparelho fraco. | AR-SOM-014, AR-DESE-010 | som | desempenho | no modo leve o áudio fica dentro do orçamento de CPU escrito em `AR-DESE-009` | medida no aparelho fraco, registrada em `DESEMPENHO.md` | P | a fazer |
+| AR-SOM-020 | Custo do áudio medido no aparelho fraco. Fecha na vez do desempenho; não segura o voto do som. | AR-SOM-014, AR-DESE-010 | som | desempenho | no modo leve o áudio fica dentro do orçamento de CPU escrito em `AR-DESE-009` | medida no aparelho fraco, registrada em `DESEMPENHO.md` **(prova humana)** | P | a fazer |
 | AR-SOM-021 | Ninguém depende do som: tudo o que o som diz, a tela também diz. | AR-SOM-012, AR-HUD-008 | som | acesso | com o som desligado, nenhuma informação se perde | conferência lance a lance | P | a fazer |
 
 ## Riscos

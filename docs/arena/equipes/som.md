@@ -62,9 +62,9 @@ Votos cruzados: `desempenho` (`AR-SOM-020`), `interface` (`AR-SOM-002`), `acesso
 | # | Critério | 10 é | 7 é |
 |---|---|---|---|
 | 1 | Identidade | em dez segundos se reconhece o tema da Arena, e ele combina com o mapa | música bem feita, que serviria para qualquer cenário |
-| 2 | Não cansa | sessenta minutos sem laço evidente; seções, variação e respiro | agradável por dez minutos; depois se percebe a repetição |
+| 2 | Não cansa | em sessenta minutos gerados fora do tempo real, a medida não acha o mesmo trecho voltando igual além do limite que a equipe escreveu em `SOM.md` na primeira rodada; há pelo menos quatro seções, com variação e respiro. (prova humana pendente: o dono ouve na sessão privada) | agradável por dez minutos; depois se percebe a repetição |
 | 3 | Adaptação | os cinco estados se reconhecem e a passagem entre eles cai no compasso, sem tranco | os estados existem, mas a troca é brusca ou quase não se nota |
-| 4 | Motivos | de olhos fechados, o ouvinte acerta oito de dez lances depois de cinco minutos | os motivos existem, mas vários se confundem |
+| 4 | Motivos | os motivos se separam por medida (duração, altura e timbre: nenhum par com a mesma assinatura), e um agente sem contexto, lendo só a medida de cada som, liga oito de dez ao lance certo. (prova humana pendente: de olhos fechados, o dono acerta oito de dez) | os motivos existem, mas vários se confundem |
 | 5 | Mixagem | nenhuma amostra cortada; pico e volume médio dentro do alvo em todos os estados; nada embola | dentro do alvo na média, com picos perto do teto ou um estado muito mais alto |
 | 6 | Prioridade | os lances frequentes quase não se ouvem; a queda de torre e a suprema sempre se ouvem inteiras | numa partida cheia, um lance raro é cortado ou os frequentes incomodam |
 | 7 | Espaço | o som acompanha a posição na tela e a distância; os dois lados têm cor própria na música | há posição, mas sem distância; ou os dois lados soam iguais |

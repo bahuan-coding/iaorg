@@ -23,7 +23,7 @@ A **régua** é a lista de 8 a 12 critérios da equipe, cada um com o que vale 1
 - **Tudo original.** As convenções do gênero de arena de três rotas são livres. Nome, herói, item, criatura, mapa, frase, melodia ou termo de marca de jogo existente são proibidos.
 - Nada estratégico, nenhuma senha, chave, token ou dado pessoal em código, documento, foto ou resposta. O repositório é público.
 - Servidores já no ar (não suba outro na mesma porta, não derrube): **4173** serve a pasta de trabalho inteira. A Arena abre em `/arena.html`.
-- Fotos de trabalho fora do repositório, em `/hd/home/obra/iaorg-apoio/fotos/<equipe>/r<rodada>/`. A pasta temporária do sistema some quando o aplicativo reinicia.
+- Fotos de trabalho fora do repositório, em `/hd/home/obra/iaorg-apoio/fotos/<equipe>/r<rodada>/` (a equipe do mapa usa a pasta `arena`). A pasta temporária do sistema some quando o aplicativo reinicia.
 - Nada vai a público. O portão (`mundos/portao.json`) fica fechado; só o dono abre.
 
 ## 3. A direção de jogo
@@ -36,24 +36,27 @@ Fila indiana: **uma equipe por vez.** A ordem segue a da direção (o mapa; as u
 
 | Ordem | Equipe | Arquivo | Passo da direção | Entra depois de | Entrega para |
 |---|---|---|---|---|---|
+| 0 | `plataforma`, entrada curta: só `AR-PUBL-009` (a trava do portão) | [`plataforma.md`](plataforma.md) | 7 | — | todas: a montagem não publica a página antiga |
 | 1 | `mapa`, passagem 1 | [`mapa.md`](mapa.md) e [`mapa-voto.md`](mapa-voto.md) | 1 | — | todas |
-| 2 | `partida` | [`partida.md`](partida.md) | 2 | — (usa a planta do mapa, se já existir) | `mapa`, `unidades`, `interface`, `historia`, `reprise`, `som`, `dados` |
+| 2 | `partida` | [`partida.md`](partida.md) | 2 | a terceira rodada do mapa (usa a planta do mapa) | `mapa`, `unidades`, `interface`, `historia`, `reprise`, `som`, `dados` |
 | 3 | `mapa`, passagem 2 | [`mapa-voto.md`](mapa-voto.md) | 2 | `mapa` 1 aprovada e `partida` | `unidades`, `interface`, `reprise`, `som` |
 | 4 | `unidades` | [`unidades.md`](unidades.md) | 2 | `mapa` 2 e `partida` | `interface`, `reprise`, `mapa` 3 |
 | 5 | `interface` | [`interface.md`](interface.md) | 3 | `mapa` 2, `partida`, `unidades` | `reprise`, `acesso` |
-| 6 | `historia` | [`historia.md`](historia.md) | 4 | `partida` | `interface`, `campanha`, `reprise`, `som` |
+| 6 | `historia` | [`historia.md`](historia.md) | 4 | `partida` | `campanha`, `reprise`, `som` |
 | 7 | `campanha` | [`campanha.md`](campanha.md) | 4 | `partida`, `historia` | `reprise`, `plataforma`, `lancamento` |
 | 8 | `reprise` | [`reprise.md`](reprise.md) | 4 | `mapa` 2, `partida`, `unidades`, `interface`, `historia` | `som`, `plataforma`, `lancamento` |
 | 9 | `som` | [`som.md`](som.md) | 5 | `partida`, `historia`, `reprise` | `acesso` |
-| 10 | `dados` | [`dados.md`](dados.md) | 6 | `partida` | `interna`, `plataforma`, `privacidade` |
-| 11 | `interna` | [`interna.md`](interna.md) | 6 | `dados` | o dono, em privado |
-| 12 | `mapa`, passagem 3 | [`mapa-voto.md`](mapa-voto.md) | 7 | `unidades` | o voto geral |
-| 13 | `desempenho` | [`desempenho.md`](desempenho.md) | 7 | tudo o que se vê | o voto geral |
-| 14 | `privacidade` | [`privacidade.md`](privacidade.md) | 7 | `dados`, `interna` | `plataforma`, o voto geral |
-| 15 | `testes` | [`testes.md`](testes.md) | 7 | as regras e a tela | todas |
-| 16 | `acervo` | [`acervo.md`](acervo.md) | 7 | todas | todas |
-| 17 | `plataforma` | [`plataforma.md`](plataforma.md) | 7 | `reprise`, `privacidade` | o dono, na prévia privada |
-| 18 | voto geral e sessão com o dono | [`../roadmap/22-lancamento.md`](../roadmap/22-lancamento.md) | 7 | todas as de cima | o dono decide |
+| 10 | `dados` | [`dados.md`](dados.md) | 6 | `partida` | `interna`, `plataforma`, `privacidade`, a segunda passagem |
+| 11 | segunda passagem de `partida`, `unidades`, `reprise`, `interface` e `campanha`, uma por vez, nesta ordem | cada uma no seu arquivo | 6 | `dados` | o que só fecha com os dados e com a reprise: a fase 05, a fase 09, a linha do tempo e a câmera do diretor na tela (`AR-HUD-005`, `010` a `013`, `016` a `020`, `026`), o ao vivo na reprise (`AR-NARR-012`), os objetivos como partidas (`AR-CAMP-012`, `013`, `016`, `017`, `019`, `021`, `022`) |
+| 12 | `interna` | [`interna.md`](interna.md) | 6 | `dados` | o dono, em privado |
+| 13 | `mapa`, passagem 3 | [`mapa-voto.md`](mapa-voto.md) | 7 | `unidades` | o voto geral |
+| 14 | `desempenho` | [`desempenho.md`](desempenho.md) | 7 | tudo o que se vê | o voto geral |
+| 15 | `privacidade` | [`privacidade.md`](privacidade.md) | 7 | `dados`, `interna` | `plataforma`, o voto geral |
+| 16 | `testes` | [`testes.md`](testes.md) | 7 | as regras e a tela | todas |
+| 17 | `acervo` | [`acervo.md`](acervo.md) | 7 | todas | todas |
+| 18 | `plataforma` | [`plataforma.md`](plataforma.md) | 7 | `reprise`, `privacidade` | o dono, na prévia privada |
+| 19 | `privacidade`, segunda passagem: `AR-PRIV-004`, `017`, `018`, `020`, `021`, `022`, `029` e `030` | [`privacidade.md`](privacidade.md) | 7 | `plataforma`, `testes` | o voto geral |
+| 20 | voto geral e sessão com o dono | [`../roadmap/22-lancamento.md`](../roadmap/22-lancamento.md) | 7 | todas as de cima | o dono decide |
 | depois | `acesso`, `biblioteca`, `lancamento`, `multiempresa`, `editor` | cada um no seu arquivo | depois do dono | a decisão do dono | o mundo |
 
 Medir e atacar não esperam a vez: a cada equipe que fecha, uma coleta mede as quatro cenas de desempenho e o atacante de privacidade tenta o que tiver superfície pública. Isso é coleta e auditoria, não uma equipe nova na fila.
@@ -84,7 +87,7 @@ Medir e atacar não esperam a vez: a cada equipe que fecha, uma coleta mede as q
 | `editor` | `public/arena/vestes/**`; `public/arena/editor/**`; `scripts/validar-veste.mjs`; `scripts/criar-veste.mjs`; `docs/arena/EDITOR.md` |
 | `acesso` | `public/arena/acesso/**`; `public/arena/idiomas/**`; `scripts/test-idiomas.mjs`; `docs/arena/ACESSIBILIDADE.md` |
 | `lancamento` | `docs/arena/lancamento/**` |
-| direção de jogo | `docs/arena/DIRECAO.md` (só por ordem do dono); `docs/arena/ROADMAP.md`; `docs/arena/roadmap/**`; `docs/arena/equipes/**`; `docs/arena/INTERFACES.md`; `docs/arena/votos/**`; `docs/chegada/RETOMAR.md`; `docs/chegada/ROTEIRO.md`; `docs/rpg/**` (só os ponteiros); `server/index.js`; `server/engine.js`; `scripts/mundo-dev.mjs`; `scripts/foto-mundo.mjs`; `package.json`; `package-lock.json`; `public/worlds/**` (só a limpeza dos itens `AR-BASE-017` e `AR-BASE-026`); o git |
+| direção de jogo | `docs/arena/DIRECAO.md` (só por ordem do dono); `docs/arena/ROADMAP.md`; `docs/arena/roadmap/**`; `docs/arena/equipes/**`; `docs/arena/INTERFACES.md`; `docs/arena/votos/**`; `docs/arena/termos-proibidos.txt`; `docs/chegada/RETOMAR.md`; `docs/chegada/ROTEIRO.md`; `docs/rpg/**` (só os ponteiros); `server/index.js`; `server/engine.js`; `scripts/mundo-dev.mjs`; `scripts/foto-mundo.mjs`; `package.json`; `package-lock.json`; `public/worlds/**` (só a limpeza dos itens `AR-BASE-017` e `AR-BASE-026`); o git |
 
 Três regras completam a tabela:
 
@@ -111,16 +114,22 @@ Antes de disparar qualquer equipe, a direção confere o ritmo de uso da conta, 
 
 ## 7. O protocolo do voto
 
-1. **Pré-voto de quem construiu.** Ao fim de cada entrega, os próprios papéis votam na régua. Com mediana abaixo de 9,5, a rodada termina ali: o pré-voto é gravado, com as três correções, e a mesma equipe refaz, sem gastar o júri. Com 9,5 ou mais, a direção chama o júri. O pré-voto serve de triagem. **Nunca aprova nada sozinho.**
+1. **Pré-voto de quem construiu.** Ao fim de cada entrega, os próprios papéis votam na régua. Com mediana abaixo de 9,5, a rodada termina ali: o pré-voto é gravado, com as três correções, e a mesma equipe refaz, sem gastar o júri. Com 9,5 ou mais, a direção chama o júri. O pré-voto serve de triagem. **Nunca aprova nada sozinho.** O pré-voto usa a mesma régua, o mesmo modelo de arquivo e a mesma conta do júri: notas de meio em meio ponto e nota de cada papel pela média dos critérios, com a trava. Na terceira rodada seguida com pré-voto abaixo de 9,5, a direção chama o júri assim mesmo, para um olhar de fora, e aplica a seção 8, item 6: pré-voto reprovado conta como reprovação.
 2. **O júri recebe só os caminhos:** os arquivos, as fotos da última rodada, as medidas, os testes e a régua. Não recebe a conversa nem o pré-voto.
 3. **Cada olho confere por conta própria:** abre as fotos, tira as suas, roda os testes, mede. **Nota sem prova não vale.**
 4. **Cada olho dá uma nota a cada critério da régua**, de 0 a 10, de meio em meio ponto, com o caminho da prova e uma frase do que viu.
 5. **A nota do olho** é a média das notas dos critérios, arredondada para baixo em meio ponto. Trava: se algum critério ficou abaixo de 9, a nota do olho é a nota desse critério. Um defeito visível não se esconde na média.
 6. **A nota da equipe** é a mediana das quatro notas (a média das duas do meio). **Passa com 9,5 ou mais e nenhum voto abaixo de 9.**
-7. **Votos cruzados:** quando o roadmap diz que um item é votado por outro júri (desempenho, privacidade, acesso…), a direção chama esse júri só para esses itens, com os critérios da régua dele que se aplicam. O item só fecha com os dois aprovados.
-8. **Todo voto é gravado** em `docs/arena/votos/<equipe>-rodada-<n>.md`, no modelo de [`../votos/_modelo.md`](../votos/_modelo.md), dizendo quem votou: quem construiu (pré-voto) ou o júri. Só com o voto do júri aprovado a direção grava no git e marca "feito" no roadmap, com o caminho do voto. O primeiro registro que existe é [`../votos/mapa-rodada-1.md`](../votos/mapa-rodada-1.md): um pré-voto de 8,25, que não passou.
+7. **Votos cruzados:** o júri da própria equipe vota sempre a entrega inteira, pela régua da equipe. A coluna 'Vota' do roadmap diz, item a item, que júri fecha o item; quando é outro (desempenho, privacidade, acesso…), a direção chama esse júri só para esses itens, com os critérios da régua dele que se aplicam. O item só fecha com os dois aprovados.
+8. **Todo voto é gravado** em `docs/arena/votos/<equipe>-rodada-<n>.md`, no modelo de [`../votos/_modelo.md`](../votos/_modelo.md), dizendo quem votou: quem construiu (pré-voto) ou o júri. Só com o voto do júri aprovado a direção grava no git e marca "feito" no roadmap, com o caminho do voto. Os registros que existem são os três pré-votos do mapa: 8,25, 8,8 e 9,15. Nenhum passou.
 9. **O júri nunca corrige.** Quem corrigiu não vota aquilo.
 10. **A régua não muda no meio de uma rodada.** Só a direção muda a régua, por escrito, entre rodadas.
+11. **Prova de máquina e prova humana.** O júri é feito de agentes. Um agente não ouve, não segura um celular e não usa leitor de tela de verdade; e ninguém de fora vê nada antes do dono. Por isso:
+    - "Pessoa de fora", "espectador que nunca viu" e "quem não construiu" são sempre um agente novo, sem contexto, que recebe só a tela (foto, quadros da gravação, texto) e responde por escrito. A ficha diz que foi um agente.
+    - O que só um ouvido humano ou um aparelho de verdade confere leva, na coluna "Prova" do roadmap, a marca **(prova humana)**. Antes da sessão com o dono, o item vira "feito" com a prova de máquina escrita na própria linha, ganha a marca "prova humana pendente" e entra na lista "Para o dono conferir" do voto. Se o dono, ou quem ele indicar, conferir e reprovar, o item volta para "em obra".
+    - Nenhum olho escreve que ouviu, que testou num aparelho ou que usou uma ferramenta que não usou. Nota dada assim é nota sem prova: não vale.
+    - A lista "Para o dono conferir" de todos os votos é o roteiro da sessão privada (`AR-INTE-027`).
+    - O que o júri de agentes pode atestar: medida, foto, quadros de gravação, saída de teste, leitura de código, emulação e a resposta escrita de um agente sem contexto. O que não pode: o que se ouve, o que se sente com um aparelho de verdade na mão, o uso de um leitor de tela de verdade e a reação de uma pessoa de verdade. Isso é prova do dono ou de pessoa indicada por ele, registrada com data e a frase dele; nunca é escrita por um agente.
 
 A escala é a mesma para todos:
 

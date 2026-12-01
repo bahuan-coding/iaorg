@@ -35,7 +35,7 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 <a id="mapa"></a>
 ## Mapa
 
-**A história.** Seis mundos foram feitos em 30/11/2026. O dono reprovou a versão pública e disse que só um mapa prestava: a Arena das Três Rotas. Pediu mais detalhe e tudo reprogramado. A Arena deixou de ser um cenário ao fundo do escritório e virou o jogo inteiro, na tela inteira. O dono autorizou baixar três pacotes de modelos de licença livre. A equipe do mapa começou a construir em 01/12/2026, às 00h46. A primeira entrega, por volta de 01h30, não passou no primeiro voto: 8,25, contra o mínimo de 9,5.
+**A história.** Seis mundos foram feitos em 30/11/2026. O dono reprovou a versão pública e disse que só um mapa prestava: a Arena das Três Rotas. Pediu mais detalhe e tudo reprogramado. A Arena deixou de ser um cenário ao fundo do escritório e virou o jogo inteiro, na tela inteira. O dono autorizou baixar três pacotes de modelos de licença livre. A equipe do mapa começou a construir em 01/12/2026, às 00h46. A primeira entrega, por volta de 01h30, não passou no primeiro voto: 8,25, contra o mínimo de 9,5. A segunda (02h41) e a terceira (05h20) também não: 8,8 e 9,15, todas no pré-voto de quem construiu. O júri ainda não foi chamado.
 
 | O que existe | Onde |
 |---|---|
@@ -49,7 +49,11 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 | A lista de crítica de arte e o que as fotos de 30/11 mostraram | `docs/mundos/DIRECAO-DE-ARTE.md` |
 | O motor novo, em obra | `public/arena.html` e `public/arena/` |
 | A câmera de fotos da Arena | `scripts/foto-arena.mjs` |
+| A planta como dados: rotas, torres, quartéis, travessias, covas | `public/arena/planta.js` |
 | O primeiro voto do mapa, de quem construiu: 8,25, não passou; as medidas e as três correções pedidas | `docs/arena/votos/mapa-rodada-1.md` |
+| O segundo pré-voto do mapa: 8,8, não passou; as medidas e as três correções pedidas | `docs/arena/votos/mapa-rodada-2.md` |
+| O terceiro pré-voto do mapa: 9,15 (9,0 pela conta de `equipes/LEIA.md`), não passou; a régua critério a critério, as medidas em placa de vídeo e as três correções pedidas | `docs/arena/votos/mapa-rodada-3.md` |
+| A contagem das travessias do rio na planta | `docs/arena/observacoes/mapa/2026-12-01-direcao-travessias.md` |
 | A câmera de fotos antiga, de onde a nova partiu | `scripts/foto-mundo.mjs` |
 | As vestes e as plantas da comunidade (bem depois) | `docs/arena/roadmap/20-editor-e-comunidade.md` e `docs/arena/equipes/editor.md` |
 | Os três pacotes de modelos, fora do repositório | `/hd/home/obra/iaorg-apoio/kaykit/` |
@@ -102,6 +106,7 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 | "Seu jeito vira o mundo": o desenho original e a fase | `docs/mundos/SEU-JEITO.md` e `docs/arena/roadmap/05-seu-jeito-vira-o-mundo.md` |
 | Regras de experiência e nível, pela metade (o teste falha em 7 verificações) | `public/rpg.js`, `server/rpg.js`, `scripts/test-rpg.mjs` |
 | A classe pelo tipo de commit | `public/arquetipos.js` |
+| A planta como dados: rotas, torres, quartéis, travessias, covas | `public/arena/planta.js` |
 
 | O que vai nascer | Onde | Quem cria |
 |---|---|---|
@@ -218,7 +223,7 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 <a id="desempenho"></a>
 ## Desempenho
 
-**A história.** Os mundos antigos tinham um orçamento por mundo. O site reprovado baixava 6,2 MB até o primeiro mundo, contra uma meta de 2,5 MB. Para a Arena, o pedido do mapa fixou o orçamento do modo leve e a regra de que o modo pesado nunca liga sozinho. Ainda não há medida nem aparelho fraco de referência.
+**A história.** Os mundos antigos tinham um orçamento por mundo. O site reprovado baixava 6,2 MB até o primeiro mundo, contra uma meta de 2,5 MB. Para a Arena, o pedido do mapa fixou o orçamento do modo leve e a regra de que o modo pesado nunca liga sozinho. As medidas do mapa estão nos três votos; ainda não há aparelho fraco de referência.
 
 | O que existe | Onde |
 |---|---|
@@ -419,6 +424,8 @@ Guardar o que foi reprovado evita repetir. A cada rodada de voto reprovada, a eq
 | Os outros cinco mundos como produto | 30/11/2026, pelo dono | só a Arena prestava | `docs/chegada/RETOMAR.md`; as fotos em `docs/chegada/fotos/`; a crítica de arte em `docs/mundos/DIRECAO-DE-ARTE.md` |
 | Quinze equipes disparadas ao mesmo tempo | 30/11/2026, 21h25 a 21h32 | o ritmo de uso subiu depressa demais e todas foram paradas no meio, deixando arquivos pela metade; desde então, uma equipe por vez | `docs/chegada/RETOMAR.md`; `docs/arena/roadmap/00-a-espinha-que-ja-existe.md`, épico B |
 | A primeira entrega do mapa novo | 01/12/2026, cerca de 01h30, no voto dos quatro papéis que construíram (mediana 8,25) | a mata do nosso lado repete o mesmo modelo de árvore; o relevo quase não aparece na câmera inclinada; grama saturada, sombras em faixas e um pico de triângulos ao refazer a sombra | `docs/arena/votos/mapa-rodada-1.md`; fotos `final-…` em `/hd/home/obra/iaorg-apoio/fotos/arena/` |
+| A segunda rodada do mapa | 01/12/2026, 02h41, no pré-voto dos quatro papéis que construíram (mediana 8,8) | a mata do lado adversário ainda era o cone recolorido; o celular em pé mostrava o mapa em só 45% da altura; o fim de tarde escuro e marrom e os degraus da selva invisíveis de longe. Correções pedidas: a mata do lado adversário, o celular em pé, a luz do fim de tarde e o relevo de longe | `docs/arena/votos/mapa-rodada-2.md`; fotos `r2-final-…` em `/hd/home/obra/iaorg-apoio/fotos/arena/` |
+| A terceira rodada do mapa | 01/12/2026, 05h20, no pré-voto dos quatro papéis que construíram (mediana 9,15; 9,0 pela conta de `equipes/LEIA.md`) | a mata do lado adversário rala nos blocos internos; o fim de tarde sem contraluz e a noite sem brasa; a tropa de distância média pesada. Correções pedidas: mata do lado adversário mais densa e passagem gradual no rio; luz do fim de tarde e da noite; tropa de distância média | `docs/arena/votos/mapa-rodada-3.md`; fotos `r3-final-…` em `/hd/home/obra/iaorg-apoio/fotos/arena/` |
 | Dar por "no ar" a versão interna sem conferir | visto em 01/12/2026 | os contêineres estavam de pé, mas o aplicativo não respondia | `docs/arena/observacoes/interna/2026-12-01-direcao-conteiner-sem-saude.md` |
 
 ---

@@ -24,7 +24,7 @@ Três vestes nossas (por exemplo, uma de inverno, uma de deserto e uma noturna) 
 |---|---|---|---|---|---|---|---|---|
 | AR-EDIT-001 | A veste: um arquivo que troca paleta, estandartes, vegetação, objetos e clima, sem tocar na planta nem nas regras. | AR-MAPA-029, AR-MAPA-033 | editor | mapa | com qualquer veste válida, as contagens da planta e os lances são idênticos | teste que compara a partida com e sem veste | G | a fazer |
 | AR-EDIT-002 | O formato da veste escrito (`docs/arena/EDITOR.md`) e três vestes de exemplo nossas. | AR-EDIT-001 | editor | mapa | as três passam na régua do mapa nos critérios de leitura e de dois lados | nove fotos de cada veste | M | a fazer |
-| AR-EDIT-003 | Validador de veste (`scripts/validar-veste.mjs`): orçamento, distinção dos dois lados em tons de cinza, licenças e termos proibidos. | AR-EDIT-002, AR-TEST-014, AR-TEST-016 | editor | testes | uma veste que apaga a diferença entre os lados é recusada, com o motivo | saída do validador com três vestes ruins | M | a fazer |
+| AR-EDIT-003 | Validador de veste (`scripts/validar-veste.mjs`): orçamento, distinção dos dois lados em tons de cinza, licenças e termos proibidos. | AR-EDIT-002, AR-TEST-014, AR-TEST-016, AR-DOCS-024 | editor | testes | uma veste que apaga a diferença entre os lados é recusada, com o motivo | saída do validador com três vestes ruins | M | a fazer |
 
 ### Épico B · O editor
 
@@ -38,9 +38,9 @@ Três vestes nossas (por exemplo, uma de inverno, uma de deserto e uma noturna) 
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-EDIT-007 | Contrato de planta: três rotas, rio, duas bases e selva; medidas mínimas; o que pode e o que não pode variar. | AR-MAPA-007 | editor | mapa | a planta atual passa no contrato sem exceção | teste da planta atual | M | a fazer |
-| AR-EDIT-008 | Validador de planta: cada rota liga as duas bases, as travessias existem, os dois lados têm o mesmo número de construções. | AR-EDIT-007 | editor | partida | uma planta com rota interrompida é recusada | saída do validador com três plantas ruins | M | a fazer |
-| AR-EDIT-009 | Um mapa só, por enquanto: a decisão registrada, para ninguém propor outro gênero de mundo antes de a direção mudar. | — | direção | — | a regra está no guia de contribuição da Arena | leitura do guia | P | a fazer |
+| AR-EDIT-007 | Contrato de planta: três rotas, rio, duas bases e selva; medidas mínimas; o que pode e o que não pode variar. | AR-MAPA-007, AR-POS-021 | editor | mapa | a planta atual passa no contrato sem exceção | teste da planta atual | M | a fazer |
+| AR-EDIT-008 | Validador de planta: cada rota liga as duas bases, as travessias existem, os dois lados têm o mesmo número de construções. | AR-EDIT-007, AR-POS-021 | editor | partida | uma planta com rota interrompida é recusada | saída do validador com três plantas ruins | M | a fazer |
+| AR-EDIT-009 | Um mapa só, por enquanto: a decisão registrada, para ninguém propor outro gênero de mundo antes de a direção mudar. | — | direção | — | a regra está no diário da fase 20 e entra no guia com `AR-DOCS-018` | leitura do guia | P | a fazer |
 
 ### Épico D · A comunidade
 

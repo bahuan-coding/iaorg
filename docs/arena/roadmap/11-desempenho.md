@@ -13,7 +13,7 @@ Abre no celular de entrada e a partida cheia roda lisa. Abre no computador de jo
 ## Estado em 01/12/2026
 
 - Orçamento do mapa pedido à equipe do mapa: até 600 chamadas de desenho e 600 mil triângulos no modo leve, com o mapa inteiro na tela.
-- Primeira medida do mapa novo, registrada no voto da rodada 1 (Chrome sem tela, renderização por software): modo leve, 158 chamadas e 596 mil triângulos, só 1% abaixo do teto de triângulos; no quadro que refaz a sombra, 252 chamadas e 1,10 milhão de triângulos, acima do teto; modo pesado, 265 e 1,34 milhão; carrega em cerca de 5,5 s. Nada foi medido em placa de vídeo nem em aparelho de verdade.
+- Primeira medida do mapa novo, registrada no voto da rodada 1 (Chrome sem tela, renderização por software): modo leve, 158 chamadas e 596 mil triângulos, só 1% abaixo do teto de triângulos; no quadro que refaz a sombra, 252 chamadas e 1,10 milhão de triângulos, acima do teto; modo pesado, 265 e 1,34 milhão; carrega em cerca de 5,5 s. Na rodada 3 (05h20): 237 chamadas e 481 mil triângulos no mapa inteiro, com 20% de folga; 248 quadros por segundo numa placa dedicada e 73 na integrada. Ainda nada em celular de verdade.
 - Metas antigas que continuam valendo como alvo (`docs/rpg/COMITE.md`, head 8): primeiro quadro em até 3 s numa conexão 4G e até 2,5 MB baixados até a primeira imagem útil.
 - Medida antiga, do site reprovado: 6,2 MB até o primeiro mundo (registrada em `docs/chegada/RETOMAR.md`).
 - A pasta `public/assets/kaykit/`, que já está no repositório, soma 7,8 MB: 3,5 MB de personagens, 3,7 MB de animações e o resto de móveis e itens do escritório.
@@ -37,18 +37,18 @@ Abre no celular de entrada e a partida cheia roda lisa. Abre no computador de jo
 | AR-DESE-005 | Orçamento do modo leve com a partida cheia (mapa, elenco e interface juntos): os tetos de chamadas de desenho e de triângulos, decididos com medida. | AR-DESE-002, AR-UNID-015 | desempenho | desempenho | os tetos estão escritos e a cena "partida cheia" fica dentro deles | saída da medida | M | a fazer |
 | AR-DESE-006 | Orçamento do modo pesado, próprio, e a garantia de que ele nunca liga sozinho. | AR-DESE-002, AR-MAPA-024 | desempenho | desempenho | sem `?modo=pesado` e sem o botão, nenhum recurso do pesado é carregado | medida de rede e leitura do código | P | a fazer |
 | AR-DESE-007 | Peso de rede: até 2,5 MB baixados e até 3 s numa conexão 4G até a primeira imagem útil. | AR-DESE-017 | desempenho | desempenho | os dois números medidos com a rede limitada | saída da medida com a rede limitada | G | a fazer |
-| AR-DESE-008 | Orçamento de memória no celular, decidido com medida. | AR-DESE-010 | desempenho | desempenho | dez minutos de partida cheia sem a aba ser recarregada pelo sistema | registro do teste no aparelho | M | a fazer |
+| AR-DESE-008 | Orçamento de memória no celular, decidido com medida. | AR-DESE-010 | desempenho | desempenho | dez minutos de partida cheia sem a aba ser recarregada pelo sistema | registro do teste no aparelho **(prova humana)** | M | a fazer |
 | AR-DESE-009 | Orçamento de tempo por quadro para cada parte: regras, elenco, interface e som. | AR-DESE-001 | desempenho | desempenho | a soma cabe em 33 ms no aparelho fraco; cada equipe sabe o seu teto | tabela por parte | M | a fazer |
 
 ### Épico C · O aparelho fraco
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-DESE-010 | Aparelho fraco de referência: um celular de entrada de verdade, escolhido com o dono, e a emulação equivalente (processador quatro vezes mais lento) como prova mínima. | — | desempenho | desempenho | o aparelho e a configuração da emulação estão escritos em `DESEMPENHO.md` | registro no documento | P | a fazer |
-| AR-DESE-011 | Trinta quadros por segundo estáveis no aparelho fraco, no modo leve, com a partida cheia. | AR-DESE-005, AR-DESE-010 | desempenho | desempenho | mediana de 30 ou mais e o pior 1% acima de 20 | saída da medida no aparelho | G | a fazer |
+| AR-DESE-010 | Aparelho fraco de referência: um celular de entrada de verdade, escolhido com o dono, e a emulação equivalente (processador quatro vezes mais lento) como prova mínima. | — | desempenho | desempenho | o aparelho e a configuração da emulação estão escritos em `DESEMPENHO.md` | registro no documento **(prova humana)** | P | a fazer |
+| AR-DESE-011 | Trinta quadros por segundo estáveis no aparelho fraco, no modo leve, com a partida cheia. | AR-DESE-005, AR-DESE-010 | desempenho | desempenho | mediana de 30 ou mais e o pior 1% acima de 20 | saída da medida no aparelho **(prova humana)** | G | a fazer |
 | AR-DESE-012 | Redução automática dentro do modo leve: se cair abaixo de 24 quadros por 5 s, diminui a densidade de pixels, a vegetação e as partículas. Nunca sobe sozinho para o pesado. | AR-DESE-011 | desempenho + mapa | desempenho | forçar a lentidão aciona a redução em até 6 s; a leitura das rotas se mantém | par de fotos e registro | M | a fazer |
-| AR-DESE-013 | Bateria e calor: dez minutos no celular, com o consumo anotado. | AR-DESE-010 | desempenho | desempenho | o consumo está registrado e comparado com um vídeo comum de mesma duração | registro do teste | P | a fazer |
-| AR-DESE-014 | Matriz de navegadores: os três motores principais no computador e no celular. | AR-DESE-001 | desempenho | desempenho | cada combinação tem uma linha: funciona, funciona com ressalva ou não funciona | tabela da matriz | M | a fazer |
+| AR-DESE-013 | Bateria e calor: dez minutos no celular, com o consumo anotado. | AR-DESE-010 | desempenho | desempenho | o consumo está registrado e comparado com um vídeo comum de mesma duração | registro do teste **(prova humana)** | P | a fazer |
+| AR-DESE-014 | Matriz de navegadores: os três motores principais no computador e no celular. | AR-DESE-001 | desempenho | desempenho | cada combinação tem uma linha: funciona, funciona com ressalva ou não funciona | tabela da matriz **(prova humana)** | M | a fazer |
 
 ### Épico D · O aparelho forte
 
@@ -73,7 +73,7 @@ Abre no celular de entrada e a partida cheia roda lisa. Abre no computador de jo
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-DESE-023 | Guarda de orçamento (`scripts/orcamento-arena.mjs`): falha se passar do teto de chamadas, de triângulos ou de bytes. | AR-DESE-005, AR-DESE-007 | desempenho | testes | um commit de teste que estoura o teto é barrado | saída do guarda com o commit de teste | M | a fazer |
-| AR-DESE-024 | Relatório de antes e depois a cada equipe que fecha. | AR-DESE-004 | desempenho | desempenho | cada voto de equipe traz as quatro cenas medidas antes e depois | os relatórios anexados aos votos | P | a fazer |
+| AR-DESE-024 | Rotina: regra permanente, que não vira "feito". Relatório de antes e depois a cada equipe que fecha. | AR-DESE-004 | desempenho | desempenho | cada voto de equipe traz as quatro cenas medidas antes e depois | os relatórios anexados aos votos | P | a fazer |
 
 ## Riscos
 

@@ -29,7 +29,7 @@ Assistindo, ele aplaude e vê os fogos; marca um ponto no mapa; manda o endereç
 | AR-INTR-005 | A torcida visível: quantos estão assistindo agora, em faixas (poucos, dezenas, centenas), sem identificar ninguém. | AR-DADO-025 | interface + dados | privacidade | nenhum número exato e nenhum identificador de espectador sai | teste em `scripts/test-arena-servidor.mjs` | P | a fazer |
 | AR-INTR-006 | Reações fixas, sem texto: além do aplauso, mais duas reações de lista, com o mesmo limite. | AR-INTR-002 | interface + dados | interface | só as reações da lista são aceitas; o resto é recusado com 400 | teste em `scripts/test-arena-servidor.mjs` | P | a fazer |
 | AR-INTR-007 | Tocar em objetos do mapa (o sino da base, um lampião): efeito curto e só local. | AR-MAPA-029 | interface | interface | o toque não gera nenhuma chamada de rede nem lance | teste de rede | P | a fazer |
-| AR-INTR-008 | Sem conversa pública e sem texto livre de espectador: decisão escrita, com o motivo (moderação e privacidade). | — | direção | privacidade | a decisão está em `docs/arena/PRIVACIDADE.md` e nenhum campo de texto existe na tela pública | busca por campos de texto na página | P | a fazer |
+| AR-INTR-008 | Sem conversa pública e sem texto livre de espectador: decisão escrita, com o motivo (moderação e privacidade). | — | direção | privacidade | a decisão está em `docs/arena/PRIVACIDADE.md` e nenhum campo de texto existe na tela pública | a decisão está no diário da fase 09 e entra em `docs/arena/PRIVACIDADE.md` com `AR-PRIV-001` | P | a fazer |
 
 ### Épico B · Quem trabalha
 
@@ -37,10 +37,10 @@ Assistindo, ele aplaude e vê os fogos; marca um ponto no mapa; manda o endereç
 |---|---|---|---|---|---|---|---|---|
 | AR-INTR-009 | Gestos do herói pelo comando da estação: comemorar, acenar, pensar e forjar. | AR-JEIT-016 | dados + unidades | dados | o gesto aparece para todos em até 2 s e não altera o balão de atividade | teste e foto | P | a fazer |
 | AR-INTR-010 | Chamar o time para o Guardião: um comando acende um sinal sobre a cova e, na interna, avisa quem está com a estação ligada. | AR-PART-016, AR-UNID-026 | dados + unidades | partida | só funciona com o Guardião presente; um chamado por pessoa a cada 10 minutos | teste em `scripts/test-arena-servidor.mjs` | M | a fazer |
-| AR-INTR-011 | Comemorar a queda de uma torre: o time recebe o momento, na interna, de forma discreta, e pode responder com um gesto. | AR-UNID-023, AR-INTR-009 | dados + interface | interface | o aviso não rouba o foco de quem está trabalhando | foto do aviso | P | a fazer |
+| AR-INTR-011 | Comemorar a queda de uma torre: o time recebe o momento, na interna, de forma discreta, e pode responder com um gesto. | AR-UNID-023, AR-INTR-009 | dados + interface | interface | o aviso não abre janela, não toca som e não tira o foco do teclado | teste automatizado do foco | P | a fazer |
 | AR-INTR-012 | "Minha estação" ligada à Arena: ligar, pausar, escolher o nível e escolher aparecer ou não, vendo o próprio herói. | AR-INTE-013 | interna | privacidade | pausar tira o herói do mapa na hora; "não aparecer na vitrine" some com ele da pública | teste e par de fotos | M | a fazer |
 | AR-INTR-013 | "Minhas partidas": a pessoa vê a própria história, e só ela. | AR-JEIT-013, AR-CAMP-002 | interface | privacidade | outra pessoa não consegue abrir a página de alguém | teste de acesso | M | a fazer |
-| AR-INTR-014 | Nunca pedir atenção: nenhuma interação interrompe, bloqueia ou notifica quem trabalha sem a pessoa ter pedido. | — | direção | dados | nenhum hook escreve na saída nem atrasa a sessão; nenhuma notificação parte da Arena por padrão | leitura do código e teste do hook | P | a fazer |
+| AR-INTR-014 | Rotina: regra permanente, que não vira "feito". Nunca pedir atenção: nenhuma interação interrompe, bloqueia ou notifica quem trabalha sem a pessoa ter pedido. | — | direção | dados | nenhum hook escreve na saída nem atrasa a sessão; nenhuma notificação parte da Arena por padrão | leitura do código e teste do hook | P | a fazer |
 
 ### Épico C · A segurança das interações
 
@@ -54,7 +54,7 @@ Assistindo, ele aplaude e vê os fogos; marca um ponto no mapa; manda o endereç
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-INTR-018 | No telão, um código QR para abrir no celular e aplaudir. O código é gerado na página, sem serviço de fora. | AR-HUD-013, AR-INTR-002 | interface | interface | o código abre a página certa e nenhuma chamada sai para terceiros | teste de rede e leitura do código com um celular | P | a fazer |
+| AR-INTR-018 | No telão, um código QR para abrir no celular e aplaudir. O código é gerado na página, sem serviço de fora. | AR-HUD-013, AR-INTR-002 | interface | interface | o código abre a página certa e nenhuma chamada sai para terceiros | teste de rede e leitura do código com um celular **(prova humana)** | P | a fazer |
 | AR-INTR-019 | Controle do telão pelo celular do dono, na interna: trocar de câmera e pausar num momento. | AR-HUD-013, AR-INTE-013 | interface + dados | privacidade | só quem tem sessão de dono ou administrador controla | teste de acesso | M | a fazer |
 
 ## Riscos

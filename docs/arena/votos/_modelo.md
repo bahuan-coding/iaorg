@@ -49,6 +49,14 @@ Em ordem de ganho. Cada uma ligada a um critério e a uma prova.
 |---|---|---|---|
 | | | | |
 
+## Para o dono conferir (prova humana)
+
+O que só um ouvido humano ou um aparelho de verdade confere ([`../equipes/LEIA.md`](../equipes/LEIA.md), seção 7, item 11). Esta lista entra no roteiro da sessão privada (`AR-INTE-027`).
+
+| Item | O que falta ouvir ou testar | A prova de máquina que ficou no lugar |
+|---|---|---|
+| | | |
+
 ## Para o roadmap
 
 - Itens que passam a "feito": …

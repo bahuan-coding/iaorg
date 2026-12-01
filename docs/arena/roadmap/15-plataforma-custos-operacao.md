@@ -12,7 +12,7 @@ Um passo a passo de uma página para publicar, voltar atrás e fechar o portão.
 
 ## Estado em 01/12/2026
 
-- Publicação por Git funcionando: o ramo vai para `origin` (o repositório do projeto base) e para `bahuan` (o fork de onde o site público é montado). Os dois estão no commit `4455725`.
+- Publicação por Git funcionando: o ramo vai para `origin` (o repositório do projeto base) e para o fork (de onde o site público é montado). Os dois estão no commit `4455725`.
 - O site público só é montado de novo quando muda algo que ele usa (regra no `mundos/netlify.toml`, gravada em `238504f`).
 - Custos escritos em três versões (`docs/chegada/CUSTOS.md`, preços lidos em 30/11/2026). Três pontos ficaram "a confirmar": os limites do plano do Netlify da conta, a volta dos planos econômicos do servidor e o preço do domínio.
 - Não existe vigia de nada da Arena. O estado da interna só foi descoberto hoje, medindo à mão (`AR-INTE-001`).
@@ -24,11 +24,11 @@ Um passo a passo de uma página para publicar, voltar atrás e fechar o portão.
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-PLAT-001 | Dois remotos: toda gravação vai para `origin` e para `bahuan`. | — | direção | plataforma | os dois remotos apontam para o mesmo commit depois de cada envio | `git branch -r -v`; em 01/12 os dois estavam em `4455725` | P | feito |
-| AR-PLAT-002 | O site público só é montado quando muda algo que ele usa; commit só de documento não gasta montagem. | — | plataforma | plataforma | um commit só em `docs/` não dispara montagem | commit `238504f`; `mundos/netlify.toml` | P | feito |
-| AR-PLAT-003 | Nunca publicar de uma montagem local: um arquivo de ambiente local pode entrar no pacote e mudar o comportamento. | — | plataforma | privacidade | não existe comando de publicação local nos scripts nem na documentação | busca nos scripts e nos documentos | P | a fazer |
+| AR-PLAT-001 | Rotina: regra permanente, que não vira "feito". Dois remotos: toda gravação vai para `origin` e para o fork. | — | direção | plataforma | os dois remotos apontam para o mesmo commit depois de cada envio | `git branch -r -v`; em 01/12 os dois estavam em `4455725` | P | em obra |
+| AR-PLAT-002 | Mesmo aceite de `AR-BASE-009`: fecham juntos. O site público só é montado quando muda algo que ele usa; commit só de documento não gasta montagem. | — | plataforma | plataforma | um commit só em `docs/` não dispara montagem | commit `238504f`; `mundos/netlify.toml` | P | feito |
+| AR-PLAT-003 | Rotina: regra permanente, que não vira "feito". Nunca publicar de uma montagem local: um arquivo de ambiente local pode entrar no pacote e mudar o comportamento. | — | plataforma | privacidade | não existe comando de publicação local nos scripts nem na documentação | busca nos scripts e nos documentos | P | a fazer |
 | AR-PLAT-004 | Um comando que confere antes de enviar: sintaxe, testes, orçamento, vazamento e estado do portão. | AR-TEST-021 | testes | plataforma | o comando sai com erro se qualquer guarda falhar e diz qual | execução com um defeito plantado | M | a fazer |
-| AR-PLAT-005 | Regra de ramo e de commit da Arena: um ramo, um commit por etapa, só com os arquivos da etapa, e a mensagem diz o item do roadmap. | — | direção | plataforma | os commits da Arena citam o código do item | leitura do `git log` | P | a fazer |
+| AR-PLAT-005 | Rotina: regra permanente, que não vira "feito". Regra de ramo e de commit da Arena: um ramo, um commit por etapa, só com os arquivos da etapa, e a mensagem diz o item do roadmap. | — | direção | plataforma | os commits da Arena citam o código do item | leitura do `git log` | P | a fazer |
 
 ### Épico B · Vigia
 
@@ -53,11 +53,11 @@ Um passo a passo de uma página para publicar, voltar atrás e fechar o portão.
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-PLAT-015 | A conta do mês em três versões: enxuta, sempre no ar para o time, aberta ao mundo. | — | plataforma | plataforma | cada número tem a fonte e a data em que foi lido | commit `238504f`; `docs/chegada/CUSTOS.md` | P | feito |
+| AR-PLAT-015 | Mesmo aceite de `AR-BASE-012`: fecham juntos. A conta do mês em três versões: enxuta, sempre no ar para o time, aberta ao mundo. | — | plataforma | plataforma | cada número tem a fonte e a data em que foi lido | commit `238504f`; `docs/chegada/CUSTOS.md` | P | feito |
 | AR-PLAT-016 | Confirmar o que ficou "a confirmar": os limites do plano de hospedagem da conta, os planos econômicos do servidor e o preço do domínio. | AR-PLAT-015 | plataforma | plataforma | os três pontos têm resposta com fonte e data, ou seguem marcados | `docs/chegada/CUSTOS.md` atualizado | P | a fazer |
 | AR-PLAT-017 | Custo por mil espectadores, medido com a ponte e o cache. | AR-DESE-020 | plataforma | plataforma | o número sai de um teste de carga, não de estimativa | relatório do teste | M | a fazer |
 | AR-PLAT-018 | Teto de gasto e alarme, antes de qualquer lançamento. | AR-PLAT-017 | plataforma | dono | o teto está configurado na plataforma e o alarme foi testado | foto da configuração e o ensaio do alarme | P | a fazer |
-| AR-PLAT-019 | O custo de construir: o gasto de tokens de cada equipe anotado no fechamento. | — | direção | plataforma | cada voto de equipe traz o gasto da equipe | os registros de voto | P | a fazer |
+| AR-PLAT-019 | Rotina: regra permanente, que não vira "feito". O custo de construir: o gasto de tokens de cada equipe anotado no fechamento. | — | direção | plataforma | cada voto de equipe traz o gasto da equipe | os registros de voto | P | a fazer |
 
 ### Épico E · Operação
 
@@ -65,7 +65,7 @@ Um passo a passo de uma página para publicar, voltar atrás e fechar o portão.
 |---|---|---|---|---|---|---|---|---|
 | AR-PLAT-020 | Passo a passo (`docs/arena/OPERACAO.md`): publicar, voltar atrás, fechar o portão, trocar o token da ponte e restaurar a interna. | AR-PUBL-004, AR-INTE-005 | plataforma | plataforma | uma pessoa que nunca fez segue cada passo e chega ao fim | ficha de quem seguiu | M | a fazer |
 | AR-PLAT-021 | A versão no ar à vista: a página diz o commit de que foi montada. | AR-PUBL-006 | plataforma | plataforma | o commit mostrado é o do ramo publicado | foto e comparação com o `git log` | P | a fazer |
-| AR-PLAT-022 | Gravações antigas seguem tocando quando as regras mudam: a gravação leva a versão das regras. | AR-PART-003, AR-DADO-024 | partida | reprise | uma gravação da versão anterior toca igual depois de uma mudança de regra | teste com duas versões | M | a fazer |
+| AR-PLAT-022 | Gravações antigas seguem tocando quando as regras mudam: a gravação leva a versão das regras. | AR-PART-003 | partida | reprise | uma gravação da versão anterior toca igual depois de uma mudança de regra | teste com duas versões | M | a fazer |
 | AR-PLAT-023 | Trocar a hospedagem do site para uma que não cobre tráfego, no lançamento mundial (a versão 3 dos custos). Decisão do dono. | AR-PLAT-017 | plataforma | dono | a decisão está registrada; se sim, a troca foi ensaiada num endereço de teste | registro e ensaio | M | a fazer |
 | AR-PLAT-024 | A pública não depende da interna: com a interna desligada, o site segue de pé. | AR-PUBL-017 | plataforma | plataforma | desligar a interna por uma hora não gera erro para quem visita | registro do teste | P | a fazer |
 

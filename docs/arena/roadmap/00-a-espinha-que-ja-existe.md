@@ -12,7 +12,7 @@ Nada na tela. Vê um `git status` limpo e esta página: uma lista curta do que e
 
 ## Estado em 01/12/2026 (conferido entre 00h48 e 01h06)
 
-- Ramo `feat/mundos-e-estacao-ao-vivo`, 24 commits à frente da `main` e nenhum atrás. Os dois remotos (`origin` e `bahuan`) estão no commit `4455725`.
+- Ramo `feat/mundos-e-estacao-ao-vivo`, 24 commits à frente da `main` e nenhum atrás. Os dois remotos (`origin` e o fork) estão no commit `4455725`.
 - Testes rodados na pasta de trabalho: `station` passa; os sete antigos (`access`, `customer`, `routines`, `whatsapp-ads`, `social-images`, `economy`, `workbench`) passam; `vitrine` falha em 2 conferências e `rpg` falha em 7, por causa dos arquivos pela metade.
 - Site público: responde 200 com a página vazia "Em obras" (252 bytes). Portão fechado.
 - Versão interna: os três contêineres estão de pé, mas o aplicativo não responde (ver `AR-INTE-001`).
@@ -43,12 +43,12 @@ Estes arquivos foram escritos por equipes paradas no meio. Nenhum foi gravado no
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-BASE-013 | `server/station.js`, `server/vitrine.js`, `plugins/iaorg/hooks/estacao.mjs` e `public/assinatura.js`: assinatura do pedido, gesto, subagentes em paralelo, aplauso, limite do diário. Matéria-prima de `AR-DADO-004`. | — | dados | privacidade | os três testes da estação passam e nada novo vaza | `test-station`, `test-vitrine`, `test-assinatura` | M | a fazer |
-| AR-BASE-014 | `public/rpg.js`, `server/rpg.js` e `scripts/test-rpg.mjs`: experiência e nível. Matéria-prima de `AR-PART-037`. | — | partida | partida | o teste passa inteiro (hoje falha em 7 verificações) | `scripts/test-rpg.mjs` | M | a fazer |
-| AR-BASE-015 | `public/som/motor.js` e `public/som/teoria.js`: motor de áudio por síntese. Matéria-prima de `AR-SOM-001`. | — | som | som | o que servir migra para `public/arena/som/`; o resto sai | medidas de `scripts/ouvir-arena.mjs` | P | a fazer |
-| AR-BASE-016 | `public/narrativa/index.js`: importa oito arquivos de voz que não existem, por isso não carrega. Matéria-prima de `AR-NARR-008`. | — | historia | historia | as funções de nome, classe e concordância migram testadas | `scripts/test-narrador.mjs` | P | a fazer |
+| AR-BASE-013 | `server/station.js`, `server/vitrine.js`, `plugins/iaorg/hooks/estacao.mjs` e `public/assinatura.js`: assinatura do pedido, gesto, subagentes em paralelo, aplauso, limite do diário. Matéria-prima de `AR-DADO-004`. | AR-DADO-004, AR-DADO-005 | dados | privacidade | os três testes da estação passam e nada novo vaza | `test-station`, `test-vitrine`, `test-assinatura` | M | a fazer |
+| AR-BASE-014 | `public/rpg.js`, `server/rpg.js` e `scripts/test-rpg.mjs`: experiência e nível. Matéria-prima de `AR-PART-037`. | AR-PART-037 | partida | partida | o teste passa inteiro (hoje falha em 7 verificações) | `scripts/test-rpg.mjs` | M | a fazer |
+| AR-BASE-015 | `public/som/motor.js` e `public/som/teoria.js`: motor de áudio por síntese. Matéria-prima de `AR-SOM-001`. | AR-SOM-001 | som | som | o que servir migra para `public/arena/som/`; o resto sai | medidas de `scripts/ouvir-arena.mjs` | P | a fazer |
+| AR-BASE-016 | `public/narrativa/index.js`: importa oito arquivos de voz que não existem, por isso não carrega. Matéria-prima de `AR-NARR-008`. | AR-NARR-008 | historia | historia | as funções de nome, classe e concordância migram testadas | `scripts/test-narrador.mjs` | P | a fazer |
 | AR-BASE-017 | `public/worlds/kit.js`, `ilhas-de-artilharia.js` e `posto-orbital.js` com mudanças de equipes canceladas. Guardar o remendo fora do repositório e voltar os três ao último commit. | — | direção | — | `git status` não lista mais os três; o remendo existe na pasta de apoio | arquivo `.patch` em `/hd/home/obra/iaorg-apoio/` e `git status` | P | a fazer |
-| AR-BASE-018 | `docker-compose.interna.yml` e `scripts/interna.sh`: a instância interna subiu com eles. Matéria-prima de `AR-INTE-001` a `AR-INTE-006`. | — | interna | interna | a instância responde e fica saudável | ver fase 13 | M | a fazer |
+| AR-BASE-018 | `docker-compose.interna.yml` e `scripts/interna.sh`: a instância interna subiu com eles. Matéria-prima de `AR-INTE-001` a `AR-INTE-006`. | AR-INTE-007 | interna | interna | a instância responde e fica saudável | `git log` dos dois arquivos | M | a fazer |
 
 ### Épico C · O que morreu com a direção nova
 
@@ -60,13 +60,13 @@ Estes arquivos foram escritos por equipes paradas no meio. Nenhum foi gravado no
 | AR-BASE-022 | Segunda rodada de direção de arte nos seis mundos. | — | direção | — | não é disparada | `DIRECAO.md` | M | cancelado |
 | AR-BASE-023 | O comitê de dez heads de `docs/rpg/COMITE.md`. Substituído pelos sete heads com equipe de quatro; a escala de 0 a 10 continua valendo. | — | direção | — | os votos novos seguem `equipes/LEIA.md` | `DIRECAO.md`, seção "As equipes e o voto" | P | cancelado |
 | AR-BASE-024 | Publicar uma primeira versão para cumprir prazo. | — | direção | — | nada vai a público antes de o dono ver e aprovar | `mundos/portao.json` | P | cancelado |
-| AR-BASE-025 | A mensagem de convite ao autor do projeto base para ler o ramo. Suspensa; só sai com o "pode enviar" do dono. | — | dono | — | nenhuma mensagem é enviada sem aprovação | registro em `docs/chegada/RETOMAR.md` | P | cancelado |
+| AR-BASE-025 | O rascunho antigo do convite ao autor do projeto base. Cancelado: a conversa nova é `AR-BIBL-005`. | — | dono | — | nenhuma mensagem é enviada sem aprovação | registro em `docs/chegada/RETOMAR.md` | P | cancelado |
 
 ### Épico D · Limpeza e base para as equipes
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-BASE-026 | Tirar do registro dos mundos a linha da Biblioteca Arcana, que aponta para um arquivo que não existe. | AR-BASE-021 | direção | — | o seletor de `/mundo.html` não oferece mundo que não carrega | foto do seletor; `node --check public/worlds/index.js` | P | a fazer |
+| AR-BASE-026 | Tirar do registro dos mundos a linha da Biblioteca Arcana, que aponta para um arquivo que não existe. | — | direção | — | o seletor de `/mundo.html` não oferece mundo que não carrega | foto do seletor; `node --check public/worlds/index.js` | P | a fazer |
 | AR-BASE-027 | Servidores de desenvolvimento no ar: porta 4173 (pasta de trabalho) e 4174 (motor antigo parado). | — | direção | — | as duas portas respondem 200; `/arena.html` abre na 4173 | conferido em 01/12 com `curl` | P | feito |
 | AR-BASE-028 | Pasta de apoio fora do repositório, com as fotos de trabalho por equipe. | — | direção | — | `/hd/home/obra/iaorg-apoio/fotos/<equipe>/` existe e nenhuma foto grande entra no git | `ls` da pasta | P | feito |
 | AR-BASE-029 | Pastas do roadmap vivo: `docs/arena/votos/`, `docs/arena/observacoes/` e `docs/arena/fotos/`. | — | direção | — | as três existem e o primeiro voto usa o modelo | `ls docs/arena/` | P | em obra |

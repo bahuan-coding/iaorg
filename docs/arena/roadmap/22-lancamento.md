@@ -22,7 +22,7 @@ A nossa história real, em três minutos de filme, aberta para quem quiser assis
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-LANC-001 | A rodada geral de voto: todos os júris votam o conjunto, cada olho num agente separado. É o passo 7 da ordem da direção. | AR-MAPA-037, AR-UNID-032, AR-PART-044, AR-HUD-026, AR-NARR-027, AR-SOM-018, AR-DADO-038, AR-DESE-011, AR-PRIV-013 | direção | mapa + partida + historia + interface + som + desempenho + privacidade | em todos os sete júris, mediana 9,5 ou mais e nenhum voto abaixo de 9 | `docs/arena/votos/geral-rodada-<n>.md` | G | a fazer |
+| AR-LANC-001 | A rodada geral de voto: todos os júris votam o conjunto, cada olho num agente separado. É o passo 7 da ordem da direção. | AR-MAPA-037, AR-UNID-032, AR-PART-044, AR-HUD-026, AR-NARR-027, AR-SOM-018, AR-DADO-038, AR-DESE-011, AR-PRIV-013, AR-CAMP-010, AR-CAMP-022, AR-JEIT-018, AR-INTR-011, AR-INTR-016 | direção | mapa + partida + historia + interface + som + desempenho + privacidade | em todos os sete júris, mediana 9,5 ou mais e nenhum voto abaixo de 9 | `docs/arena/votos/geral-rodada-<n>.md` | G | a fazer |
 | AR-LANC-002 | O dono vê a versão pública na prévia privada, depois de ter visto a interna. | AR-INTE-027, AR-PUBL-005 | direção | dono | o dono viu a prévia e disse o que aprova e o que não aprova | registro da sessão, com data e as frases dele | P | a fazer |
 | AR-LANC-003 | A decisão de lançar: o dono diz quando, para quem e com que texto. | AR-LANC-002, AR-PUBL-002 | dono | — | a decisão está registrada, com data | registro | P | a fazer |
 
@@ -41,7 +41,7 @@ A nossa história real, em três minutos de filme, aberta para quem quiser assis
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-LANC-009 | A ordem: o dono; o autor do projeto base; um círculo pequeno escolhido pelo dono, na prévia privada; as comunidades de desenvolvedores do Brasil; o mundo, em inglês. | AR-LANC-003 | dono | — | cada passo só começa depois de o anterior fechar e de o dono dizer "segue" | registro de cada passo | P | a fazer |
-| AR-LANC-010 | Nenhuma mensagem sai sem o OK do dono para aquela mensagem: destinatário, assunto e texto inteiro mostrados antes. | AR-LANC-009 | direção | dono | toda mensagem enviada tem a aprovação registrada | registro das aprovações | P | a fazer |
+| AR-LANC-010 | Rotina: regra permanente, que não vira "feito". Nenhuma mensagem sai sem o OK do dono para aquela mensagem: destinatário, assunto e texto inteiro mostrados antes. | AR-LANC-009 | direção | dono | toda mensagem enviada tem a aprovação registrada | registro das aprovações | P | a fazer |
 | AR-LANC-011 | Roteiro de demonstração ao vivo, de cinco minutos. | AR-LANC-004 | lancamento | historia | o roteiro foi ensaiado três vezes sem estourar o tempo | registro dos três ensaios | P | a fazer |
 | AR-LANC-012 | "Cole o seu repositório" pronto no dia: é o que faz a pessoa ficar. | AR-BIBL-016 | lancamento + biblioteca | biblioteca | cem repositórios públicos sorteados: nenhum quebra a página | relatório dos cem | M | a fazer |
 | AR-LANC-013 | Repositórios conhecidos de código aberto como demonstração, só com dados públicos. | AR-LANC-012, AR-PRIV-012 | lancamento | privacidade | cada demonstração usa só a API pública e não afirma nada sobre o projeto alheio além do histórico | relatório de rede e leitura dos textos | P | a fazer |
@@ -51,8 +51,8 @@ A nossa história real, em três minutos de filme, aberta para quem quiser assis
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-LANC-014 | Ensaio geral: carga simulada de cinco mil espectadores, com o custo previsto e o plano de volta. | AR-DESE-020, AR-PLAT-018 | lancamento + plataforma | plataforma | a página responde durante todo o ensaio e o custo fica dentro do previsto | relatório do ensaio | M | a fazer |
-| AR-LANC-015 | Plantão das primeiras 48 horas: quem olha o quê e o que fazer em cada alarme. | AR-PLAT-020 | lancamento | plataforma | cada alarme da lista tem dono e ação | a escala e o passo a passo | P | a fazer |
-| AR-LANC-016 | O fechamento de emergência do portão testado na véspera. | AR-PUBL-004 | plataforma | privacidade | do commit à página vazia em menos de 5 minutos, na véspera | registro com os horários | P | a fazer |
+| AR-LANC-015 | As primeiras 48 horas: o que a vigia olha sozinha, o que avisa o dono e o que fazer em cada alarme. | AR-PLAT-020 | lancamento | plataforma | cada alarme da lista tem dono e ação | a escala e o passo a passo | P | a fazer |
+| AR-LANC-016 | O fechamento de emergência do portão testado na véspera. | AR-PUBL-004 | plataforma | privacidade | do commit à página vazia em menos de 5 minutos, na véspera; o ensaio é num site de teste, nunca no endereço público | registro com os horários | P | a fazer |
 | AR-LANC-017 | As medidas do lançamento, sem rastreador de terceiros: visitas, tempo assistindo e repositórios colados, só em números agregados. | AR-PUBL-025 | lancamento + plataforma | privacidade | nenhum dado por pessoa é guardado | relatório de rede e leitura do que é guardado | M | a fazer |
 
 ### Épico E · Depois do dia
@@ -60,7 +60,7 @@ A nossa história real, em três minutos de filme, aberta para quem quiser assis
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-LANC-018 | O retorno das pessoas guardado em fichas de observação, por tópico. | AR-LANC-009 | lancamento | acervo | cada retorno relevante vira ficha com o que se viu e o que subir | as fichas | P | a fazer |
-| AR-LANC-019 | Corrigir em 72 horas o que o retorno apontar de mais grave, com o voto do júri do tópico. | AR-LANC-018 | lancamento | acervo | as três correções de maior ganho estão no ar e votadas | os votos das correções | M | a fazer |
+| AR-LANC-019 | Corrigir primeiro o que o retorno apontar de mais grave, com o voto do júri do tópico. | AR-LANC-018 | lancamento | acervo | a correção de maior ganho está no ar e votada; se for vazamento, o portão fecha antes (`AR-PRIV-030`) | os votos das correções | M | a fazer |
 | AR-LANC-020 | O lançamento vira um capítulo da nossa história. | AR-LANC-009, AR-CAMP-007 | campanha | campanha | o capítulo existe, com os marcos e as datas de verdade | a gravação e a tabela de marcos | P | a fazer |
 
 ## Riscos

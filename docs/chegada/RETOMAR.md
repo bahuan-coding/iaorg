@@ -1,5 +1,15 @@
 # Retomar daqui
 
+## Estado em 01/12/2026, 06h28 (vale por cima do resto deste arquivo)
+
+- O jogo agora é a Arena. A direção está em [`../arena/DIRECAO.md`](../arena/DIRECAO.md); o roadmap vivo, com o estado de cada item e a fila, em [`../arena/ROADMAP.md`](../arena/ROADMAP.md); as equipes e o voto, em [`../arena/equipes/LEIA.md`](../arena/equipes/LEIA.md).
+- O mapa novo teve três rodadas, gravadas como "em obra" (`2c9596f` e `d866bdd`): pré-votos de 8,25, 8,8 e 9,15, contra 9,5. Nenhuma passou. **O próximo passo do mapa é chamar o júri** (`equipes/LEIA.md`, seção 7, item 1).
+- A fila: antes de tudo, uma entrada curta da `plataforma` fecha `AR-PUBL-009` (a trava do portão); depois, a `partida`.
+- A auditoria independente de 01/12/2026 ([`../arena/AUDITORIA-2026-12-01.md`](../arena/AUDITORIA-2026-12-01.md)) deu VOLTA, nota 7,4. O conserto está em [`../arena/AUDITORIA-2026-12-01-conserto.md`](../arena/AUDITORIA-2026-12-01-conserto.md), à espera da segunda auditoria.
+- O portão segue fechado.
+
+O resto deste arquivo é o estado de 30/11/2026, 21h35, guardado como histórico.
+
 Estado em 30/11/2026, 21h35. Quem abrir esta sessão em outra conta lê este arquivo e continua, sem perguntar.
 
 ## Onde está tudo

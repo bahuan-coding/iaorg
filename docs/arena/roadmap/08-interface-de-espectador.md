@@ -39,8 +39,8 @@ A tela que ele conhece de quase 12 mil horas: relógio e placar em cima, minimap
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-HUD-007 | Minimapa final: rotas, torres de pé e caídas, heróis, ondas, Guardião e marcas. O clique leva; arrastar move a câmera. | AR-MAPA-029, AR-MAPA-007 | interface | interface | o veterano diz, só pelo minimapa, onde está a ação | cinco fotos do minimapa com a pergunta respondida | M | a fazer |
-| AR-HUD-008 | Registro de eventos no canto: as últimas linhas do narrador, com ícone do tipo de lance; rolável. | AR-NARR-003 | interface | interface | lances frequentes não empurram os raros para fora em menos de 5 s | foto numa partida cheia | P | a fazer |
-| AR-HUD-009 | Os anúncios do narrador no centro do topo, sem tapar a ação. | AR-NARR-004 | interface | interface | o anúncio nunca cobre o herói ou a torre de que fala | três fotos | P | a fazer |
+| AR-HUD-008 | Registro de eventos no canto: as últimas linhas do narrador, com ícone do tipo de lance; rolável. Enquanto o narrador não existir, mostra o nome do lance; a frase do narrador entra quando `historia/` existir. | AR-PART-001 | interface | interface | lances frequentes não empurram os raros para fora em menos de 5 s | foto numa partida cheia | P | a fazer |
+| AR-HUD-009 | Os anúncios do narrador no centro do topo, sem tapar a ação. Enquanto o narrador não existir, mostra o nome do lance; a frase do narrador entra quando `historia/` existir. | AR-PART-001 | interface | interface | o anúncio nunca cobre o herói ou a torre de que fala | três fotos | P | a fazer |
 
 ### Épico D · A linha do tempo
 
@@ -56,7 +56,7 @@ A tela que ele conhece de quase 12 mil horas: relógio e placar em cima, minimap
 | AR-HUD-012 | Alternar entre câmera livre e diretor, com indicação clara de quem está no controle. | AR-NARR-015 | interface | interface | em qualquer momento o espectador sabe se a câmera é dele ou do diretor | foto dos dois estados | P | a fazer |
 | AR-HUD-013 | Modo telão (`?telao=1`): sem controles, diretor ligado, letras maiores. | AR-HUD-012 | interface | interface | a foto 1920×1080 reduzida a um quarto ainda deixa ler relógio e placar | foto original e reduzida | M | a fazer |
 | AR-HUD-014 | Celular em pé (390×844), com o dedo: pinça, arrastar, tocar no herói; os painéis viram gavetas. | AR-HUD-004, AR-HUD-007 | interface | interface | pelo menos 60% da tela fica livre para o mapa; todo alvo de toque tem 44 px ou mais | fotos no celular e medida dos alvos | G | a fazer |
-| AR-HUD-015 | Celular deitado e tablet. | AR-HUD-014 | interface | interface | girar o aparelho não perde o herói seguido nem o instante da reprise | par de fotos | P | a fazer |
+| AR-HUD-015 | Celular deitado (844×390) e tablet (1024×768): os painéis se rearranjam. | AR-HUD-014 | interface | interface | girar o aparelho não perde o herói seguido nem o instante da reprise; nas duas telas, 60% ou mais livre para o mapa | par de fotos | P | a fazer |
 | AR-HUD-016 | Tela cheia e atalhos de teclado, com uma ajuda em `?`. | AR-HUD-012 | interface | acesso | tudo o que o mouse faz, o teclado faz | lista de atalhos conferida um a um | M | a fazer |
 | AR-HUD-017 | Controles de som (botão e volume), de modo (leve e pesado) e de movimento reduzido. | AR-SOM-002, AR-MAPA-024 | interface | interface | a escolha fica guardada e vale na visita seguinte | teste de recarregar a página | P | a fazer |
 

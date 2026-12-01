@@ -59,14 +59,14 @@ Este júri é chamado em votos cruzados por quase todas as equipes: sempre que u
 | # | Critério | 10 é | 7 é |
 |---|---|---|---|
 | 1 | Medida que se repete | duas execuções da mesma cena diferem menos de 5%; qualquer pessoa repete com um comando | repete na máquina de quem mediu; em outra, varia |
-| 2 | O aparelho fraco | no celular de entrada de verdade, modo leve, partida cheia: mediana de 30 quadros ou mais e o pior 1% acima de 20 | 30 na média, com quedas visíveis nos picos; ou só provado por emulação |
+| 2 | O aparelho fraco | no celular de entrada de verdade, modo leve, partida cheia: mediana de 30 quadros ou mais e o pior 1% acima de 20; enquanto o aparelho de `AR-DESE-010` não existir, vale a emulação quatro vezes mais lenta com a mesma meta, e o critério fica marcado 'aparelho pendente' | 30 na média, com quedas visíveis nos picos |
 | 3 | Orçamento do leve | a partida cheia fica dentro dos tetos escritos, com folga | fica no limite, ou estoura numa das quatro cenas |
 | 4 | O modo pesado | a diferença se vê lado a lado e ele nunca liga sozinho; 60 quadros em 1440p numa placa dedicada | é mais bonito, mas a diferença é pequena, ou cai de 60 |
 | 5 | A primeira visita | até 2,5 MB e até 3 s em 4G até a primeira imagem útil, medidos na página montada | perto da meta, com até 50% a mais em um dos dois |
 | 6 | Sem vazamento | oito horas de telão e a memória fica a até 10% da primeira hora | estável por uma hora; o teste longo não foi feito ou cresce devagar |
 | 7 | Reduzir sem estragar | quando os quadros caem, a redução entra em até 6 s e as rotas continuam se lendo | a redução entra, mas a foto depois dela perde a leitura de um lado ou de uma rota |
 | 8 | Muitos espectadores | mil pessoas assistindo custam quase o mesmo que uma, provado com teste de carga | o desenho permite, mas o teste não foi feito no tamanho |
-| 9 | Navegadores | a matriz dos três motores, no computador e no celular, está preenchida com medida | preenchida para um motor; os outros "devem funcionar" |
+| 9 | Navegadores | a matriz dos três motores está preenchida com medida no computador; no celular, fica marcada 'aparelho pendente' até a sessão com o dono | preenchida para um motor; os outros "devem funcionar" |
 | 10 | O guarda | um estouro plantado de chamadas, de triângulos ou de bytes é barrado antes de ser gravado | o guarda existe, mas só avisa |
 | 11 | Diagnóstico que serve | cada pedido a outra equipe diz o arquivo, a mudança e o ganho medido | os pedidos dizem "otimizar" sem dizer o quê nem quanto |
 

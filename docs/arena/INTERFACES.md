@@ -36,7 +36,7 @@ Regra de ouro: **a partida não sabe desenhar e o desenho não sabe regra.** A p
 
 ## 2. Eventos de trabalho (o que entra)
 
-São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. Cada evento chega num envelope:
+São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. **O envelope abaixo é proposta (a confirmar): hoje não existe.** O que a vitrine entrega hoje (`server/vitrine.js`, função `eventoPublico`) é `{ tipo: 'estacao', id, ev }`, `{ tipo: 'agente', id, status }`, `{ tipo: 'evento', id, ev }`, `{ tipo: 'aplauso', total, n }` e `{ tipo: 'atualizar' }`: sem `seq`, sem `em`, sem `projeto`, e com `id` no lugar de `quem`. O envelope proposto:
 
 ```js
 { seq: 412, em: 1764558000000, quem: 'v1a2b3c4d5e', projeto: 'p7f3a', ev: { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm' } } }
@@ -103,7 +103,24 @@ export const REGRAS                       // a tabela pública das regras (vira 
 
 ## 4. O motor e o encaixe dos módulos (a confirmar)
 
-O motor é construído pela equipe do mapa. Em 01/12/2026 a página já expõe um objeto `window.__arena` (em `public/arena/main.js`); o que ele oferece ainda não foi conferido contra esta proposta. A proposta de encaixe, que a equipe confirma no item `AR-MAPA-029`:
+O motor é construído pela equipe do mapa. Em 01/12/2026 a página já expõe um objeto `window.__arena` (em `public/arena/main.js`); a tabela abaixo compara o que ele oferece com esta proposta. A proposta de encaixe, que a equipe confirma no item `AR-MAPA-029`:
+
+**O que existe em 01/12/2026 (commit `d866bdd`)**
+
+| O contrato diz | No código | É o quê |
+|---|---|---|
+| `window.__arena` com a cena | `__arena.cena` | existe |
+| a câmera | `__arena.camera` é o objeto de `criarCamera`; a câmera do Three é `__arena.camera.cam` | existe, com outro formato |
+| a planta | não está em `__arena`; é o módulo `public/arena/planta.js` (`ROTAS`, `TORRES`, `QUARTEIS`, `VAUS`, `PONTES`, `PEDRAS`, `COVAS`, `NUCLEO`, `FONTE`, `ACAMPAMENTOS`, `TRILHAS`) | existe, em outro lugar |
+| `alturaEm(x, z)` | `__arena.terreno.altura(x, z)` | existe, com outro nome |
+| o relógio | não há; o tempo da partida é `__arena.sim.estado.tempo` e a hora do dia é `__arena.luz.estado.hora` | proposta |
+| a qualidade (`leve` ou `pesado`) | `__arena.pesado`, verdadeiro ou falso | existe, com outro nome |
+| `aoQuadro(fn)` | não existe | proposta |
+| `aoLance(fn)` | não existe; o simulador guarda uma lista `__arena.sim.eventos`, com outros nomes (`onda`, `tropa_caiu`, `torre_caiu`) | proposta |
+| `instalar(arena)` e carga por `import()` | não existe; `main.js` importa tudo de forma fixa | proposta |
+| (não cita) | `__arena.pronto`, `erro`, `info`, `contar()`, `sim`, `renderer`, `luz`, `terreno`, `lod`. O script de foto depende de `pronto`, `erro`, `info` e `contar` | existe e falta no contrato |
+
+A proposta:
 
 - A página expõe `window.__arena` com: a cena, a câmera, a planta (rotas, torres, quartéis, travessias, covas, bases, com coordenadas), `alturaEm(x, z)`, o relógio, a qualidade (`leve` ou `pesado`), `aoQuadro(fn)` e `aoLance(fn)`.
 - Cada pasta de equipe tem um `index.js` que exporta `instalar(arena)` e devolve `{ descartar() }`.
@@ -112,21 +129,24 @@ O motor é construído pela equipe do mapa. Em 01/12/2026 a página já expõe u
 
 ## 5. Parâmetros da página
 
-Já existem na página, feitos pela equipe do mapa: `?hora=` (força a hora do dia), `?cam=x,z,zoom` (câmera para a foto), `?modo=pesado` e `?adiantar=` (adianta a simulação em segundos, para a foto).
+Já existem na página, feitos pela equipe do mapa: `?hora=` (força a hora do dia), `?cam=x,z,zoom` (câmera para a foto), `?modo=pesado`, `?adiantar=` (adianta a simulação em segundos, para a foto), `?foto` (qualquer valor: esconde as dicas) e `?info=1` (contadores na tela).
 
-Propostos para as próximas equipes (**a confirmar**): `?fonte=simulada|gravada|vitrine|interna`, `?partida=<arquivo de gravação>`, `?t=<segundos>` (instante), `?pausa=1`, `?telao=1`, `?foto=1` (esconde a interface) e `?foto=2` (mostra), `?seguir=<código opaco>`, `?medidor=1`.
+Propostos para as próximas equipes (**a confirmar**): `?fonte=simulada|gravada|vitrine|interna`, `?partida=<arquivo de gravação>`, `?t=<segundos>` (instante), `?pausa=1`, `?telao=1`, `?foto=1` (esconde a interface) e `?foto=2` (mostra) (hoje `?foto` já existe com outro sentido: a equipe do mapa ajusta quando a interface chegar), `?seguir=<código opaco>`, `?medidor=1`.
+
+A hora do dia hoje é a de Brasília, fixa em `luz.js`. O fuso da empresa é o item `AR-PART-036`.
 
 ## 6. Pública e interna
 
 | Dado | Fonte pública | Fonte interna |
 |---|---|---|
-| quem | código opaco e classe (ou primeiro nome, se o dono escolher) | nome |
+| quem | código opaco e classe (o primeiro nome só sai se o dono ligar a opção **e** a própria pessoa aceitar; sem o aceite dela, sai a classe) | nome |
 | projeto | número da rota, sem nome | nome do repositório, no nível `detalhe` |
 | commit | tipo e tamanho | também o assunto, no nível `detalhe` |
 | objetivo | progresso; título só se o dono escrever um texto público | título real e marcos |
 | assinatura do pedido | energia, escala, intenção, rajada | também foco e runas, no nível `detalhe` |
 | mana | faixa (cheia, meia, baixa, vazia) | fração |
 | texto do pedido, conteúdo de arquivo, saída de comando, caminho | nunca | nunca |
+| o que a vitrine já entrega hoje e ainda não tem decisão | nome da empresa, pessoa ou agente, ligado ou não, estado, cor, aparência, classe com o significado, nível, total de aplausos: cada um entra na lista do que pode ou sai da rota (`AR-PRIV-001`) | — |
 
 A lista do que pode sair é a única regra: o que não está nela não sai. O saneamento continua sendo o de `server/vitrine.js`.
 

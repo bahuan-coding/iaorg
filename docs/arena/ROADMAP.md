@@ -1,12 +1,12 @@
 # IAORG Arena: o roadmap vivo
 
-A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento mundial, e ao que vem depois. Escrito em 01/12/2026, por ordem do dono do produto (01/12/2026, 00h35): "um roadmap aí muito gigantesco… termine a definição dos times". O estado de cada item foi conferido no repositório entre 00h48 e 01h56 daquele dia.
+A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento mundial, e ao que vem depois. Escrito em 01/12/2026, por ordem do dono do produto (01/12/2026, 00h35): "um roadmap aí muito gigantesco… termine a definição dos times". O estado de cada item foi conferido no repositório entre 00h48 e 01h56 daquele dia e refeito às 06h28, no conserto pedido pela auditoria independente ([`AUDITORIA-2026-12-01-conserto.md`](AUDITORIA-2026-12-01-conserto.md)).
 
 - A direção de jogo, que vale por cima de tudo: [`DIRECAO.md`](DIRECAO.md).
 - As equipes, os júris, as réguas e o protocolo do voto: [`equipes/LEIA.md`](equipes/LEIA.md).
 - O acervo, por tópico: [`ACERVO.md`](ACERVO.md). O método de trabalho: [`METODO.md`](METODO.md). O contrato entre as peças: [`INTERFACES.md`](INTERFACES.md).
 
-**Em números:** 24 fases, 121 épicos e 622 itens. Hoje: 27 feitos, 35 em obra, 552 a fazer e 8 cancelados.
+**Em números:** 24 fases, 121 épicos e 628 itens. Hoje: 26 feitos, 40 em obra, 553 a fazer e 9 cancelados.
 
 ## Como este roadmap vive
 
@@ -21,15 +21,15 @@ A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento 
 | Depende de | os itens que precisam estar feitos antes |
 | Constrói | a equipe que escreve (ou a direção, ou o dono) |
 | Vota | a equipe cujo júri julga (ou o dono; "—" quando não há voto) |
-| Aceite | o critério, que qualquer pessoa consegue conferir |
-| Prova | o que tem que existir para mostrar que passou: foto, medida, teste, gravação |
+| Aceite | o critério, que qualquer pessoa consegue conferir. Os números são alvos da direção, escritos em 01/12/2026 sem medida. A equipe dona confirma ou corrige o alvo na primeira rodada, por escrito. |
+| Prova | o que tem que existir para mostrar que passou: foto, medida, teste, gravação; a marca (prova humana) diz que só um ouvido ou um aparelho de verdade confere: ver `equipes/LEIA.md`, seção 7, item 11 |
 | Tam | o tamanho: P (um pedaço de uma entrada de equipe), M (boa parte de uma entrada), G (uma entrada inteira, ou mais) |
 | Estado | um de quatro: feito, em obra, a fazer, cancelado |
 
 **Os quatro estados.**
 
 - **feito:** aprovado e provado. Depois de 01/12/2026, um item só vira "feito" com o voto do júri aprovado e gravado em `docs/arena/votos/`. Os itens marcados "feito" hoje são os gravados no git antes dessa data, com o commit e o teste na coluna "Prova". Os itens sem júri (coluna "Vota" com "—" ou com o dono) viram "feito" com a prova da própria linha e, quando são do dono, com a decisão dele registrada.
-- **em obra:** uma equipe está construindo agora, ou o trabalho foi escrito e falta o voto ou a auditoria.
+- **em obra:** uma equipe está construindo agora, ou o trabalho foi escrito e falta o voto ou a auditoria. Regra permanente não vira "feito": fica "em obra" enquanto vale (os itens que começam com "Rotina").
 - **a fazer:** ninguém começou.
 - **cancelado:** não será feito. O motivo fica na linha.
 
@@ -69,14 +69,14 @@ A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento 
 
 ## Quadro de estado por fase
 
-Em 01/12/2026, 01h56.
+Em 01/12/2026, 06h28, depois do conserto da auditoria independente.
 
 | Fase | Frente | Épicos | Itens | Feito | Em obra | A fazer | Cancelado | Quem constrói | O que falta para fechar |
 |---|---|---|---|---|---|---|---|---|---|
 | [00](roadmap/00-a-espinha-que-ja-existe.md) | A espinha que já existe | 4 | 31 | 14 | 1 | 9 | 7 | direção | limpar a pasta de trabalho e dar destino a cada arquivo pela metade |
-| [01](roadmap/01-mapa-e-motor.md) | O mapa e o motor | 9 | 41 | 0 | 27 | 14 | 0 | `mapa` | refazer a passagem 1 com as três correções do primeiro voto (8,25); o voto do júri; depois os encaixes e o acabamento |
+| [01](roadmap/01-mapa-e-motor.md) | O mapa e o motor | 9 | 43 | 0 | 30 | 13 | 0 | `mapa` | as três correções da rodada 3 (mata do lado adversário, luz do fim de tarde e da noite, tropa de distância média); o voto do júri; depois os encaixes e o acabamento |
 | [02](roadmap/02-unidades-herois-classes-niveis.md) | As unidades, os heróis, as classes e os níveis | 6 | 34 | 0 | 0 | 34 | 0 | `unidades` | tudo; depende dos encaixes do motor e das regras |
-| [03](roadmap/03-partida-e-sistemas.md) | A partida e os sistemas | 5 | 45 | 0 | 0 | 45 | 0 | `partida` | tudo; é a próxima equipe da fila |
+| [03](roadmap/03-partida-e-sistemas.md) | A partida e os sistemas | 5 | 46 | 0 | 0 | 46 | 0 | `partida` | tudo; é a próxima equipe da fila |
 | [04](roadmap/04-dados-reais-ao-vivo.md) | Os dados reais ao vivo | 7 | 38 | 5 | 0 | 33 | 0 | `dados` | terminar o que está pela metade; GitHub, CI, publicação, mana; o servidor da partida |
 | [05](roadmap/05-seu-jeito-vira-o-mundo.md) | Seu jeito vira o mundo | 3 | 18 | 0 | 0 | 18 | 0 | `dados`, `partida`, `unidades`, `interface` | a assinatura do pedido e as habilidades que nascem dela |
 | [06](roadmap/06-campanha-e-historia-real.md) | A campanha e a nossa história real | 5 | 24 | 0 | 0 | 24 | 0 | `campanha` | o formato, a ferramenta e os dois primeiros capítulos |
@@ -85,21 +85,21 @@ Em 01/12/2026, 01h56.
 | [09](roadmap/09-interacao.md) | A interação de quem assiste e de quem trabalha | 4 | 19 | 0 | 0 | 19 | 0 | `interface`, `dados`, `unidades` | aplauso, marca, gestos e os limites |
 | [10](roadmap/10-trilha-e-som.md) | Trilha e som | 4 | 21 | 0 | 0 | 21 | 0 | `som` | o motor, o tema e um som por lance |
 | [11](roadmap/11-desempenho.md) | Desempenho | 6 | 24 | 0 | 0 | 24 | 0 | `desempenho` | medir, orçar e provar no aparelho fraco |
-| [12](roadmap/12-privacidade-e-seguranca.md) | Privacidade e segurança | 5 | 30 | 1 | 0 | 29 | 0 | `privacidade` | a lista do que pode, o ataque e o relatório de dedução |
+| [12](roadmap/12-privacidade-e-seguranca.md) | Privacidade e segurança | 5 | 31 | 1 | 0 | 30 | 0 | `privacidade` | a lista do que pode, o ataque e o relatório de dedução |
 | [13](roadmap/13-versao-interna.md) | A versão interna, com login | 5 | 30 | 0 | 0 | 30 | 0 | `interna` | consertar a porta, conferir de ponta a ponta e pôr o trabalho real do dono |
-| [14](roadmap/14-versao-publica.md) | A versão pública | 5 | 26 | 2 | 0 | 24 | 0 | `plataforma` | a montagem da Arena, a ponte, a prévia privada; o portão segue fechado |
-| [15](roadmap/15-plataforma-custos-operacao.md) | Plataforma, custos e operação | 5 | 24 | 3 | 0 | 21 | 0 | `plataforma` | a vigia, o passo a passo e os custos confirmados |
+| [14](roadmap/14-versao-publica.md) | A versão pública | 5 | 27 | 2 | 0 | 25 | 0 | `plataforma` | a montagem da Arena, a ponte, a prévia privada; o portão segue fechado |
+| [15](roadmap/15-plataforma-custos-operacao.md) | Plataforma, custos e operação | 5 | 24 | 2 | 1 | 21 | 0 | `plataforma` | a vigia, o passo a passo e os custos confirmados |
 | [16](roadmap/16-testes-e-ci.md) | Testes e CI | 5 | 25 | 1 | 0 | 24 | 0 | `testes` | o comando único, os guardas e o ramo conferido |
-| [17](roadmap/17-documentacao-e-acervo.md) | Documentação e acervo | 4 | 23 | 0 | 7 | 16 | 0 | `acervo` | a auditoria do que foi escrito hoje; os guias; o registro das decisões |
+| [17](roadmap/17-documentacao-e-acervo.md) | Documentação e acervo | 4 | 24 | 0 | 8 | 16 | 0 | `acervo` | a auditoria do que foi escrito hoje; os guias; o registro das decisões |
 | [18](roadmap/18-biblioteca-e-codigo-aberto.md) | A biblioteca e o código aberto | 4 | 23 | 1 | 0 | 22 | 0 | `biblioteca` | as decisões do dono (nome e Pull Request); depois o pacote |
 | [19](roadmap/19-multiempresa.md) | Multiempresa | 4 | 17 | 0 | 0 | 17 | 0 | `multiempresa` | depois do lançamento |
 | [20](roadmap/20-editor-e-comunidade.md) | Editor e mundos da comunidade | 4 | 13 | 0 | 0 | 12 | 1 | `editor` | depois do lançamento |
-| [21](roadmap/21-acessibilidade-e-linguas.md) | Acessibilidade e línguas | 5 | 20 | 0 | 0 | 20 | 0 | `acesso` | a prova com ferramenta de verdade; inglês e espanhol |
+| [21](roadmap/21-acessibilidade-e-linguas.md) | Acessibilidade e línguas | 5 | 20 | 0 | 0 | 19 | 1 | `acesso` | a prova com ferramenta de verdade; inglês e espanhol |
 | [22](roadmap/22-lancamento.md) | Lançamento | 5 | 20 | 0 | 0 | 20 | 0 | `lancamento` | o voto geral, a sessão com o dono e a decisão dele |
 | [23](roadmap/23-depois-do-lancamento.md) | O depois do lançamento | 5 | 21 | 0 | 0 | 21 | 0 | várias | depois do lançamento |
-| | **Total** | **121** | **622** | **27** | **35** | **552** | **8** | | |
+| | **Total** | **121** | **628** | **26** | **40** | **553** | **9** | | |
 
-**O estado em uma frase.** A espinha de dados está feita e continua valendo; o mapa novo teve a primeira entrega e não passou no primeiro voto (mediana 8,25, contra 9,5), por isso volta para a mesma equipe; todo o resto do jogo está por fazer; o site público está fechado; a versão interna está de pé, mas não responde.
+**O estado em uma frase.** A espinha de dados está feita e continua valendo; o mapa novo teve três rodadas (pré-votos de 8,25, 8,8 e 9,15, contra 9,5) e ainda não foi ao júri; o próximo passo do mapa é chamar o júri; todo o resto do jogo está por fazer; o site público está fechado; a versão interna está de pé, mas não responde.
 
 ## A ordem
 
@@ -112,7 +112,7 @@ A ordem é a da direção: sete passos, uma equipe por vez. As fases deste roadm
 | 3. A interface de espectador | 08, 09 | a tela que ele conhece, com o que fazer nela, do celular ao telão |
 | 4. A história, o narrador e os melhores momentos | 07, 06 | três minutos da nossa história real, assistidos sem tocar em nada |
 | 5. A trilha e o som | 10 | a partida acompanhada de ouvido |
-| 6. O trabalho real ao vivo | 04, 05, 13 | o trabalho dele virando partida, na versão interna |
+| 6. O trabalho real ao vivo | 04, 05, 09, 13, e a segunda passagem de 02, 03, 06, 07 e 08 | o trabalho dele virando partida, na versão interna |
 | 7. O voto de todas as equipes; com 9,5 em tudo, o dono vê em privado; só ele abre o portão | 11, 12, 16, 17, 14, 15, 22 (épico A) | a sessão privada: a interna e a prévia da pública |
 | Depois do dono | 14 (abrir), 22, 18, 21, 19, 20, 23 | o lançamento, na ordem que ele decidir |
 
@@ -168,10 +168,12 @@ Do resto do roteiro antigo: a tabela de times e "os próximos sete dias" morrera
 
 Fila indiana: uma por vez. Antes de cada disparo, a direção confere o ritmo de uso da conta (como descreve [`docs/chegada/RETOMAR.md`](../chegada/RETOMAR.md)). Construção em Opus; júri em Fable; coleta em Sonnet ou Haiku.
 
+Antes de qualquer outra equipe, uma entrada curta da `plataforma` fecha `AR-PUBL-009`: é a trava do portão.
+
 | # | Equipe | O que entrega | Só começa quando |
 |---|---|---|---|
-| 1 | [`mapa`](equipes/mapa.md), passagem 1 (**em obra**) e o [júri do mapa](equipes/mapa-voto.md) | o mapa inteiro com vida simulada. A primeira entrega deu 8,25 no voto de quem construiu: refaz com as três correções; quando chegar a 9,5, entra o júri | já começou |
-| 2 | [`partida`](equipes/partida.md) | as regras puras, a tabela pública, a fonte simulada, os níveis | o mapa foi entregue ao júri |
+| 1 | [`mapa`](equipes/mapa.md), passagem 1 (**em obra**) e o [júri do mapa](equipes/mapa-voto.md) | o mapa inteiro com vida simulada. Três rodadas de pré-voto: 8,25, 8,8 e 9,15. Falta o júri: é o próximo passo (`equipes/LEIA.md`, seção 7, item 1) | já começou |
+| 2 | [`partida`](equipes/partida.md) | as regras puras, a tabela pública, a fonte simulada, os níveis | depois da terceira rodada do mapa |
 | 3 | [`mapa`](equipes/mapa-voto.md), passagem 2 | os encaixes do motor e os estados das construções | o mapa passou no voto e a partida entregou o contrato |
 | 4 | [`unidades`](equipes/unidades.md) | heróis, tropas, habilidades, torres que caem, o Guardião, o mensageiro | os encaixes e as regras passaram no voto |
 | 5 | [`interface`](equipes/interface.md) | a tela de espectador e as interações de quem assiste | o elenco passou no voto |
@@ -180,8 +182,9 @@ Fila indiana: uma por vez. Antes de cada disparo, a direção confere o ritmo de
 | 8 | [`reprise`](equipes/reprise.md) | o diretor de câmera, a linha do tempo e os melhores momentos | o elenco, a interface e o narrador passaram no voto |
 | 9 | [`som`](equipes/som.md) | a trilha da Arena e um som por lance | a reprise entregou as marcas de corte |
 | 10 | [`dados`](equipes/dados.md) | o trabalho real chegando à partida: estação, GitHub, CI, publicação, mana | as regras passaram no voto |
+| 11 | segunda passagem de [`partida`](equipes/partida.md), [`unidades`](equipes/unidades.md), [`reprise`](equipes/reprise.md), [`interface`](equipes/interface.md) e [`campanha`](equipes/campanha.md), uma por vez, nesta ordem (a linha do tempo na tela depende do ao vivo na reprise) | o que só fecha com os dados e com a reprise: "seu jeito vira o mundo" (fase 05), a interação (fase 09), a linha do tempo e a câmera do diretor na tela (`AR-HUD-005`, `010` a `013`, `016` a `020`, `026`), o ao vivo na reprise (`AR-NARR-012`), os objetivos como partidas (`AR-CAMP-012`, `013`, `016`, `017`, `019`, `021`, `022`) | `dados` passou no voto |
 
-**Depois das dez:** [`interna`](equipes/interna.md) (a versão com login, com o trabalho real do dono); a passagem 3 do mapa; [`desempenho`](equipes/desempenho.md); [`privacidade`](equipes/privacidade.md); [`testes`](equipes/testes.md); [`acervo`](equipes/acervo.md); [`plataforma`](equipes/plataforma.md); o voto geral; e a sessão privada com o dono. Só depois dele: [`acesso`](equipes/acesso.md), [`biblioteca`](equipes/biblioteca.md), [`lancamento`](equipes/lancamento.md), [`multiempresa`](equipes/multiempresa.md) e [`editor`](equipes/editor.md).
+**Depois das dez:** [`interna`](equipes/interna.md) (a versão com login, com o trabalho real do dono); a passagem 3 do mapa; [`desempenho`](equipes/desempenho.md); [`privacidade`](equipes/privacidade.md); [`testes`](equipes/testes.md); [`acervo`](equipes/acervo.md); [`plataforma`](equipes/plataforma.md); a segunda passagem da `privacidade` (`AR-PRIV-004`, `017`, `018`, `020`, `021`, `022`, `029` e `030`, que dependem da plataforma e dos testes); o voto geral; e a sessão privada com o dono. Só depois dele: [`acesso`](equipes/acesso.md), [`biblioteca`](equipes/biblioteca.md), [`lancamento`](equipes/lancamento.md), [`multiempresa`](equipes/multiempresa.md) e [`editor`](equipes/editor.md).
 
 Duas coisas não esperam a vez, porque são coleta e auditoria: a cada equipe que fecha, as quatro cenas de desempenho são medidas e o atacante de privacidade tenta tudo o que tem superfície pública.
 
@@ -193,15 +196,26 @@ A recomendação vem primeiro. Nada disso anda sem ele.
 |---|---|---|---|---|
 | 1 | Quando abrir o Pull Request para a `main` do projeto base | só depois de ele ver a Arena em privado e aprovar; até lá, o ramo segue enviado aos dois remotos | abrir já, como rascunho, só a espinha de dados (estação e vitrine, que têm testes), para o autor acompanhar | `AR-BIBL-002` |
 | 2 | O nome público da biblioteca | decidir na fase 18, com o autor do projeto base, e não reservar nada agora; quando decidir, um nome que diga "arena", porque o plano agora é um mapa só | manter `@iaorg/mundos`, proposto quando o plano era de vários mundos | `AR-BIBL-013` |
-| 3 | O que aparece na versão pública | só a lista do que pode: classe no lugar do nome, nível, tipo e tamanho de cada lance, rota sem nome, progresso e mana em faixas; sem título de objetivo; com alguns minutos de atraso; o Guardião só para auditoria planejada, nunca um incidente ao vivo | primeiro nome no lugar da classe; ao vivo sem atraso | `AR-PRIV-005`, `AR-PRIV-008`, `AR-PRIV-010` |
+| 3 | O que aparece na versão pública | só a lista do que pode: classe no lugar do nome, nível, tipo e tamanho de cada lance, rota sem nome, progresso e mana em faixas; sem título de objetivo; com alguns minutos de atraso; o Guardião só para auditoria planejada, nunca um incidente ao vivo | primeiro nome no lugar da classe, só de quem aceitar; ao vivo sem atraso | `AR-PRIV-005`, `AR-PRIV-008`, `AR-PRIV-010` |
 | 4 | O domínio | um subdomínio de um domínio que ele já tem, decidido na hora de abrir (custo zero); domínio próprio só no lançamento mundial | um domínio novo desde já | `AR-PUBL-018` |
 | 5 | Abrir o portão | só com todos os critérios de `AR-PUBL-002` conferidos e depois das duas sessões privadas (a interna e a prévia da pública) | — | `AR-PUBL-003` |
 | 6 | Entrar com a conta na linha de comando do Claude Code desta máquina | fazer uma vez: destrava a prova real da estação. Enquanto não fizer, a prova usa o hook de git puro | não fazer e ficar só com o hook de git | `AR-BASE-031` |
 | 7 | A mensagem ao autor do projeto base | só depois de ele ver a Arena; o rascunho antigo segue suspenso | mandar antes, só para avisar que o ramo existe | `AR-BIBL-005` |
 | 8 | Quando o time entra (um servidor sempre no ar, a versão 2 dos custos) | depois de ele ver e aprovar a versão interna | ficar na versão enxuta até o lançamento | `AR-INTE-028` |
 | 9 | Baixar mais modelos, se o mapa pedir | só se o júri do mapa apontar uma falta que os três pacotes autorizados não cobrem, pacote por pacote, com a licença conferida | fazer por código o que faltar | fase 01 |
+| 10 | Qual é a "nossa história" que vai a público | só a história deste projeto, tirada do repositório, que já é público; o trabalho real das empresas do dono fica só na interna | levar também o ao vivo do trabalho real, saneado, de uma empresa que ele escolher | `AR-CAMP-006`, `AR-CAMP-007`, `AR-INTE-018`, `AR-PUBL-013` |
+| 11 | Contar em público que a primeira versão foi reprovada | contar, na língua do jogo, sem citar ninguém | não contar | `AR-CAMP-011` |
+| 12 | Não existe derrota: o nosso Núcleo nunca cai, herói não cai, o fim sem vitória é trégua | manter | as nossas torres caem quando a falha fica aberta | `AR-PART-028`, `AR-PART-029`, `AR-PART-032` |
+| 13 | O protocolo do voto: pré-voto de quem construiu; nota de cada olho pela média dos critérios, com trava; prova de máquina e prova humana; doze júris além dos sete da direção | manter, com os consertos da auditoria | só os sete júris da direção votam, cada pessoa com a nota dela | `equipes/LEIA.md`, seção 7 |
+| 14 | Que modelo constrói e que modelo julga | conferir com a ordem vigente do dono sobre modelos; a regra de hoje veio do ponto de retomada, não da direção | — | `equipes/LEIA.md`, seção 6 |
+| 15 | O roadmap, a lista de decisões e a ordem do lançamento ficam neste repositório, que é público e é do autor do projeto base | manter o roadmap; levar para fora do repositório esta tabela e a fase 22 | manter tudo aqui | `AR-DOCS-003` |
 
 ## Diário do roadmap
 
 - 01/12/2026: escrito, com as 24 fases, as equipes, o acervo, o método e o contrato. Estado conferido no repositório entre 00h48 e 01h56. Falta a auditoria independente e a gravação no git.
 - 01/12/2026, cerca de 01h30: primeira entrega do mapa; o voto de quem construiu deu 8,25 e não passou ([`votos/mapa-rodada-1.md`](votos/mapa-rodada-1.md)).
+- 01/12/2026, 02h00: roadmap, equipes, acervo, método e contrato gravados no git (`d056cb5`), antes da auditoria independente.
+- 01/12/2026, 02h41: segunda rodada do mapa; pré-voto 8,8, não passou ([`votos/mapa-rodada-2.md`](votos/mapa-rodada-2.md)). Passagem 1 gravada como "em obra" (`2c9596f`).
+- 01/12/2026, 05h20: terceira rodada do mapa; pré-voto 9,15, não passou ([`votos/mapa-rodada-3.md`](votos/mapa-rodada-3.md), `d866bdd`). Terceira reprovação seguida.
+- 01/12/2026, 06h16: auditoria independente ([`AUDITORIA-2026-12-01.md`](AUDITORIA-2026-12-01.md)): VOLTA, nota 7,4.
+- 01/12/2026, 06h32: conserto da auditoria aplicado pela direção ([`AUDITORIA-2026-12-01-conserto.md`](AUDITORIA-2026-12-01-conserto.md)): a trava do portão vem antes da fila; a fila fecha (prova por programa); o voto geral exige a campanha, o "seu jeito" e a interação; a prova humana tem regra; 628 itens. Falta a segunda auditoria.

@@ -26,7 +26,7 @@ Entra com a conta dele, abre a Arena e vê o próprio trabalho: o objetivo real 
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-INTE-001 | Corrigir o defeito de porta: o aplicativo, a porta publicada e a checagem de saúde têm que usar a mesma porta dentro do contêiner. | AR-BASE-018 | interna | interna | `curl http://127.0.0.1:3900/healthz` devolve `{"ok":true}` e o contêiner fica "healthy" | saída do `curl` e de `docker ps` | P | a fazer |
+| AR-INTE-001 | Corrigir o defeito de porta: o aplicativo, a porta publicada e a checagem de saúde têm que usar a mesma porta dentro do contêiner. | — | interna | interna | `curl http://127.0.0.1:3900/healthz` devolve `{"ok":true}` e o contêiner fica "healthy" | saída do `curl` e de `docker ps` | P | a fazer |
 | AR-INTE-002 | Os três contêineres saudáveis por 24 horas seguidas. | AR-INTE-001 | interna | interna | nenhuma checagem falha em 24 horas | registro de saúde do Docker | P | a fazer |
 | AR-INTE-003 | Atualizar a cópia limpa para o último commit do ramo, com o comando `atualizar`. | AR-INTE-001 | interna | interna | o commit no ar é o último do ramo; `estado` mostra o commit | saída de `scripts/interna.sh estado` | P | a fazer |
 | AR-INTE-004 | Conferir um a um os comandos de `scripts/interna.sh`: `subir`, `parar`, `estado`, `atualizar`, `registros`, `copia`, `usuario-teste`. | AR-INTE-001 | interna | interna | cada comando faz o que o cabeçalho do script diz, numa máquina limpa de estado | registro de cada execução | M | a fazer |
@@ -51,7 +51,7 @@ Entra com a conta dele, abre a Arena e vê o próprio trabalho: o objetivo real 
 | AR-INTE-013 | A Arena com sessão: a página usa a fonte interna, com os nomes reais e o título real do objetivo. | AR-DADO-025, AR-DADO-026 | interna + dados | privacidade | sem sessão, a página interna não entrega nada; com sessão, entrega o detalhe | teste de acesso e par de fotos | M | a fazer |
 | AR-INTE-014 | A entrada da Arena no aplicativo: um botão na tela principal, sem mudar o resto do que o projeto base faz. | AR-INTE-013 | interna | interface | a mudança no aplicativo base cabe em poucas linhas e os sete testes antigos seguem passando | o diff e a saída dos testes | P | a fazer |
 | AR-INTE-015 | Papéis: dono e administrador veem tudo da empresa; membro vê o que a empresa permite; ninguém de fora. | AR-INTE-013 | interna | privacidade | três usuários de teste, um de cada papel, veem o que a regra diz | teste de acesso com os três | M | a fazer |
-| AR-INTE-016 | Escolher a Arena como a tela do time, em Ajustes, no lugar do escritório. | AR-INTE-014 | interna | interface | a escolha vale para a empresa e pode ser desfeita | par de fotos | P | a fazer |
+| AR-INTE-016 | Escolher a Arena como a tela do time, em Ajustes, no lugar do escritório. | AR-INTE-014 | interna | interface | a escolha vale para a empresa e pode ser desfeita; na nossa instância interna, a Arena é a tela de entrada | par de fotos | P | a fazer |
 
 ### Épico D · O trabalho real do dono
 
@@ -62,8 +62,8 @@ Entra com a conta dele, abre a Arena e vê o próprio trabalho: o objetivo real 
 | AR-INTE-019 | O histórico dos repositórios do dono vira as partidas passadas (a campanha interna), guardadas só no volume da interna. | AR-INTE-018, AR-DADO-015, AR-CAMP-005 | interna + campanha | campanha | os capítulos internos abrem com sessão e não existem em nenhum outro lugar | teste de acesso e busca no repositório | M | a fazer |
 | AR-INTE-020 | Os objetivos reais: o dono escreve o objetivo e os marcos; o Núcleo e as torres seguem. | AR-INTE-017, AR-CAMP-013 | interna | campanha | o objetivo escrito aparece no Núcleo da interna e não aparece em nenhuma saída pública | par de fotos e teste de vazamento | M | a fazer |
 | AR-INTE-021 | As frentes de trabalho do dono viram as três rotas: ele escolhe o agrupamento numa tela. | AR-INTE-018, AR-PART-008 | interna | partida | a escolha fica guardada e a regra da partida a respeita | teste e foto da tela | P | a fazer |
-| AR-INTE-022 | A estação do dono ligada. Precisa da linha de comando do Claude Code logada nesta máquina ou do hook de git puro. | AR-BASE-031, AR-DADO-030 | interna + dados | dados | um commit do dono vira onda na Arena interna em menos de 2 s | gravação da tela | M | a fazer |
-| AR-INTE-023 | Cada conversa de trabalho do dono com o Claude como um herói próprio, com código opaco de sessão, e a fila de trabalho como ordem de turno. | AR-INTE-022, AR-PART-033 | interna + dados | partida | duas conversas ao mesmo tempo aparecem como dois heróis distintos | foto com os dois | M | a fazer |
+| AR-INTE-022 | A estação do dono ligada. Precisa da linha de comando do Claude Code logada nesta máquina ou do hook de git puro. | AR-DADO-030, AR-INTE-013, AR-INTE-017 | interna + dados | dados | um commit do dono vira onda na Arena interna em menos de 2 s | gravação da tela | M | a fazer |
+| AR-INTE-023 | Cada conversa de trabalho do dono com o Claude como um herói próprio, com código opaco de sessão. | AR-INTE-022, AR-PART-033 | interna + dados | partida | duas conversas ao mesmo tempo aparecem como dois heróis distintos | foto com os dois | M | a fazer |
 | AR-INTE-024 | A mana real: a fração do orçamento de tokens enviada por um coletor local. | AR-DADO-021 | interna | dados | a barra da mana acompanha a leitura; só a fração trafega | teste de rede | P | a fazer |
 | AR-INTE-025 | As entregas do dono: a publicação em produção dos projetos dele traz o mensageiro. | AR-DADO-017 | interna | dados | uma publicação de verdade vira o lance em até 1 minuto | registro com os dois horários | M | a fazer |
 | AR-INTE-026 | Um dia inteiro de trabalho real conferido: o dia (commits, CI, publicações) comparado com a partida. | AR-INTE-022, AR-INTE-025, AR-DADO-038 | interna | dados | nenhum lance sem fato e nenhum fato coberto sem lance, num dia inteiro | ficha de observação com a tabela do dia | M | a fazer |
@@ -74,7 +74,7 @@ Entra com a conta dele, abre a Arena e vê o próprio trabalho: o objetivo real 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-INTE-028 | Passar para um servidor pequeno, sempre no ar, atrás de acesso com identidade, quando o time for entrar (a versão 2 dos custos). | AR-INTE-027 | plataforma | dono | a decisão do dono está registrada; se sim, a interna do servidor não é alcançada sem identidade | registro da decisão e teste de acesso | G | a fazer |
-| AR-INTE-029 | Convites e segundo usuário: o autor do projeto base e o time entram, cada um ligando a própria estação. | AR-INTE-028 | interna | dono | cada convidado entra com a própria conta e liga a própria estação | o dono confirma | M | a fazer |
+| AR-INTE-029 | Convites e segundo usuário: o autor do projeto base e o time entram, cada um ligando a própria estação. Fecha depois da decisão 8 do dono, fora da fila de antes da sessão. | AR-INTE-028 | interna | dono | cada convidado entra com a própria conta e liga a própria estação | o dono confirma | M | a fazer |
 | AR-INTE-030 | Atualizar sem perder dados: mudança de versão com migração do estado testada. | AR-INTE-005 | interna | plataforma | atualizar de uma versão para a seguinte mantém empresa, heróis e capítulos | teste com cópia dos dados | M | a fazer |
 
 ## Riscos

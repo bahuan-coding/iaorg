@@ -41,8 +41,8 @@ Uma segunda empresa, de verdade, com a Arena dela no ar: outro time, outras rota
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-MULT-009 | As cores da empresa nos estandartes e na paleta do lado dela, dentro de limites que mantêm a leitura dos dois lados. | AR-MAPA-017 | multiempresa | mapa | com qualquer cor escolhida, a foto em tons de cinza ainda distingue os lados | fotos com cinco cores extremas | M | a fazer |
-| AR-MULT-010 | Nomes dos lugares e do Núcleo escolhidos pela empresa, com a lista de termos proibidos aplicada. | AR-NARR-005, AR-TEST-014 | multiempresa | historia | um nome da lista proibida é recusado com explicação | teste em `scripts/test-multiempresa.mjs` | P | a fazer |
-| AR-MULT-011 | A marca da empresa na base. | AR-MULT-009 | multiempresa | mapa | a marca aparece sem tapar construção e some na vitrine se a empresa quiser | par de fotos | P | a fazer |
+| AR-MULT-010 | Nomes dos lugares e do Núcleo escolhidos pela empresa, com a lista de termos proibidos aplicada. | AR-NARR-005, AR-TEST-014, AR-DOCS-024 | multiempresa | historia | um nome da lista proibida é recusado com explicação | teste em `scripts/test-multiempresa.mjs` | P | a fazer |
+| AR-MULT-011 | As iniciais ou a cor da empresa num estandarte da base. Sem envio de imagem. | AR-MULT-009 | multiempresa | mapa | a marca aparece sem tapar construção e some na vitrine se a empresa quiser | par de fotos | P | a fazer |
 
 ### Épico D · Operar para vários
 
@@ -51,7 +51,7 @@ Uma segunda empresa, de verdade, com a Arena dela no ar: outro time, outras rota
 | AR-MULT-012 | Hospedar para os outros ou cada empresa hospeda a sua: o que muda em responsabilidade pelos dados, custo e suporte. Decisão do dono, com o autor do projeto base. | AR-BIBL-022 | dono | — | a decisão está registrada | registro | P | a fazer |
 | AR-MULT-013 | Lista pública de arenas, só com as empresas que escolherem aparecer. | AR-MULT-012 | multiempresa | privacidade | uma empresa que não escolheu não aparece em lugar nenhum | teste em `scripts/test-multiempresa.mjs` | P | a fazer |
 | AR-MULT-014 | Cuidado com o que as empresas escrevem em público (nome, objetivo público, nomes de lugares): regras e modo de retirar. | AR-MULT-010 | multiempresa | privacidade | um texto retirado some da pública em até cinco minutos | ensaio com um texto de teste | M | a fazer |
-| AR-MULT-015 | Documentação para empresas: instalar, ligar, o que aparece, como desligar. | AR-DOCS-015 | acervo | acervo | uma empresa de teste se instala só com o documento | ficha de quem instalou | M | a fazer |
+| AR-MULT-015 | Documentação para empresas: instalar, ligar, o que aparece, como desligar. Fecha na vez da `biblioteca`, depois de `AR-BIBL-016`; não segura o voto do acervo. | AR-DOCS-015 | acervo | acervo | uma empresa de teste se instala só com o documento | ficha de quem instalou | M | a fazer |
 | AR-MULT-016 | Levar e apagar: a empresa exporta as próprias gravações e apaga tudo o que é dela. | AR-MULT-001 | multiempresa | privacidade | depois de apagar, nenhuma rota e nenhum arquivo têm dado da empresa | busca depois de apagar | M | a fazer |
 | AR-MULT-017 | Uma segunda empresa de verdade usando, com o acordo dela. | AR-MULT-005, AR-MULT-012 | multiempresa | multiempresa | a empresa usa por uma semana e as observações viram fichas | fichas de observação da semana | G | a fazer |
 

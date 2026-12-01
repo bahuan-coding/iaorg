@@ -26,20 +26,20 @@ Abre a página e, sem tocar em nada, assiste a três minutos da última partida:
 | AR-NARR-002 | `narrar(lance, quem)`: função pura que só usa o vocabulário fixo, o nome ou a classe de quem agiu e números validados. | AR-NARR-001 | historia | privacidade | um lance com campos de texto livre nunca põe esse texto na frase | teste com campos maliciosos | M | a fazer |
 | AR-NARR-003 | A linha do registro de eventos: curta, com o herói, o lance e a rota. | AR-NARR-002 | historia | interface | cabe numa linha no celular (390 de largura) | foto do registro no celular | P | a fazer |
 | AR-NARR-004 | Os anúncios do narrador, grandes e raros: sequência, torre caída, Guardião, suprema, mensageiro, vitória. | AR-NARR-002 | historia | historia | no máximo um anúncio na tela por vez; cada um dura cerca de 3 s | sequência de fotos de uma partida cheia | M | a fazer |
-| AR-NARR-005 | Glossário (`docs/arena/GLOSSARIO.md`): os nomes originais dos lugares do mapa, dos tipos de tropa, das famílias de habilidade e dos itens. | AR-NARR-001 | historia | historia | nenhum nome é de jogo existente; cada termo tem o fato de trabalho ao lado | busca da lista de termos proibidos e leitura do júri | M | a fazer |
-| AR-NARR-006 | Pública e interna: na interna o narrador pode citar o nome real do marco; na pública, só o nome genérico. | AR-NARR-002, AR-CAMP-003 | historia | privacidade | a frase pública nunca contém texto vindo de título, tarefa ou repositório | teste com a empresa de segredos | P | a fazer |
-| AR-NARR-007 | `scripts/test-narrador.mjs`: todo lance devolve frase; limite de tamanho; variantes; nenhum marcador esquecido; nenhum termo proibido. | AR-NARR-001 | historia | testes | o teste falha se um lance novo ficar sem frase | saída do teste | M | a fazer |
-| AR-NARR-008 | Aproveitar a matéria-prima de `public/narrativa/index.js`: o que serve migra para `public/arena/historia/`, testado; o resto sai. | AR-BASE-016 | historia | historia | nenhuma importação quebrada; o arquivo antigo não é carregado por nenhuma página | teste e busca por importações | P | a fazer |
+| AR-NARR-005 | Glossário (`docs/arena/GLOSSARIO.md`): os nomes originais dos lugares do mapa, dos tipos de tropa, das famílias de habilidade e dos itens. Resolve a colisão de nomes entre a classe `Guardião` e o Guardião do rio. | AR-NARR-001, AR-DOCS-024 | historia | historia | nenhum nome é de jogo existente; cada termo tem o fato de trabalho ao lado | busca da lista de termos proibidos e leitura do júri | M | a fazer |
+| AR-NARR-006 | Pública e interna: na interna o narrador pode citar o nome real do marco; na pública, só o nome genérico. | AR-NARR-002 | historia | privacidade | a frase pública nunca contém texto vindo de título, tarefa ou repositório | teste com a empresa de segredos | P | a fazer |
+| AR-NARR-007 | `scripts/test-narrador.mjs`: todo lance devolve frase; limite de tamanho; variantes; nenhum marcador esquecido; nenhum termo proibido. | AR-NARR-001, AR-DOCS-024 | historia | testes | o teste falha se um lance novo ficar sem frase | saída do teste | M | a fazer |
+| AR-NARR-008 | Aproveitar a matéria-prima de `public/narrativa/index.js`: o que serve migra para `public/arena/historia/`, testado; o resto sai. | AR-NARR-001 | historia | historia | nenhuma importação quebrada; o arquivo antigo não é carregado por nenhuma página | teste e busca por importações | P | a fazer |
 
 ### Épico B · A gravação e o tempo
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
-| AR-NARR-009 | Tocador de gravação: 1×, 8×, 60× e salto, sempre com o mesmo resultado. | AR-PART-003, AR-DADO-024 | reprise | reprise | o estado no minuto 10 é igual tocando em 1×, em 60× ou saltando | `scripts/test-reprise.mjs` | M | a fazer |
+| AR-NARR-009 | Tocador de gravação: 1×, 8×, 60× e salto, sempre com o mesmo resultado. | AR-PART-003 | reprise | reprise | o estado no minuto 10 é igual tocando em 1×, em 60× ou saltando | `scripts/test-reprise.mjs` | M | a fazer |
 | AR-NARR-010 | Ir para um instante em menos de 1 s, com pontos de controle ao longo da gravação. | AR-NARR-009 | reprise | desempenho | saltar para qualquer ponto de uma partida de cinco semanas leva menos de 1 s | medida em dez saltos | M | a fazer |
 | AR-NARR-011 | Marcas de momento guardadas com a gravação: onde estão as torres, o Guardião, as supremas. | AR-NARR-014 | reprise | reprise | as marcas saem da pontuação, sem edição manual | teste em `scripts/test-reprise.mjs` | P | a fazer |
 | AR-NARR-012 | Voltar ao vivo: da reprise para a partida em curso sem recarregar a página. | AR-NARR-009, AR-DADO-027 | reprise | interface | um botão leva ao instante atual em até 2 s | medida e foto | P | a fazer |
-| AR-NARR-013 | Gravação compacta: tamanho por hora de partida medido, com teto. | AR-DADO-024 | reprise | desempenho | uma semana de partida cabe no teto escrito em `docs/arena/REPRISE.md` | medida do arquivo | P | a fazer |
+| AR-NARR-013 | Gravação compacta: tamanho por hora de partida medido, com teto. | AR-PART-003 | reprise | desempenho | uma semana de partida cabe no teto escrito em `docs/arena/REPRISE.md` | medida do arquivo | P | a fazer |
 
 ### Épico C · O diretor de câmera
 
@@ -59,7 +59,7 @@ Abre a página e, sem tocar em nada, assiste a três minutos da última partida:
 | AR-NARR-020 | A trilha da reprise segue o roteiro: sobe no confronto, respira entre os atos. | AR-NARR-019, AR-SOM-011 | reprise + som | som | as entradas da música caem nos cortes | gravação com o som e a lista dos cortes | P | a fazer |
 | AR-NARR-021 | É o que o visitante vê primeiro: a página abre nos melhores momentos da última partida; um botão leva ao vivo. | AR-NARR-018 | reprise | interface | sem nenhum clique, a reprise começa em até 3 s depois do primeiro quadro | medida e gravação | P | a fazer |
 | AR-NARR-022 | Quando ninguém trabalha: os melhores momentos tocam em laço, com a data do que se vê. Nunca um time simulado. | AR-NARR-018 | reprise | historia | sem evento novo, a tela não fica parada nem mostra simulação | foto com a data | P | a fazer |
-| AR-NARR-023 | A reprise do dia em um minuto. | AR-NARR-018 | reprise | reprise | um dia de trabalho vira um minuto que se entende | reprise gerada | P | a fazer |
+| AR-NARR-023 | A reprise do dia em um minuto. | AR-NARR-018 | reprise | reprise | o agente sem contexto conta três de quatro fatos do dia depois de assistir | reprise gerada | P | a fazer |
 | AR-NARR-024 | Exportar a reprise em vídeo, por script e sem tela (`scripts/gravar-reprise.mjs`). | AR-NARR-026 | reprise | reprise | o vídeo sai em 1080p, sem quadro perdido e sem interface de depuração | arquivo de vídeo na pasta de apoio | M | a fazer |
 | AR-NARR-025 | Cartão de compartilhar: uma foto de 1200×630 do momento, tirada do mesmo quadro. | AR-NARR-018 | reprise | interface | a foto é a do momento de maior peso da reprise | a imagem gerada | P | a fazer |
 

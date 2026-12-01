@@ -1,5 +1,11 @@
 # Voto da equipe do mapa e do motor · rodada 2 (01/12/2026)
 
+- **Data e hora:** 01/12/2026, gravado às 02h41 (commit `2c9596f`). Cabeçalho do modelo acrescentado pela direção em 01/12/2026, 06h24, no conserto da auditoria.
+- **Quem votou:** quem construiu, pré-voto (os quatro papéis de `equipes/mapa.md`). O júri não votou.
+- **O que foi julgado:** `AR-MAPA-001` a `AR-MAPA-027`, na pasta de trabalho da madrugada de 01/12/2026, gravada depois no commit `2c9596f`.
+- **Régua usada:** este registro não usou a régua de `equipes/mapa-voto.md` critério a critério; cada papel deu uma nota única.
+- **Pela conta de `equipes/LEIA.md`, seção 7:** sem a tabela por critério, a conta só se faz com a nota de cada papel arredondada para baixo em meio ponto (8,5, 8,5, 8,5 e 9,0). Assim, este pré-voto dá 8,5, não 8,8.
+
 Mediana **8,8** (mínimo para passar: 9,5 e nenhum voto abaixo de 9). **Não passou.** 10 rodadas de foto e crítica, 5 delas com as doze vistas inteiras (as nove do pedido, o fim de tarde, a torre caída e as lanternas ao anoitecer). Fotos em `/hd/home/obra/iaorg-apoio/fotos/arena/`: as finais são `r2-final-1-mapa-inteiro.png` a `r2-final-13-zoom-medio-silhuetas.png`; as rodadas são `r2-1-` a `r2-10-` (e as de teste, `r2-t*`). Nada gravado no git, nada público.
 
 | Papel | Nota | Motivo |

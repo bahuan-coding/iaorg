@@ -2,9 +2,9 @@
 
 Quatro papéis: diretor de arte de cenário, artista técnico de terreno e vegetação em Three.js, artista de luz e engenheiro de renderização.
 
-Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiro, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md). Quem julga é um jogador com quase 12 mil horas de arena de três rotas: a planta, as proporções e a leitura do mapa têm que estar certas para esse olho.
+Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiro, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md). Leia também, inteiros: [`LEIA.md`](LEIA.md), [`mapa-voto.md`](mapa-voto.md) (o júri, a régua e as passagens 2 e 3), [`../METODO.md`](../METODO.md) e a fase [`../roadmap/01-mapa-e-motor.md`](../roadmap/01-mapa-e-motor.md). Quem julga é um jogador com quase 12 mil horas de arena de três rotas: a planta, as proporções e a leitura do mapa têm que estar certas para esse olho.
 
-**Seus arquivos (todos novos):** `public/arena.html`, `public/arena/**` e `scripts/foto-arena.mjs`. Não edite mais nada. Pode ler, como referência do que foi aprovado, `public/worlds/arena-das-tres-rotas.js` (o estilo), `public/worlds/kit.js`, `public/avatars.js` (como carregar os personagens KayKit de `public/assets/kaykit/`) e `scripts/foto-mundo.mjs` (como fotografar no Chrome sem tela).
+**Seus arquivos (todos novos):** `public/arena.html`, os arquivos soltos na raiz de `public/arena/` (não as subpastas das outras equipes), `public/arena/modelos/**` e `scripts/foto-arena.mjs`. Não edite mais nada. Pode ler, como referência do que foi aprovado, `public/worlds/arena-das-tres-rotas.js` (o estilo), `public/worlds/kit.js`, `public/avatars.js` (como carregar os personagens KayKit de `public/assets/kaykit/`) e `scripts/foto-mundo.mjs` (como fotografar no Chrome sem tela).
 
 ## Entregue: o mapa, o motor e a vida do mapa
 
@@ -16,7 +16,7 @@ Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **
 6. **Modo leve por padrão** e modo pesado (`?modo=pesado`): no pesado, sombras finas, brilho, mais vegetação e partículas.
 7. **`scripts/foto-arena.mjs`:** fotografa `/arena.html` com as mesmas opções de câmera e imprime erros do console, chamadas de desenho e triângulos.
 
-## Modelos prontos (o André autorizou em 30/11/2026)
+## Modelos prontos (o dono autorizou em 30/11/2026)
 
 Três pacotes do Kay Lousberg, o mesmo autor dos personagens, todos com licença CC0 conferida no `LICENSE.txt` de cada um. Estão **fora do repositório**, em `/hd/home/obra/iaorg-apoio/kaykit/`:
 
@@ -44,8 +44,8 @@ Como usar:
 
 ## Conferência
 
-O servidor da pasta de trabalho já está no ar na porta **4173** (não suba outro, não derrube). Fotos em `/hd/home/obra/iaorg-apoio/fotos/arena/`. Fotografe: o mapa inteiro; a rota do meio de perto; o rio e uma cova; a nossa base; a base adversária; a selva; de noite; o modo pesado; e 390×844. Abra cada foto e critique como o jogador veterano e como o diretor de arte: a planta está certa? as rotas leem de longe? os dois lados se distinguem? o que está vazio, chapado, repetido ou fora de escala? Corrija e fotografe de novo. **Pelo menos cinco rodadas.**
+O servidor da pasta de trabalho já está no ar na porta **4173** (não suba outro, não derrube). Fotos em `/hd/home/obra/iaorg-apoio/fotos/arena/`. Fotografe: o mapa inteiro; a rota do meio de perto; o rio e uma cova; a nossa base; a base adversária; a selva; de noite; o modo pesado; e 390×844. Abra cada foto e critique como o jogador veterano e como o diretor de arte: a planta está certa? as rotas leem de longe? os dois lados se distinguem? o que está vazio, chapado, repetido ou fora de escala? Corrija e fotografe de novo. **Pelo menos cinco rodadas.** A cada rodada, uma ficha de observação por vista que mudou, em `docs/arena/observacoes/mapa/` (modelo em [`../observacoes/_modelo.md`](../observacoes/_modelo.md)), e as fotos em `/hd/home/obra/iaorg-apoio/fotos/arena/r<rodada>/`.
 
 ## Resposta final
 
-Curta: o que ficou pronto; as medidas; o que **não** ficou pronto; os caminhos das fotos finais; e o voto de cada um dos quatro papéis, de 0 a 10, com o motivo. Se a mediana ficar abaixo de 9,5, diga as três correções que mais sobem a nota.
+No formato de [`LEIA.md`](LEIA.md), seção 10, com os códigos dos itens (`AR-MAPA-001` a `AR-MAPA-027`) e o pré-voto pela régua de `mapa-voto.md`, de meio em meio ponto.
