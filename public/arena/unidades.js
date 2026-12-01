@@ -10,7 +10,10 @@ import { assar } from './assar.js';
 import { ROTAS, naCurva } from './planta.js';
 import { TIPOS_COMMIT } from './simulador.js';
 
-const LOD_PERTO = 150;     // distância da câmera até onde a tropa usa a pose assada
+// distância da câmera até onde a tropa usa a pose assada (5.288 triângulos por tropa!). Na rodada 3 caiu de
+// 150 para 115 (a tropa tem ~24 pixels de altura nesse ponto): com a partida cheia, a base vista de perto
+// passava de 600 mil triângulos. Mais longe, o boneco simples de 70 triângulos.
+const LOD_PERTO = 115;
 const Q_ANDA = 6, Q_LUTA = 4;
 
 function bonecoSimples() {
@@ -34,6 +37,59 @@ function bonecoSimples() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
   g.computeVertexNormals();
   return g;
+}
+
+// Placas de contagem (rodada 3): no mapa inteiro uma tropa tem 6 pixels; o choque lia, a contagem não. De
+// longe, cada bloco de tropas que marcha junto ganha uma placa redonda com o número, na cor do time, um pouco
+// atrás do bloco (no choque, as duas placas ficam uma de cada lado: "6 contra 4"). Somem ao aproximar, quando
+// os bonecos já se contam sozinhos. Uma chamada de desenho para todas: quadrados instanciados que sempre
+// olham para a tela, com o mesmo tamanho em pixels em qualquer distância, e os números num atlas de canvas.
+function atlasNumeros() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 74px system-ui, sans-serif'; x.lineJoin = 'round';
+  for (let n = 1; n <= 16; n++) {
+    const cx = ((n - 1) % 4) * 128 + 64, cy = Math.floor((n - 1) / 4) * 128 + 68;
+    x.lineWidth = 12; x.strokeStyle = 'rgba(0,0,0,1)'; x.strokeText(String(n), cx, cy);
+    x.fillStyle = '#ffffff'; x.fillText(String(n), cx, cy);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
+}
+function criarPlacas(max) {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
+    uniforms: { uAtlas: { value: atlasNumeros() }, uTela: { value: new THREE.Vector2(1600, 900) }, uTam: { value: 22 }, uAlfa: { value: 0 } },
+    vertexShader: /* glsl */`
+      attribute float aNum; attribute vec3 aCor; uniform vec2 uTela; uniform float uTam;
+      varying vec2 vUv; varying vec3 vCor; varying float vNum;
+      void main(){
+        vec4 c = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        c.xy += position.xy * uTam * 2.0 / uTela * c.w;
+        gl_Position = c; vUv = uv; vCor = aCor; vNum = aNum;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uAtlas; uniform float uAlfa; varying vec2 vUv; varying vec3 vCor; varying float vNum;
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0; float r = length(p);
+        if (r > 1.0) discard;
+        // miolo escuro, anel na cor do time, borda escura: lê sobre a terra clara e sobre a mata escura
+        float anel = smoothstep(0.66, 0.74, r) * (1.0 - smoothstep(0.88, 0.95, r));
+        vec3 col = mix(vec3(0.07, 0.06, 0.09), vCor, anel);
+        // arredonda: o número chega interpolado (4,99999 caía na célula errada e a placa saía vazia)
+        float n = floor(vNum + 0.5) - 1.0; vec2 cel = vec2(mod(n, 4.0) , floor(n / 4.0 + 0.01));
+        cel.x = floor(cel.x + 0.01);
+        vec2 uvA = vec2((cel.x + 0.5 + (vUv.x - 0.5) * 0.92) / 4.0, 1.0 - (cel.y + 0.5 - (vUv.y - 0.5) * 0.92) / 4.0);
+        vec4 g = texture2D(uAtlas, uvA);
+        col = mix(col * (1.0 - g.a * 0.0), g.rgb, g.a * step(r, 0.7));
+        gl_FragColor = vec4(col, (1.0 - smoothstep(0.95, 1.0, r)) * uAlfa);
+      }`,
+  });
+  const m = new THREE.InstancedMesh(geo, mat, max);
+  m.geometry.setAttribute('aNum', new THREE.InstancedBufferAttribute(new Float32Array(max), 1));
+  m.geometry.setAttribute('aCor', new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3));
+  m.count = 0; m.frustumCulled = false; m.renderOrder = 12;
+  return m;
 }
 
 function texDisco() {
@@ -95,6 +151,9 @@ export async function criarUnidades({ cena, altura, sim, construcoes, pesado, ca
   const corMarcaNos = new THREE.Color('#ffc83a'), corMarcaEles = new THREE.Color('#c070ff');
   const faiscas = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#fff3c4', toneMapped: false }), 60);
   faiscas.count = 0; faiscas.frustumCulled = false; g.add(faiscas);
+
+  const placas = criarPlacas(48); g.add(placas);
+  const corPlacaNos = new THREE.Color('#ffc83a'), corPlacaEles = new THREE.Color('#b77cff');
 
   // ---------- disparos das torres ----------
   const bolaGeo = new THREE.IcosahedronGeometry(0.42, 1);
@@ -187,9 +246,12 @@ export async function criarUnidades({ cena, altura, sim, construcoes, pesado, ca
       const anim = h.estado === 'andando' ? 'Running_A' : h.estado === 'lutando' ? (h.char === 'mage' ? 'Throw' : 'Chop') : h.estado === 'farmando' ? 'Chopping' : 'Idle_A';
       if (anim !== x.anim) { x.c.play(anim); x.anim = anim; }
       v.set(h.x, y + 1, h.z);
-      // de muito longe (mapa inteiro) o herói vira o boneco simples com o anel: o esqueleto animado não aparece
-      const visivel = frustum.containsPoint(v) && camera.position.y < 150;
-      if (!visivel && camera.position.y >= 150 && frustum.containsPoint(v)) {
+      // de longe o herói vira o boneco simples com o anel: o esqueleto animado (5,6 mil triângulos) só aparece
+      // até a mesma distância das tropas assadas (na rodada 2 era pela altura da câmera, e o zoom médio pagava
+      // os cinco esqueletos com o herói a 15 pixels)
+      const dentro = frustum.containsPoint(v);
+      const visivel = dentro && camPos.distanceTo(v) < LOD_PERTO + 15;
+      if (!visivel && dentro) {
         const i = nLonge.nos++;
         if (i < MAX) { o3.position.set(h.x, y, h.z); o3.rotation.set(0, h.rumo, 0); o3.scale.setScalar(1.8); o3.updateMatrix(); longe.nos.setMatrixAt(i, o3.matrix); longe.nos.setColorAt(i, cor.set(h.cor)); }
       }
@@ -201,6 +263,45 @@ export async function criarUnidades({ cena, altura, sim, construcoes, pesado, ca
     marcas.count = nm; marcas.instanceMatrix.needsUpdate = true; if (marcas.instanceColor) marcas.instanceColor.needsUpdate = true;
     faiscas.count = nf; faiscas.instanceMatrix.needsUpdate = true;
     for (const lado of ['nos', 'eles']) { longe[lado].count = Math.min(MAX, nLonge[lado]); longe[lado].instanceMatrix.needsUpdate = true; longe[lado].instanceColor.needsUpdate = true; }
+
+    // placas de contagem: aparecem quando a câmera sobe (mapa inteiro), somem de perto
+    const alfa = Math.min(1, Math.max(0, (camPos.y - 165) / 50));
+    placas.material.uniforms.uAlfa.value = alfa;
+    placas.material.uniforms.uTela.value.set(innerWidth, innerHeight);
+    placas.material.uniforms.uTam.value = innerWidth < 700 ? 18 : 22;
+    let np = 0;
+    if (alfa > 0) {
+      // blocos: tropas vivas do mesmo lado e da mesma rota, a menos de 4,5 de distância uma da outra na rota
+      const grupos = new Map();
+      for (const tp of est.tropas) {
+        if (tp.estado === 'morta') continue;
+        const k = `${tp.lado}${tp.rota}`;
+        if (!grupos.has(k)) grupos.set(k, []);
+        grupos.get(k).push(tp);
+      }
+      const aNum = placas.geometry.attributes.aNum, aCor = placas.geometry.attributes.aCor;
+      for (const lista of grupos.values()) {
+        lista.sort((a, b) => a.s - b.s);
+        let ini = 0;
+        for (let i = 1; i <= lista.length; i++) {
+          if (i < lista.length && lista[i].s - lista[i - 1].s < 4.5) continue;
+          const bloco = lista.slice(ini, i); ini = i;
+          if (np >= 48) break;
+          const tp0 = bloco[0], sm = bloco.reduce((a, b) => a + b.s, 0) / bloco.length;
+          // um pouco atrás do bloco (para o lado da própria base): no choque, as duas placas não se cobrem
+          const p = naCurva(ROTAS[tp0.rota], sm - tp0.dir * 4.5);
+          const y = altura(p.x, p.z) + 3.4;
+          v.set(p.x, y, p.z); if (!frustum.containsPoint(v)) continue;
+          o3.position.copy(v); o3.rotation.set(0, 0, 0); o3.scale.setScalar(1); o3.updateMatrix();
+          placas.setMatrixAt(np, o3.matrix);
+          aNum.setX(np, Math.min(16, bloco.length));
+          const c = tp0.lado === 'nos' ? corPlacaNos : corPlacaEles; aCor.setXYZ(np, c.r, c.g, c.b);
+          np++;
+        }
+      }
+      aNum.needsUpdate = true; aCor.needsUpdate = true;
+    }
+    placas.count = np; placas.instanceMatrix.needsUpdate = true;
 
     // disparos: bola de luz em arco da ponta da torre até o alvo
     let ndp = 0;

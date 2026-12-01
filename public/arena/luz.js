@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { BORDA } from './planta.js';
 import { smooth, lerp } from './ruido.js';
+import { ceu } from './moldura.js';
 
 const C = (h) => new THREE.Color(h);
 const mistura = (a, b, t) => a.clone().lerp(b, t);
@@ -58,24 +59,32 @@ export function criarLuz({ cena, renderer, pesado }) {
     const dir = dia > 0.5 ? dirSol : dirLua;
     estado.solDir.copy(dir);
     sol.position.copy(dir).multiplyScalar(260); sol.target.position.set(0, 0, 0);
-    const corSol = mistura(mistura(C('#fff3dc'), C('#ffa45a'), dourado), C('#9cb2ff'), estado.noite);
+    // Rodada 3: o fim de tarde da rodada 2 ficou escuro e marrom. O sol baixo agora é ouro claro (não laranja),
+    // mais forte para compensar o ângulo raso, e o céu de ambiente é lilás-pêssego claro: as sombras ficam
+    // frias e legíveis, o lado aceso fica quente, e a cena continua clara.
+    const corSol = mistura(mistura(C('#fff3dc'), C('#ffc27a'), dourado), C('#9cb2ff'), estado.noite);
     sol.color.copy(corSol); estado.solCor.copy(corSol);
-    sol.intensity = lerp(1.15, 3.1, dia) * (1 + dourado * 0.12);
-    // céu do fim de tarde: luz de ambiente lilás-pêssego (as sombras ficam frias, o sol quente)
-    hemi.color.copy(mistura(mistura(C('#d4e6ff'), C('#d8b8d8'), dourado), C('#5a6cb0'), estado.noite));
-    hemi.groundColor.copy(mistura(mistura(C('#5e5340'), C('#6a4a40'), dourado), C('#1e2436'), estado.noite));
-    hemi.intensity = lerp(1.0, 0.86, dia);
+    sol.intensity = lerp(1.15, 3.1, dia) * (1 + dourado * 0.62);
+    hemi.color.copy(mistura(mistura(C('#d4e6ff'), C('#e4cfe6'), dourado), C('#5a6cb0'), estado.noite));
+    hemi.groundColor.copy(mistura(mistura(C('#5e5340'), C('#7a6050'), dourado), C('#1e2436'), estado.noite));
+    hemi.intensity = lerp(1.0, 0.86, dia) * (1 + dourado * 0.3);
     estado.ambiente = lerp(0.5, 1, dia);
-    const nevoa = mistura(mistura(C('#bcd0e2'), C('#eab48e'), dourado), C('#141c33'), estado.noite);
+    const nevoa = mistura(mistura(C('#bcd0e2'), C('#f2c9a4'), dourado), C('#141c33'), estado.noite);
     cena.fog.color.copy(nevoa);
     cena.background = nevoa;
     estado.ceuCor.copy(mistura(mistura(C('#a9cff0'), C('#f2c49c'), dourado * 0.7), C('#2c3a66'), estado.noite));
-    renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.32;
+    // céu do horizonte em degradê (pintado na névoa das serras, moldura.js): ouro para o lado do sol, lilás do outro
+    ceu.uSolXZ.value.set(dirSol.x, dirSol.z).normalize();
+    ceu.uCeuSol.value.copy(mistura(mistura(C('#c6d8ea'), C('#ffcf8c'), dourado), C('#1c2644'), estado.noite));
+    ceu.uCeuOposto.value.copy(mistura(mistura(C('#adc3dc'), C('#a99ccc'), dourado), C('#0f1630'), estado.noite));
+    ceu.uNoiteM.value = estado.noite;
+    renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.36;
     if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
   }
 
   /** A névoa acompanha a distância da câmera: de longe o mapa inteiro fica nítido e só o fundo some. */
-  function ajustarNevoa(distancia) { cena.fog.near = distancia * 1.2; cena.fog.far = distancia * 3.4 + 160; }
+  // no fim de tarde a névoa chega mais perto: é ela que pinta o céu em degradê sobre as serras do fundo
+  function ajustarNevoa(distancia) { const d = estado.dourado || 0; cena.fog.near = distancia * (1.2 - 0.3 * d); cena.fog.far = distancia * (3.4 - 1.1 * d) + 160; }
 
   return { hemi, sol, estado, aplicarHora, ajustarNevoa };
 }

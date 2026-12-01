@@ -6,7 +6,7 @@
 // as mesmas construções ficam gastas, escurecidas e puxadas para o roxo e a brasa.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { lod } from './lod.js';
+import { lod, comLod } from './lod.js';
 
 const BASE = '/arena/modelos';
 const carregador = new GLTFLoader();
@@ -61,7 +61,7 @@ function corDeles(r, g, b) {
 /** Pinheiros alaranjados do lado deles viram brasa apagada: ferrugem escura puxada para o roxo. */
 function corBrasa(r, g, b) {
   let [h, s, l] = rgb2hsl(r, g, b);
-  if (h < 0.15 && s > 0.3) { h = 0.99 + (h - 0.08) * 0.4; s *= 0.55; l *= 0.62; }
+  if (h < 0.15 && s > 0.3) { h = 0.99 + (h - 0.08) * 0.4; s *= 0.4; l *= 0.6; }
   else { s *= 0.6; l *= 0.8; }
   return hsl2rgb((h + 1) % 1, s, l);
 }
@@ -125,8 +125,8 @@ export function comVento(mat, alturaModelo, forca = 1) {
 }
 
 const o3 = new THREE.Object3D(), cor = new THREE.Color();
-function malhaInstanciada(p, itens, material, sombra, recebe) {
-  const mesh = new THREE.InstancedMesh(p.geo, material ? material(p.mat) : p.mat, itens.length);
+function malhaInstanciada(p, itens, mat, sombra, recebe) {
+  const mesh = new THREE.InstancedMesh(p.geo, mat, itens.length);
   itens.forEach((it, i) => {
     o3.position.set(it.x, it.y || 0, it.z);
     o3.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
@@ -140,6 +140,13 @@ function malhaInstanciada(p, itens, material, sombra, recebe) {
   mesh.computeBoundingSphere();
   return mesh;
 }
+// o mesmo material de origem com o mesmo papel de nível de detalhe vira um material só (um programa só)
+const comPapel = new Map();
+function materialComLod(mat, papel) {
+  const k = `${mat.uuid}:${papel}`;
+  if (!comPapel.has(k)) comPapel.set(k, comLod(mat.clone(), papel));
+  return comPapel.get(k);
+}
 /**
  * Instancia as peças de um modelo. itens: [{ x, y, z, ry, s, sx, sy, sz, rx, rz, cor }].
  * Devolve um Group com uma InstancedMesh por peça.
@@ -147,19 +154,45 @@ function malhaInstanciada(p, itens, material, sombra, recebe) {
  *   blocos: lado do bloco do mapa; a versão de perto é dividida em blocos (a câmera próxima só desenha os que vê);
  *   longe: peças da silhueta barata [{ geo, mat }], um desenho só para o mapa todo quando a câmera está longe;
  *   pequeno: some de longe.
+ * A versão de perto e a de longe se misturam por pontilhado numa faixa de distância (lod.js).
  */
 export function instanciar(lista, itens, { sombra = true, recebe = true, material, nome, blocos = 0, longe = null, itensLonge = null, sombraLonge = false, pequeno = false } = {}) {
   const g = new THREE.Group();
   if (!itens.length) return g;
   g.name = nome || 'instancias';
+  // Rodada 3: peças pesadas espalhadas pelo mapa inteiro (torres, quartéis, cercas, caixotes das bases) eram uma
+  // malha só, e a câmera de perto desenhava as 22 torres para ver duas. Se a peça pesa (mais de 4 mil
+  // triângulos somando as cópias) e se espalha por mais de 60 unidades, ela também vai em blocos de 66.
+  if (!blocos && !longe) {
+    const tri = lista.reduce((a, p) => a + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0) * itens.length;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const it of itens) { x0 = Math.min(x0, it.x); x1 = Math.max(x1, it.x); z0 = Math.min(z0, it.z); z1 = Math.max(z1, it.z); }
+    if (tri > 4000 && Math.max(x1 - x0, z1 - z0) > 60) blocos = 66;
+  }
   const grupos = new Map();
   if (blocos) for (const it of itens) { const k = `${Math.floor(it.x / blocos)},${Math.floor(it.z / blocos)}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); }
   else grupos.set('0', itens);
+  // um material por peça (não um por bloco): a função `material` clona, e cada bloco ganharia o seu
+  const papel = longe ? 'perto' : pequeno ? 'pequeno' : null;
+  const mats = lista.map((p) => {
+    const m = material ? material(p.mat) : p.mat;
+    if (!papel) return m;
+    return m === p.mat ? materialComLod(m, papel) : comLod(m, papel);
+  });
   const perto = [];
-  for (const parte of grupos.values()) for (const p of lista) { const m = malhaInstanciada(p, parte, material, sombra, recebe); g.add(m); perto.push(m); }
+  for (const parte of grupos.values()) lista.forEach((p, i) => { const m = malhaInstanciada(p, parte, mats[i], sombra, recebe); g.add(m); perto.push(m); });
   if (longe) {
-    const l = longe.map((p) => { const m = malhaInstanciada(p, itensLonge || itens, null, sombraLonge, recebe); m.visible = false; m.name = 'longe'; g.add(m); return m; });
-    lod.registrar({ perto, longe: l });
+    // a versão de longe existe duas vezes: inteira (um desenho para o mapa todo, quando nada está perto) e em
+    // blocos grandes (na faixa de troca, a câmera só desenha os blocos que vê e os que ainda têm algo longe)
+    const todos = itensLonge || itens;
+    const l = longe.map((p) => { const m = malhaInstanciada(p, todos, materialComLod(p.mat, 'longe'), sombraLonge, recebe); m.visible = false; m.name = 'longe'; g.add(m); return m; });
+    const lb = [];
+    if (blocos) {
+      const gl = new Map(), B = blocos * 2;
+      for (const it of todos) { const k = `${Math.floor(it.x / B)},${Math.floor(it.z / B)}`; if (!gl.has(k)) gl.set(k, []); gl.get(k).push(it); }
+      for (const parte of gl.values()) for (const p of longe) { const m = malhaInstanciada(p, parte, materialComLod(p.mat, 'longe'), false, recebe); m.visible = false; m.name = 'longe'; g.add(m); lb.push(m); }
+    }
+    lod.registrar({ perto, longe: l, longeBlocos: lb });
   } else if (pequeno) lod.registrar({ perto, pequeno: true });
   return g;
 }

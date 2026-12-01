@@ -6,7 +6,8 @@
 // trecho de pinheiros, outro de copas redondas, álamos perto da água), não de sorteio árvore a árvore, que é
 // como uma mata de verdade se lê de cima. Na rodada 1, 97% das árvores do nosso lado eram o mesmo cone.
 // Nosso lado: copas redondas (duas variedades), pinheiros, álamos e a copa grande dos modelos. Lado deles:
-// copas murchas cinza-roxo, cones secos, árvores mortas e pinheiros de brasa.
+// árvores tortas, copas murchas em guarda-chuva, árvores mortas, troncos caídos e tocos; o pinheiro de brasa
+// é o destaque raro. (Na rodada 2 metade das árvores deles era o cone do nosso lado recolorido.)
 // Cada espécie tem a versão de perto (em blocos do mapa) e a silhueta de longe (lod.js).
 import * as THREE from 'three';
 import { R, BORDA, LARG_ROTA, TORRES, QUARTEIS, NUCLEO, FONTE, COVAS, ACAMPAMENTOS, RUINAS, PONTES, ROTAS, TRILHAS, RIO, larguraRio, ladoDe } from './planta.js';
@@ -20,7 +21,6 @@ const BLOCO = 44; // lado do bloco do mapa (a câmera próxima só desenha os bl
 const MODELOS = {
   pinheiro: { arq: 'medieval/tree_single_A.gltf', alt: [5.4, 8.0], larg: 1.3, tinta: ['#b8c6a4', '#a9b996', '#c4ccaa', '#9fb092'] },
   grande: { arq: 'medieval/tree_single_B.gltf', alt: [6.4, 8.6], larg: 1.15, tinta: ['#c6cfae', '#b8c4a0', '#d0d4b0'] },
-  copaSeca: { arq: 'medieval/tree_single_A.gltf', alt: [4.8, 7.0], larg: 1.3, deles: true, mat: 'seca', tinta: ['#ffffff', '#e2dae6', '#d2c8d6', '#ece0da'] },
   seca: { arq: 'assombrado/tree_dead_large.gltf', alt: [5.0, 7.0], larg: 1, deles: true, tinta: ['#ffffff', '#d8d0dc'] },
   secaM: { arq: 'assombrado/tree_dead_medium.gltf', alt: [4.2, 6.0], larg: 1, deles: true, tinta: ['#ffffff', '#d8d0dc'] },
   secaP: { arq: 'assombrado/tree_dead_small.gltf', alt: [3.2, 4.6], larg: 1, deles: true, tinta: ['#ffffff', '#e6d6d0'] },
@@ -32,7 +32,11 @@ const PROPRIAS = {
   carvalho: { geo: () => E.copaRedonda({ copa: '#5b8541', sem: 3 }), longe: () => E.longeRedonda('#557d3e'), alt: [5.0, 7.2], larg: 1.12 },
   carvalhoE: { geo: () => E.copaRedonda({ copa: '#4a7239', casca: '#5a3e2c', bolas: 4, sem: 8 }), longe: () => E.longeRedonda('#466c37'), alt: [5.6, 7.8], larg: 1.18 },
   alamo: { geo: () => E.alamo({ copa: '#7a9450', sem: 5 }), longe: () => E.longeRedonda('#748e4c', '#7a6a56', 0.6, 0.26), alt: [6.0, 8.4], larg: 0.95 },
-  murcha: { geo: () => E.copaRedonda({ copa: '#5a4c54', casca: '#33292d', bolas: 3, sem: 13, alta: 0.22, achatada: 0.55 }), longe: () => E.longeRedonda('#54474f', '#33292d', 0.76, 0.3), alt: [3.8, 5.2], larg: 0.9, deles: true },
+  // lado deles: espécies próprias de terra gasta (especies.js), cada uma com a sua silhueta de longe
+  torta: { geo: () => E.torta({ copa: '#6c6156', sem: 31 }), longe: () => E.longeTorta('#665b52', '#3b3034'), alt: [4.2, 6.0], larg: 1.0, deles: true },
+  tortaB: { geo: () => E.torta({ copa: '#5e5462', casca: '#33292f', sem: 34 }), longe: () => E.longeTorta('#584e5c', '#33292f'), alt: [3.6, 5.2], larg: 1.05, deles: true },
+  guarda: { geo: () => E.guardaChuva({ copa: '#5c5258', sem: 37 }), longe: () => E.longeGuardaChuva('#564c54', '#352a30'), alt: [4.0, 5.4], larg: 1.0, deles: true },
+  guardaB: { geo: () => E.guardaChuva({ copa: '#635d50', casca: '#3a3028', sem: 39 }), longe: () => E.longeGuardaChuva('#5d574a', '#3a3028'), alt: [3.4, 4.6], larg: 0.95, deles: true },
 };
 const TINTA_NOS = ['#ffffff', '#f2f5e8', '#e6ecd6', '#fff4e0', '#e2eadc', '#f6f0d8'];
 const TINTA_ELES = ['#ffffff', '#ece6ee', '#ddd4e0', '#f2e6e0'];
@@ -53,6 +57,7 @@ export async function criarFloresta({ campos, altura, pesado }) {
   const lista = Object.fromEntries([...Object.keys(MODELOS), ...Object.keys(PROPRIAS)].map((k) => [k, []]));
   const passo = pesado ? 2.3 : 2.6;
   const arvores = []; // para o minimapa
+  const caidos = [], tocos = []; // chão da mata deles
   for (let z = -BORDA + 3; z < BORDA - 3; z += passo) for (let x = -BORDA + 3; x < BORDA - 3; x += passo) {
     const px = x + (r() - 0.5) * passo * 0.9, pz = z + (r() - 0.5) * passo * 0.9;
     const fora = Math.max(Math.abs(px), Math.abs(pz)) > R + 4;
@@ -60,7 +65,8 @@ export async function criarFloresta({ campos, altura, pesado }) {
     const bordaRasgada = (ruido(px * 0.35, pz * 0.35) - 0.5) * 2.2;
     if (dRota < LARG_ROTA / 2 + 3.6 + bordaRasgada) continue;
     if (bRio < 2.6 + bordaRasgada * 0.5) continue;
-    if (dTr < 2.3 + bordaRasgada * 0.4) continue;
+    // a árvore começa no alto do barranco da trilha (não na encosta): a faixa de rocha do degrau fica à vista
+    if (dTr < 3.0 + bordaRasgada * 0.4) continue;
     const pav = amostrar(campos.pavimento, px, pz);
     if (pav > 0.08 || (pl > 0.2 && pl < 0.97)) continue; // nada na calçada nem na encosta do barranco
     if (pl >= 0.97 && r() < 0.6) continue;          // jardim da base: árvores esparsas
@@ -80,10 +86,12 @@ export async function criarFloresta({ campos, altura, pesado }) {
       else if (bRio < 9 && t < 0.45) esp = 'alamo';                     // álamos na beira da água
       else esp = t < 0.07 ? 'grande' : t < 0.15 ? 'alamo' : t < 0.2 ? 'pinheiro' : m2 > 0.5 ? 'carvalhoE' : 'carvalho';
     } else {
-      if (r() < 0.12) continue; // a mata deles é um pouco mais rala: lê como terra gasta
+      // a mata deles é mais rala: no buraco fica um tronco caído ou um toco (terra gasta, não mata viva)
+      if (r() < 0.14) { if (!fora) (r() < 0.45 ? caidos : tocos).push({ x: px, z: pz, y: h, ry: r() * 6.3 }); continue; }
       const morto = m1 > 0.6;
-      if (morto) esp = t < 0.32 ? 'seca' : t < 0.58 ? 'secaM' : t < 0.72 ? 'secaP' : t < 0.84 ? 'murcha' : t < 0.94 ? 'copaSeca' : 'pinhoM';
-      else esp = t < 0.52 ? 'copaSeca' : t < 0.68 ? 'murcha' : t < 0.78 ? 'secaM' : t < 0.86 ? 'secaP' : t < 0.96 ? 'pinhoM' : 'pinho';
+      const torcida = m2 > 0.5 ? 'torta' : 'tortaB', chuva = m2 > 0.45 ? 'guarda' : 'guardaB';
+      if (morto) esp = t < 0.28 ? 'seca' : t < 0.5 ? 'secaM' : t < 0.65 ? 'secaP' : t < 0.86 ? torcida : t < 0.97 ? chuva : 'pinhoM';
+      else esp = t < 0.41 ? torcida : t < 0.61 ? chuva : t < 0.75 ? 'secaM' : t < 0.85 ? 'secaP' : t < 0.94 ? 'seca' : t < 0.985 ? 'pinhoM' : 'pinho';
     }
     // a primeira fileira de cada rota é mais baixa (não tapa as tropas quando a câmera inclina)
     const beira = dRota < LARG_ROTA / 2 + 6.5 ? 0.8 : 1;
@@ -105,7 +113,7 @@ export async function criarFloresta({ campos, altura, pesado }) {
       const inst = itens.map((it) => { const s = it.h / H; return { x: it.x, y: it.y - 0.2 * s, z: it.z, ry: it.ry, s, sx: s * sx, sz: s * sx, sy: s * (0.9 + ((it.x * 7.3 + it.z * 3.1) % 1 + 1) % 1 * 0.2), cor: it.cor }; });
       // silhueta de longe com a cor média do próprio modelo (sem salto de cor ao afastar)
       const cm = coresDoModelo(ps, recolor);
-      const seca = k.startsWith('seca'), cone = k.startsWith('pinh') || k === 'copaSeca';
+      const seca = k.startsWith('seca'), cone = k.startsWith('pinh');
       const geoL = seca ? E.longeSeca(cm.baixo) : cone ? E.longeCone(cm.alto) : E.longeRedonda(cm.alto, cm.baixo);
       // a silhueta de longe tem altura 1; a instância escala pela altura do modelo
       const instL = inst.map((it) => ({ ...it, y: it.y + 0.2 * it.s, s: undefined, sx: it.sx * H, sy: it.sy * H, sz: it.sz * H }));
@@ -116,6 +124,14 @@ export async function criarFloresta({ campos, altura, pesado }) {
       const grp = instanciar([{ geo, mat: matPerto }], inst, { nome: k, blocos: pesado ? 0 : BLOCO, material: (m) => comVento(m, 1, def.deles ? 0.5 : 1), longe: [{ geo: geoL, mat: matLonge }], sombraLonge: true });
       g.add(grp);
     }
+  }
+  // troncos caídos e tocos no chão da mata deles (e alguns na beira das trilhas): sempre visíveis, são baratos
+  {
+    const mat = E.materialEspecie();
+    const ic = caidos.map((c) => ({ x: c.x, y: c.y - 0.05, z: c.z, ry: c.ry, s: 3.6 + r() * 2.4, cor: TINTA_ELES[Math.floor(r() * 4)] }));
+    g.add(instanciar([{ geo: E.troncoCaido({}), mat }], ic, { nome: 'troncos-caidos', blocos: pesado ? 0 : BLOCO * 2 }));
+    const it = tocos.map((c) => { const s = 0.9 + r() * 0.6; return { x: c.x, y: c.y - 0.1, z: c.z, ry: c.ry, s, sy: s * (0.8 + r() * 0.6), cor: TINTA_ELES[Math.floor(r() * 4)] }; });
+    g.add(instanciar([{ geo: E.toco({}), mat }], it, { nome: 'tocos', blocos: pesado ? 0 : BLOCO * 2 }));
   }
   // ---------- orla e sub-bosque: arbustos e samambaias na beira das rotas, trilhas, clareiras e margens ----------
   // É o que tira a mata de "tapete de copas cortado a faca": entre a terra batida e o tronco há sempre uma

@@ -2,7 +2,8 @@
 // como duas faixas pretas em cima e embaixo do mapa (que ficava parecendo uma ilha).
 //
 // Agora o vale da Arena continua: do nosso lado (sul e oeste) a mata baixa sobe em colinas verdes até serras
-// de pedra clara; do lado deles (norte e leste) a terra sobe em escarpas escuras, com mata seca; o rio segue
+// de pedra clara; do lado deles (norte e leste) a terra sobe em escarpas em patamares (paredões de rocha em
+// camadas, brasa nas fendas), com chão de cinza e bosques de mata seca nos patamares; o rio segue
 // pelo vale nas duas pontas, até sumir na névoa. É uma malha só, com um sombreador que pinta copas (células
 // de ruído: a mata vista de longe), rocha nas encostas e a névoa de distância. A malha começa exatamente na
 // borda do terreno (mesma altura na emenda), então não há degrau nem buraco entre o mapa e o mundo.
@@ -12,6 +13,7 @@ import { amostrar } from './terreno.js';
 import { fbm, smooth, RUIDO_GLSL } from './ruido.js';
 
 const LONGE = 760; // meio lado do mundo desenhado
+const FINO = 168;  // até BORDA + FINO a grade é fina (as escarpas deles precisam de vértices para existir)
 
 /** Altura do mundo fora do terreno: colinas que crescem em serras, com o vale do rio na diagonal. */
 function alturaFora(x, z) {
@@ -19,18 +21,38 @@ function alturaFora(x, z) {
   const vale = smooth(9, 46, Math.abs(x - z) * Math.SQRT1_2); // 0 no leito do rio, 1 longe dele
   const perto = 6 + fbm(x / 16 + 40, z / 16) * 18;                       // a mesma serra da borda do terreno
   const serra = smooth(BORDA - 6, BORDA + 140, e) * (10 + fbm(x / 70 + 3, z / 70 - 5) * 70 + fbm(x / 22, z / 22) * 14);
-  const eles = smooth(-60, 60, ladoDe(x, z));                           // o lado deles é mais alto e escarpado
-  const h = (perto + serra * (0.8 + 0.5 * eles)) * vale;
+  const eles = smooth(-30, 40, ladoDe(x, z));                           // o lado deles é mais alto e escarpado
+  let h = (perto + serra * (0.8 + 0.5 * eles)) * vale;
+  // Rodada 3: do lado deles a terra sobe em escarpas, patamares chatos e paredões curtos (terra rachada,
+  // não colina macia). O degrau é a altura quantizada com a quina suavizada; a borda dos patamares é
+  // rasgada por ruído para não virar curva de nível de mapa.
+  if (eles > 0.01) {
+    const passo = 7.5, k = (h + (fbm(x / 13 - 9, z / 13 + 4) - 0.5) * 6) / passo, f = k - Math.floor(k);
+    const degrau = (Math.floor(k) + smooth(0.72, 0.94, f)) * passo;
+    h += (degrau - h) * eles * smooth(BORDA - 2, BORDA + 10, e) * vale;
+  }
   return Math.max(AGUA - 1.4, h + (1 - vale) * (AGUA - 1.2));
 }
+
+// Céu do horizonte, pintado na névoa da moldura: a câmera do gênero quase não vê céu, então o "céu" que se vê
+// é a névoa sobre as serras do fundo. Ela ganha cor pela direção: quente para o lado do sol, fria do outro
+// (no fim de tarde, ouro a oeste e lilás a leste). luz.js atualiza estes valores a cada mudança de hora.
+export const ceu = {
+  uSolXZ: { value: new THREE.Vector2(0, 1) },
+  uCeuSol: { value: new THREE.Color('#bcd0e2') },
+  uCeuOposto: { value: new THREE.Color('#bcd0e2') },
+  uNoiteM: { value: 0 },
+};
 
 export function criarMoldura(campos) {
   // grade com uma fileira de vértices exatamente em ±BORDA (a emenda com o terreno)
   const eixo = [];
-  for (let v = -LONGE; v < -BORDA - 1; v += 24) eixo.push(v);
+  for (let v = -LONGE; v < -BORDA - FINO - 1; v += 24) eixo.push(v);
+  for (let v = -BORDA - FINO; v < -BORDA - 1; v += 8) eixo.push(v);
   for (let v = -BORDA; v <= BORDA + 0.01; v += 12) eixo.push(Math.min(v, BORDA));
   if (eixo[eixo.length - 1] !== BORDA) eixo.push(BORDA);
-  for (let v = BORDA + 24; v <= LONGE; v += 24) eixo.push(v);
+  for (let v = BORDA + 6; v <= BORDA + FINO; v += 8) eixo.push(v);
+  for (let v = BORDA + FINO + 24; v <= LONGE; v += 24) eixo.push(v);
   const n = eixo.length, pos = new Float32Array(n * n * 3), ind = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = eixo[i], z = eixo[j], e = Math.max(Math.abs(x), Math.abs(z)), k = (j * n + i) * 3;
@@ -51,12 +73,24 @@ export function criarMoldura(campos) {
 
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, flatShading: false });
   mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, ceu);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundoM; varying vec3 vNormalM;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundoM = (modelMatrix * vec4(transformed, 1.0)).xyz; vNormalM = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vMundoM; varying vec3 vNormalM;\n${RUIDO_GLSL}\n${MOLDURA_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = corDaMoldura(vMundoM, normalize(vNormalM));');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vMundoM; varying vec3 vNormalM;\nuniform vec2 uSolXZ; uniform vec3 uCeuSol, uCeuOposto; uniform float uNoiteM;\n${RUIDO_GLSL}\n${MOLDURA_GLSL}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = corDaMoldura(vMundoM, normalize(vNormalM));')
+      // brasa nas fendas das escarpas deles: fraca de dia, acesa à noite
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.3, 0.08) * gBrasaM * mix(0.05, 0.55, uNoiteM);')
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+        // além da névoa da câmera, o mundo some no céu conforme se afasta da borda do mapa (perspectiva aérea):
+        // o olho fica no mapa e a borda de cima da tela vira céu em degradê
+        float eM = max(abs(vMundoM.x), abs(vMundoM.z));
+        float fogFactor = max(smoothstep(fogNear, fogFar, vFogDepth), smoothstep(${(BORDA + 30).toFixed(1)}, ${(BORDA + 430).toFixed(1)}, eM) * 0.9);
+        vec2 dirV = normalize(vMundoM.xz - cameraPosition.xz + 1e-4);
+        float paraSol = dot(dirV, uSolXZ) * 0.5 + 0.5;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uCeuOposto, uCeuSol, smoothstep(0.1, 1.0, paraSol)), fogFactor);
+      #endif`);
   };
   const malha = new THREE.Mesh(geo, mat);
   malha.name = 'moldura'; malha.receiveShadow = false;
@@ -64,6 +98,7 @@ export function criarMoldura(campos) {
 }
 
 const MOLDURA_GLSL = /* glsl */`
+float gBrasaM = 0.0;
 // células: o centro de cada copa clareia, a borda escurece (mata vista de longe)
 float copas(vec2 p, out float id){
   vec2 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0; id = 0.0;
@@ -76,27 +111,55 @@ float copas(vec2 p, out float id){
 }
 vec3 corDaMoldura(vec3 w, vec3 n){
   vec2 p = w.xz;
-  float e = max(abs(p.x), abs(p.y));
   float lado = smoothstep(-30.0, 30.0, (p.x - p.y) * 0.7071 + (aFbm(p * 0.01) - 0.5) * 60.0);
-  float id; float c = copas(p / 2.8, id);
-  float copa = 1.0 - smoothstep(0.2, 0.75, c);
-  vec3 mataN = mix(vec3(0.035, 0.075, 0.03), vec3(0.07, 0.13, 0.045), id) * (0.62 + 0.42 * copa) * (0.85 + 0.3 * aRuido(p * 0.07));
-  vec3 mataE = mix(vec3(0.05, 0.04, 0.06), vec3(0.085, 0.065, 0.09), id) * (0.6 + 0.55 * copa);
-  // a mata deles rala: entre as copas aparece chão cinza
-  mataE = mix(vec3(0.075, 0.068, 0.072), mataE, smoothstep(0.35, 0.6, aFbm(p * 0.05)) * 0.6 + copa * 0.4);
-  // algumas copas fora do tom: álamo claro do nosso lado, pinheiro de brasa do lado deles (o mesmo vocabulário da mata do mapa)
-  mataN = mix(mataN, vec3(0.08, 0.11, 0.04) * (0.7 + 0.5 * copa), step(0.94, id));
-  mataE = mix(mataE, vec3(0.085, 0.04, 0.04) * (0.7 + 0.5 * copa), step(0.93, id));
-  vec3 col = mix(mataN, mataE, lado);
-  // encostas: rocha em camadas (clara do nosso lado, escura do lado deles), e a mata some no alto
   float incl = 1.0 - n.y;
-  float alto = smoothstep(40.0, 70.0, w.y + (aRuido(p * 0.05) - 0.5) * 18.0);
-  float rocha = max(smoothstep(0.38, 0.62, incl + (aRuido(p * 0.08) - 0.5) * 0.2), alto);
   float camada = fract(w.y * 0.35 + aRuido(p * 0.03) * 0.8);
-  vec3 rN = mix(vec3(0.16, 0.15, 0.13), vec3(0.25, 0.235, 0.2), camada), rE = mix(vec3(0.055, 0.048, 0.065), vec3(0.095, 0.08, 0.1), camada);
-  col = mix(col, mix(rN, rE, lado), rocha);
-  // cume claro do nosso lado (pedra ao sol); brasa fraca nas fendas do lado deles
-  col = mix(col, vec3(0.45, 0.45, 0.43), smoothstep(70.0, 92.0, w.y) * (1.0 - lado));
+  float alto = smoothstep(40.0, 70.0, w.y + (aRuido(p * 0.05) - 0.5) * 18.0);
+  vec3 col = vec3(0.0);
+  // ---- o nosso lado: mata baixa em copas, rocha clara nas encostas, cume claro ----
+  if (lado < 0.999) {
+    float id; float c = copas(p / 2.8, id);
+    float copa = 1.0 - smoothstep(0.2, 0.75, c);
+    vec3 mataN = mix(vec3(0.035, 0.075, 0.03), vec3(0.07, 0.13, 0.045), id) * (0.62 + 0.42 * copa) * (0.85 + 0.3 * aRuido(p * 0.07));
+    mataN = mix(mataN, vec3(0.08, 0.11, 0.04) * (0.7 + 0.5 * copa), step(0.94, id));
+    float rocha = max(smoothstep(0.38, 0.62, incl + (aRuido(p * 0.08) - 0.5) * 0.2), alto);
+    vec3 rN = mix(vec3(0.16, 0.15, 0.13), vec3(0.25, 0.235, 0.2), camada);
+    col = mix(mataN, rN, rocha);
+    col = mix(col, vec3(0.45, 0.45, 0.43), smoothstep(70.0, 92.0, w.y));
+  }
+  // ---- o lado deles: escarpas em patamares, chão de cinza, mata seca e brasa nas fendas ----
+  // (na rodada 2 era marrom com pintas vermelhas, sem desenho)
+  if (lado > 0.001) {
+    float parede = smoothstep(0.3, 0.55, incl + (aRuido(p * 0.11) - 0.5) * 0.12);
+    // patamar: cinza de terra queimada, com manchas de pó mais claro e rachaduras
+    float po = aFbm(p * 0.035);
+    vec3 cinza = mix(vec3(0.085, 0.078, 0.084), vec3(0.15, 0.135, 0.14), smoothstep(0.35, 0.75, po));
+    float racha = 1.0 - smoothstep(0.0, 0.05, abs(aRuido(p * 0.18) - 0.5));
+    cinza *= 1.0 - 0.35 * racha * smoothstep(0.4, 0.7, aRuido(p * 0.04 + 5.0));
+    // mata seca nos patamares, em bosques: tronco nu (ponto escuro com galhos ralos) e a sombra curta ao norte
+    float id; float c = copas(p / 3.2, id);
+    float idS; float cS = copas((p + vec2(-0.5, 1.3)) / 3.2, idS);
+    float bosque = smoothstep(0.42, 0.62, aFbm(p * 0.022 + 9.0));
+    float tem = step(id, 0.25 + 0.6 * bosque), temS = step(idS, 0.25 + 0.6 * bosque);
+    float galhos = (1.0 - smoothstep(0.1, 0.34, c)) * tem;
+    float tronco = (1.0 - smoothstep(0.05, 0.11, c)) * tem;
+    float sombra = (1.0 - smoothstep(0.12, 0.36, cS)) * temS;
+    vec3 chao = cinza * (1.0 - 0.45 * sombra * (1.0 - parede));
+    chao = mix(chao, vec3(0.055, 0.045, 0.05), galhos * 0.55);
+    chao = mix(chao, vec3(0.03, 0.024, 0.028), tronco);
+    // algumas árvores de brasa no meio da mata seca (o mesmo vocabulário do mapa, apagado)
+    chao = mix(chao, vec3(0.11, 0.04, 0.035), (1.0 - smoothstep(0.08, 0.26, c)) * step(0.975, id) * bosque);
+    // paredão: rocha escura em camadas, a quina de cima clara (lê como degrau de longe)
+    vec3 rE = mix(vec3(0.045, 0.04, 0.052), vec3(0.1, 0.085, 0.1), camada) * (0.85 + 0.3 * aRuido(p * 0.3 + w.y));
+    vec3 e = mix(chao, rE, parede);
+    float quina = smoothstep(0.12, 0.3, incl) * (1.0 - parede);
+    e = mix(e, e * 1.6 + vec3(0.02), quina * 0.6);
+    // fendas com brasa no pé dos paredões (emissão em main: fraca de dia, acesa à noite)
+    float fenda = (1.0 - smoothstep(0.0, 0.06, abs(camada - 0.5))) * parede * smoothstep(0.55, 0.75, aRuido(p * 0.05 + 3.0));
+    gBrasaM = fenda * lado;
+    e = mix(e, vec3(0.16, 0.05, 0.03), fenda * 0.6);
+    col = lado >= 0.999 ? e : mix(col, e, lado);
+  }
   // o rio segue pelo vale até a névoa
   float rio = 1.0 - smoothstep(0.0, 1.2, w.y - ${(AGUA - 1.0).toFixed(2)});
   col = mix(col, mix(vec3(0.03, 0.13, 0.2), vec3(0.05, 0.07, 0.12), lado), rio);

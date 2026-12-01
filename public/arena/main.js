@@ -105,6 +105,8 @@ async function montar() {
     ceu.textContent = `${luz.estado.noite > 0.5 ? '☾' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   };
 
+  // distância focal em pixels: o nível de detalhe (lod.js) troca pela altura na tela, não pela distância pura
+  const focal = () => innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.cam.fov) / 2));
   const alvoVazio = new THREE.WebGLRenderTarget(1, 1);
   const camVazia = new THREE.PerspectiveCamera(10, 1, 1, 2); camVazia.position.set(0, 5000, 0); camVazia.lookAt(0, 6000, 0); camVazia.updateMatrixWorld();
   const relogioT = new THREE.Clock();
@@ -119,6 +121,7 @@ async function montar() {
     if (!horaFixa && performance.now() - ultimaHora > 60_000) { luz.aplicarHora(horaDoRelogio()); ultimaHora = performance.now(); }
     camera.atualizar(dt, terreno.altura);
     luz.ajustarNevoa(camera.distancia);
+    terreno.uLonge.value = Math.min(1, Math.max(0, (2.2 - camera.zoom) / 1.2));
     agua.atualizar(t, luz.estado);
     construcoes.atualizar(t, sim.estado);
     unidades.atualizar(dt, t);
@@ -130,18 +133,18 @@ async function montar() {
       // (1,1 milhão de triângulos na rodada 1). Neste quadro a câmera de verdade não desenha nada: uma câmera
       // vazia, virada para o céu, desenha num alvo de 1×1 e só a passada de sombra trabalha. A tela continua
       // mostrando o quadro anterior; no quadro seguinte o desenho normal já usa a sombra nova.
-      lod.atualizar(camera.zoom, 'sombra'); // a vegetação faz sombra pela silhueta de longe (lod.js)
+      lod.atualizar(camera.cam, focal(), 'sombra'); // a vegetação faz sombra pela silhueta de longe (lod.js)
       renderer.setRenderTarget(alvoVazio); renderer.render(cena, camVazia); renderer.setRenderTarget(null);
       const ri = renderer.info.render;
       info.chamadasComSombra = ri.calls; info.triangulosComSombra = ri.triangles;
       return;
     }
-    lod.atualizar(camera.zoom);
+    lod.atualizar(camera.cam, focal());
     if (composer) composer.render(dt); else renderer.render(cena, camera.cam);
     const ri = renderer.info.render;
     info.chamadas = ri.calls; info.triangulos = ri.triangles; info.geometrias = renderer.info.memory.geometries; info.texturas = renderer.info.memory.textures;
     if (pesado) { info.chamadasComSombra = ri.calls; info.triangulosComSombra = ri.triangles; }
-    info.zoom = +camera.zoom.toFixed(2); info.alvo = [+camera.alvo.x.toFixed(1), +camera.alvo.z.toFixed(1)];
+    info.zoom = +camera.zoom.toFixed(2); info.distMax = Math.round(camera.distMax); info.alvo = [+camera.alvo.x.toFixed(1), +camera.alvo.z.toFixed(1)];
     mini.desenhar();
     acumHud += dt; if (acumHud > 0.25) { hud(); acumHud = 0; }
     fpsN++; if (performance.now() - fpsT > 2000) { info.fps = +(fpsN * 1000 / (performance.now() - fpsT)).toFixed(1); fpsN = 0; fpsT = performance.now(); }
@@ -149,18 +152,22 @@ async function montar() {
     if (q.has('info') && quadros % 15 === 0) document.getElementById('info').textContent = `${info.chamadas} chamadas · ${(info.triangulos / 1000).toFixed(0)} mil triângulos · zoom ${info.zoom}`;
   }
   // para conferir o orçamento: triângulos por grupo de objetos (o que pesa mais primeiro)
+  // (sem sombra, só o que a câmera desenha: o que está fora do campo de visão não conta, como no quadro)
+  const fr = new THREE.Frustum(), mv = new THREE.Matrix4();
   arena.contar = (soSombra = false) => {
     const por = {};
-    if (soSombra) lod.atualizar(camera.zoom, 'sombra');
+    if (soSombra) lod.atualizar(camera.cam, focal(), 'sombra');
+    mv.multiplyMatrices(camera.cam.projectionMatrix, camera.cam.matrixWorldInverse); fr.setFromProjectionMatrix(mv);
     cena.traverse((o) => {
       if (!o.isMesh || !o.visible) return;
       if (soSombra && !o.castShadow) return;
       let pai = o.parent; while (pai) { if (!pai.visible) return; pai = pai.parent; }
+      if (!soSombra && o.frustumCulled && !fr.intersectsObject(o)) return;
       const geo = o.geometry, tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
-      const n = o.isInstancedMesh ? o.count : 1, k = o.parent?.name || o.name || o.type;
+      const n = o.isInstancedMesh ? o.count : 1, k = (o.parent?.name || o.name || o.type) + (o.name === 'longe' ? '(L)' : '');
       por[k] = (por[k] || 0) + tri * n;
     });
-    if (soSombra) lod.atualizar(camera.zoom);
+    if (soSombra) lod.atualizar(camera.cam, focal());
     const total = Object.values(por).reduce((a, b) => a + b, 0);
     return `total ${Math.round(total / 1000)}k · ` + Object.entries(por).sort((a, b) => b[1] - a[1]).slice(0, 28).map(([k, v]) => `${k}:${Math.round(v / 1000)}k`).join(' ');
   };

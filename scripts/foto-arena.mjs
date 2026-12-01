@@ -3,6 +3,8 @@
 //   node scripts/foto-arena.mjs [--cam=x,z,zoom] [--hora=0..24] [--modo=pesado] [--adiantar=segundos]
 //        [--largura=1600] [--altura=900] [--espera=3000] [--saida=foto.png] [--porta=4173] [--base=http://...]
 //        [--contar] [--js=código para rodar na página antes da foto] [--gpu (placa de vídeo de verdade, mede quadros/s)]
+//        [--placa=nvidia|intel (com --gpu: escolhe a placa num notebook com duas)] [--semlimite (com --gpu: sem
+//        o teto de 60 quadros/s da tela, para medir a folga de verdade)]
 // Precisa de um servidor que sirva public/ (node scripts/mundo-dev.mjs 4173 serve). Sem --hora, a foto sai
 // com a hora do relógio (como a página). A conta de chamadas e triângulos inclui tudo o que o quadro
 // desenha: a passada de sombra (quando o quadro a refaz) e o pós-processamento.
@@ -24,8 +26,15 @@ if (!chrome) { console.error('Chrome não encontrado: defina CHROME_BIN.'); proc
 const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-arena-'));
 // --gpu: usa a placa de vídeo de verdade (para medir quadros por segundo); sem ele, renderização por software
 const motor = op.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl-egl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// --semlimite: sem sincronia vertical nem teto de quadros (o Chrome sem tela prende em 60 por padrão)
+if (op.gpu && op.semlimite) motor.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
+// --placa=nvidia: num notebook híbrido o Chrome abre na placa integrada; o EGL da NVIDIA (glvnd) escolhe a dedicada.
+// Testado em 01/12/2026: com essas três variáveis o ANGLE abre "NVIDIA GeForce RTX 3050 Laptop GPU" sem tela.
+const ambiente = { ...process.env };
+if (op.gpu && op.placa === 'nvidia') Object.assign(ambiente, { __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/10_nvidia.json', __NV_PRIME_RENDER_OFFLOAD: '1', __GLX_VENDOR_LIBRARY_NAME: 'nvidia' });
+if (op.gpu && op.placa === 'intel') Object.assign(ambiente, { __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/50_mesa.json' });
 const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, `--window-size=${W},${H}`, '--hide-scrollbars', '--mute-audio', '--no-first-run',
-  '--disable-extensions', ...motor, '--force-device-scale-factor=1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  '--disable-extensions', ...motor, '--force-device-scale-factor=1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: ambiente });
 const fim = (codigo) => { try { proc.kill('SIGKILL'); } catch { /* já saiu */ } try { fs.rmSync(perfil, { recursive: true, force: true }); } catch { /* temporário */ } process.exit(codigo); };
 const limite = setTimeout(() => { console.error('Tempo esgotado (150 s).'); fim(1); }, 150_000);
 
@@ -71,7 +80,7 @@ try {
   if (!pronto) erros.push('ERRO a Arena não ficou pronta');
   await dormir(+op.espera || 3000);
   // --js=código: roda na página antes da foto (diagnóstico: desligar uma luz, esconder um grupo…)
-  if (op.js) { const j = await s('Runtime.evaluate', { expression: op.js, returnByValue: true }); if (j.exceptionDetails) erros.push(`ERRO --js: ${j.exceptionDetails.text}`); await dormir(+op.esperajs || 800); }
+  if (op.js) { const j = await s('Runtime.evaluate', { expression: op.js, returnByValue: true }); if (j.exceptionDetails) erros.push(`ERRO --js: ${j.exceptionDetails.text}`); else if (j.result?.value !== undefined) console.log(`--js: ${String(j.result.value).slice(0, 2000)}`); await dormir(+op.esperajs || 800); }
   const info = await s('Runtime.evaluate', { returnByValue: true, expression: 'JSON.stringify(window.__arena?.info || {})' });
   if (op.contar) {
     const c = await s('Runtime.evaluate', { returnByValue: true, expression: 'window.__arena?.contar?.()' }); console.log(`triângulos por grupo (o que está visível): ${c.result.value}`);

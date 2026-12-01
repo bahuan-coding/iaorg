@@ -186,6 +186,7 @@ export function criarTerreno({ pesado = false } = {}) {
 
   const u = {
     uCampoA: { value: texA }, uCampoB: { value: texB }, uCampoC: { value: texC }, uBorda: { value: BORDA }, uLargRota: { value: LARG_ROTA },
+    uLonge: { value: 0 }, // 1 no mapa inteiro, 0 de perto: a beirada dos patamares engrossa de longe (main.js)
   };
   const cor = (k, v) => { u[k] = { value: new THREE.Color(v) }; };
   PALETA.gramaNos.forEach((c, i) => cor(`uGN${i}`, c)); PALETA.gramaEles.forEach((c, i) => cor(`uGE${i}`, c));
@@ -201,7 +202,7 @@ export function criarTerreno({ pesado = false } = {}) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vNormalMundo;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNormalMundo = normalize(mat3(modelMatrix) * objectNormal);');
-    const decl = Object.keys(u).map((k) => (k.startsWith('uCampo') ? `uniform sampler2D ${k};` : k === 'uBorda' || k === 'uLargRota' ? `uniform float ${k};` : `uniform vec3 ${k};`)).join('\n');
+    const decl = Object.keys(u).map((k) => (k.startsWith('uCampo') ? `uniform sampler2D ${k};` : k === 'uBorda' || k === 'uLargRota' || k === 'uLonge' ? `uniform float ${k};` : `uniform vec3 ${k};`)).join('\n');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vNormalMundo;\n${decl}\n${RUIDO_GLSL}\n${CHAO_GLSL}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = corDoChao(vMundo, normalize(vNormalMundo));');
@@ -213,7 +214,7 @@ export function criarTerreno({ pesado = false } = {}) {
   // o mundo além da borda (a moldura) fica em moldura.js
 
   const altura = (x, z) => amostrar(campos.altura, x, z);
-  return { malha, campos, altura, texA, texB, texC };
+  return { malha, campos, altura, texA, texB, texC, uLonge: u.uLonge };
 }
 
 // O sombreador do chão. Toda a pintura acontece aqui: grama dos dois lados, terra das rotas com borda gasta,
@@ -305,7 +306,8 @@ vec3 corDoChao(vec3 w, vec3 n){
   // encostas íngremes viram rocha em camadas (pela malha e pela grade fina, que pega os degraus da selva)
   float inclin = 1.0 - n.y;
   float rocha = smoothstep(0.28, 0.5, inclin + (aRuido(p * 0.5) - 0.5) * 0.12);
-  rocha = max(rocha, smoothstep(0.62, 1.0, incl + (aRuido(p * 0.9) - 0.5) * 0.25) * (1.0 - rota) * (1.0 - pedra));
+  // (de longe a faixa de rocha dos degraus da selva alarga: no mapa inteiro ela é a linha que desenha o patamar)
+  rocha = max(rocha, smoothstep(0.62 - 0.3 * uLonge, 1.0 - 0.3 * uLonge, incl + (aRuido(p * 0.9) - 0.5) * 0.25) * (1.0 - rota) * (1.0 - pedra));
   float camada = fract(w.y * 0.9 + aRuido(p * 0.4) * 0.6);
   vec3 corRocha = mix(mix(uRN0, uRN1, camada), mix(uRE0, uRE1, camada), lado) * (0.85 + 0.25 * aRuido(p * 2.0 + w.y));
   col = mix(col, corRocha, rocha);
@@ -315,8 +317,11 @@ vec3 corDoChao(vec3 w, vec3 n){
   float cinzaFora = dot(col, vec3(0.3, 0.55, 0.15));
   col = mix(col, mix(col, vec3(cinzaFora), 0.3) * vec3(0.74, 0.78, 0.8), fora);
   // pé de barranco escurecido (oclusão) e beirada do patamar clareada: o relevo aparece de cima
-  float pe = clamp(-cl * 0.14 - cf * 0.32, 0.0, 0.34) * (1.0 - 0.75 * rota) * (1.0 - 0.5 * trilha);
-  float beirada = clamp(cf * 0.45 + cl * 0.08, 0.0, 0.28) * (1.0 - areia);
+  // de longe (mapa inteiro) os degraus da selva sumiam: a beirada clara e o pé escuro engrossam com uLonge,
+  // e a curvatura larga (que pega o patamar inteiro, não só a quina) pesa mais
+  float kL = 1.0 + 1.4 * uLonge;
+  float pe = clamp((-cl * (0.14 + 0.1 * uLonge) - cf * 0.32) * kL, 0.0, 0.34 + 0.18 * uLonge) * (1.0 - 0.75 * rota) * (1.0 - 0.5 * trilha);
+  float beirada = clamp((cf * 0.45 + cl * (0.08 + 0.08 * uLonge)) * kL, 0.0, 0.28 + 0.2 * uLonge) * (1.0 - areia);
   col *= 1.0 - pe;
   col = mix(col, col * 1.22 + vec3(0.025, 0.022, 0.015), beirada);
   col *= 1.0 - 0.12 * smoothstep(0.12, 0.3, inclin) * (1.0 - rocha);
