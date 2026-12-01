@@ -12,6 +12,16 @@ const out = path.join(aqui, 'dist');
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
+
+// Portão: o site só publica a experiência quando mundos/portao.json diz { "aberto": true }.
+// Quem abre é o dono do produto, depois de ver e aprovar. Fechado, sai uma página vazia e mais nada.
+const portao = JSON.parse(fs.readFileSync(path.join(aqui, 'portao.json'), 'utf8'));
+if (portao.aberto !== true) {
+  fs.writeFileSync(path.join(out, 'index.html'), '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Em obras</title><body style="margin:0;background:#0d0f12"></body></html>\n');
+  fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
+  console.log('[mundos] portão fechado: publicada só a página vazia');
+  process.exit(0);
+}
 const copiar = (de, para, { opcional = false } = {}) => {
   if (!fs.existsSync(de)) { if (opcional) return false; throw new Error(`não encontrei ${path.relative(raiz, de)} (rode npm install antes)`); }
   fs.cpSync(de, path.join(out, para), { recursive: true });
