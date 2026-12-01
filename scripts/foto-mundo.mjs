@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
+import './fila-captura.mjs'; // uma captura por vez na máquina (ver o motivo no arquivo)
 
 const args = process.argv.slice(2);
 const mundo = args.find((a) => !a.startsWith('--'));

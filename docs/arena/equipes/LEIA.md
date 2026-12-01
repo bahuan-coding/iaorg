@@ -112,6 +112,16 @@ Exceções por equipe: em `historia`, `campanha` e `lancamento`, o texto final q
 
 Antes de disparar qualquer equipe, a direção confere o ritmo de uso da conta, como descreve [`../../chegada/RETOMAR.md`](../../chegada/RETOMAR.md). Se o ritmo mandar segurar, espera.
 
+## Regra de máquina: capturas de tela (vale para todas as equipes, desde 01/12/2026)
+
+Em 01/12/2026, às 12h39, treze navegadores sem tela abertos em paralelo por agentes desta frente, com a placa de vídeo dedicada acordada, deixaram a máquina sem memória e ela travou por uma hora e meia. O dono mandou limitar. Por isso:
+
+1. **Uma captura por vez.** Nunca dispare duas em paralelo (nada de `&` nem de laço em segundo plano). `scripts/foto-arena.mjs` e `scripts/foto-mundo.mjs` têm uma fila que segura a segunda, mas a regra vale também para qualquer script novo: importe `scripts/fila-captura.mjs` antes de abrir o navegador.
+2. **Sem a placa dedicada.** A captura sai por software. `--gpu` é ignorado sem `FOTO_GPU=1`, e só a direção mede quadros por segundo, sozinha na máquina.
+3. **Só uma equipe que abre navegador roda por vez.** Júri e equipe que fotografam a mesma página não rodam juntos.
+4. Tire menos fotos e escolha melhor. A captura por software leva perto de 20 segundos.
+5. Há um guardião de memória na máquina que fecha navegadores automáticos em excesso. Se uma captura morrer sem motivo, espere e refaça, uma por vez.
+
 ## 7. O protocolo do voto
 
 1. **Pré-voto de quem construiu.** Ao fim de cada entrega, os próprios papéis votam na régua. Com mediana abaixo de 9,5, a rodada termina ali: o pré-voto é gravado, com as três correções, e a mesma equipe refaz, sem gastar o júri. Com 9,5 ou mais, a direção chama o júri. O pré-voto serve de triagem. **Nunca aprova nada sozinho.** O pré-voto usa a mesma régua, o mesmo modelo de arquivo e a mesma conta do júri: notas de meio em meio ponto e nota de cada papel pela média dos critérios, com a trava. Na terceira rodada seguida com pré-voto abaixo de 9,5, a direção chama o júri assim mesmo, para um olhar de fora, e aplica a seção 8, item 6: pré-voto reprovado conta como reprovação.

@@ -8,6 +8,8 @@
 //        da foto, como um dedo ou o mouse: serve para conferir o clique no minimapa; aceita "mini:u,v", com u e v de
 //        -1 a 1 dentro do minimapa)] [--minimapa (imprime o retângulo do minimapa na tela)]
 //        [--quadros=N --intervalo=ms (mais N-1 fotos da mesma câmera, para provar o que se move)]
+//        [--q=t=120&vel=144 (parâmetros a mais para a página)] [--jsquadro=código (roda e espera antes de cada
+//        quadro a mais, no lugar do intervalo: com --q=manual=1, "__arena.passo(1/12)" anda a partida a passo fixo)]
 // Precisa de um servidor que sirva public/ (node scripts/mundo-dev.mjs 4173 serve). Sem --hora, a foto sai
 // com a hora do relógio (como a página). A conta de chamadas e triângulos inclui tudo o que o quadro
 // desenha: a passada de sombra (quando o quadro a refaz) e o pós-processamento.
@@ -21,13 +23,40 @@ const op = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('
 const W = +op.largura || 1600, H = +op.altura || 900;
 const qs = new URLSearchParams({ foto: '1' });
 for (const k of ['cam', 'hora', 'modo', 'adiantar']) if (op[k]) qs.set(k, op[k]);
+// --q=t=120&vel=144&manual=1: parâmetros a mais para a página (a partida da Arena: instante, velocidade, relógio manual)
+if (op.q) for (const [k, v] of new URLSearchParams(op.q)) qs.set(k, v);
 const url = `${(op.base || `http://127.0.0.1:${op.porta || 4173}`).replace(/\/+$/, '')}/arena.html?${qs}`;
 const saida = path.resolve(op.saida || `foto-arena-${op.modo || 'leve'}.png`);
 const chrome = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 if (!chrome) { console.error('Chrome não encontrado: defina CHROME_BIN.'); process.exit(2); }
 
+// FILA: uma captura por vez na máquina inteira. Em 01/12/2026, às 12h39, treze Chromes sem tela abertos em
+// paralelo por agentes, com a placa dedicada acordada, deixaram o kernel sem memória e travaram a máquina por
+// uma hora e meia. Quem chega espera a vez aqui, antes de abrir o navegador. A fila é uma pasta (criar pasta é
+// atômico) com o número do processo dentro; dono morto libera a vaga.
+const FILA = path.join(os.tmpdir(), 'iaorg-foto.fila');
+const esperarParado = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const largarFila = () => { try { if (+fs.readFileSync(path.join(FILA, 'pid'), 'utf8') === process.pid) fs.rmSync(FILA, { recursive: true, force: true }); } catch { /* não era nossa */ } };
+{
+  const desde = Date.now();
+  for (;;) {
+    try { fs.mkdirSync(FILA); fs.writeFileSync(path.join(FILA, 'pid'), String(process.pid)); break; } catch {
+      let dono = 0; try { dono = +fs.readFileSync(path.join(FILA, 'pid'), 'utf8'); } catch { /* ainda escrevendo */ }
+      const idade = (() => { try { return Date.now() - fs.statSync(FILA).mtimeMs; } catch { return 0; } })();
+      if ((dono && !vivo(dono)) || (!dono && idade > 5000)) { fs.rmSync(FILA, { recursive: true, force: true }); continue; }
+      if (Date.now() - desde > 20 * 60_000) { console.error('Fila das capturas: esperei 20 minutos e a vez não chegou.'); process.exit(3); }
+      esperarParado(500);
+    }
+  }
+  process.on('exit', largarFila);
+}
+
 const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-arena-'));
-// --gpu: usa a placa de vídeo de verdade (para medir quadros por segundo); sem ele, renderização por software
+// --gpu: usa a placa de vídeo de verdade (para medir quadros por segundo); sem ele, renderização por software.
+// Desde o travamento de 01/12/2026, --gpu só vale com FOTO_GPU=1 no ambiente (medida feita por uma pessoa ou
+// pela direção, sozinha na máquina). Sem a variável, a captura sai por software e avisa.
+if (op.gpu && process.env.FOTO_GPU !== '1') { console.error('aviso: --gpu ignorado (defina FOTO_GPU=1 para medir na placa de verdade); captura por software.'); delete op.gpu; }
 const motor = op.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl-egl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 // --semlimite: sem sincronia vertical nem teto de quadros (o Chrome sem tela prende em 60 por padrão)
 if (op.gpu && op.semlimite) motor.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
@@ -39,7 +68,9 @@ if (op.gpu && op.placa === 'intel') Object.assign(ambiente, { __EGL_VENDOR_LIBRA
 const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, `--window-size=${W},${H}`, '--hide-scrollbars', '--mute-audio', '--no-first-run',
   '--disable-extensions', ...motor, '--force-device-scale-factor=1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: ambiente });
 const fim = (codigo) => { try { proc.kill('SIGKILL'); } catch { /* já saiu */ } try { fs.rmSync(perfil, { recursive: true, force: true }); } catch { /* temporário */ } process.exit(codigo); };
-const limite = setTimeout(() => { console.error('Tempo esgotado (150 s).'); fim(1); }, 150_000);
+// --tempo=segundos: teto da captura (padrão 150; o vídeo a passo fixo, por software, precisa de mais)
+const TETO = (+op.tempo || 150) * 1000;
+const limite = setTimeout(() => { console.error(`Tempo esgotado (${TETO / 1000} s).`); fim(1); }, TETO);
 
 const wsUrl = await new Promise((ok, falha) => {
   let buf = '';
@@ -105,7 +136,11 @@ try {
   // --quadros=N --intervalo=ms: mais N-1 fotos da mesma câmera, uma a cada intervalo (prova de movimento:
   // pássaros, fumaça, vaga-lumes e vento mudam de lugar entre um quadro e o outro). Saem como <saida>-q2.png…
   for (let k = 2; k <= (+op.quadros || 1); k++) {
-    await dormir(+op.intervalo || 700);
+    // --jsquadro=código: roda (e espera, se for promessa) antes de cada quadro a mais: com ?manual=1 a página só
+    // anda o tempo da partida quando mandam (window.__arena.passo(seg)), então o vídeo sai a passo fixo mesmo
+    // com a captura lenta por software
+    if (op.jsquadro) { const j = await s('Runtime.evaluate', { expression: op.jsquadro, awaitPromise: true, returnByValue: true }); if (j.exceptionDetails) erros.push(`ERRO --jsquadro: ${j.exceptionDetails.text}`); }
+    else await dormir(+op.intervalo || 700);
     const q = await s('Page.captureScreenshot', { format: 'png' });
     const nome = saida.replace(/\.png$/, '') + `-q${k}.png`; fs.writeFileSync(nome, Buffer.from(q.data, 'base64')); console.log(`quadro ${k}: ${nome}`);
   }
