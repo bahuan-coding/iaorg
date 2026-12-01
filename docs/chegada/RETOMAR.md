@@ -40,7 +40,11 @@ Ele viu a versão pública e reprovou: "ficou um lixo… nunca mais suba assim�
 - Os heads têm equipes, a equipe vota a nota, **mínimo 9,5**, senão refaz.
 - **A fila antiga de equipes (abaixo) está cancelada.** O que ficou pela metade na pasta de trabalho não deve ser retomado sem reler esta direção. A espinha de dados (estação, vitrine, ponte) continua valendo.
 
-Próximo passo: o jogo passa a ser um mundo só, a Arena, ocupando a tela inteira, sem a plataforma do escritório. Antes de construir: a resposta do André sobre usar modelos prontos de licença livre (pacotes KayKit) para ter detalhe de verdade.
+A direção inteira está em [`../arena/DIRECAO.md`](../arena/DIRECAO.md); o pedido da primeira equipe (mapa e motor), em [`../arena/equipes/mapa.md`](../arena/equipes/mapa.md).
+
+**Estado às 23h45:** o André respondeu "Pode baixar". Os três pacotes KayKit (Medieval Hexagon, Dungeon Remastered, Halloween Bits) estão em `/hd/home/obra/iaorg-apoio/kaykit/`, fora do repositório, com licença CC0 conferida no `LICENSE.txt` de cada um; o pedido da equipe do mapa já diz quais modelos usar e como. **Nada do mapa novo foi construído ainda.**
+
+**Próximo passo:** rodar `claude-ritmo iaorg`. Com LIBERADO, disparar **um** agente Opus (`model: "opus"`, em segundo plano) com "leia `docs/arena/DIRECAO.md` e `docs/arena/equipes/mapa.md` e entregue". Com SEGURE, `claude-ritmo --esperar iaorg` em segundo plano (a janela de 5 horas vira à 01h49). Depois: abrir as fotos como diretor de arte, exigir os quatro votos com mediana 9,5 ou mais, gravar, enviar aos dois remotos e mostrar ao André em privado. Nada público antes de ele ver.
 
 ## Estado às 21h35 (conta paycubed; janela de 5 horas em 51%)
 

@@ -16,10 +16,28 @@ Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **
 6. **Modo leve por padrão** e modo pesado (`?modo=pesado`): no pesado, sombras finas, brilho, mais vegetação e partículas.
 7. **`scripts/foto-arena.mjs`:** fotografa `/arena.html` com as mesmas opções de câmera e imprime erros do console, chamadas de desenho e triângulos.
 
+## Modelos prontos (o André autorizou em 30/11/2026)
+
+Três pacotes do Kay Lousberg, o mesmo autor dos personagens, todos com licença CC0 conferida no `LICENSE.txt` de cada um. Estão **fora do repositório**, em `/hd/home/obra/iaorg-apoio/kaykit/`:
+
+| Pacote | Pasta dos modelos | Formato | Para quê |
+|---|---|---|---|
+| Medieval Hexagon Pack | `KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Assets/gltf/` | `.gltf` + `.bin`, um atlas `hexagons_medieval.png` de 15 KB | construções nas quatro cores (`buildings/{blue,green,red,yellow}`: `tower_A`, `tower_B`, `tower_base`, `tower_catapult`, `barracks`, `castle`, `archeryrange`, `blacksmith`, `church`, `well`, `windmill`…), neutras (`buildings/neutral`: pontes, muralhas com portão, cercas, ruína, andaime), natureza (`decoration/nature`: árvores, morros, montanhas, pedras, plantas de água) e objetos (`decoration/props`: bandeiras, tendas, caixotes, suporte de armas) |
+| Dungeon Remastered | `KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/gltf/` | `.gltf.glb` | tochas (`torch_lit`, `torch_mounted`), estandartes em seis cores e cinco desenhos (`banner_*`), pilares, colunas, entulho, escadas, barris, baús, moedas |
+| Halloween Bits | `KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/` | `.gltf` + `.bin`, atlas `halloweenbits_texture.png` | o lado adversário: árvores secas (`tree_dead_*`), pinheiros alaranjados, cripta, santuário, túmulos, cercas quebradas, lampiões, ossos, caveiras, arcos |
+
+Como usar:
+
+- **Copie para `public/arena/modelos/<pacote>/` só os arquivos que o mapa usa** (o `.gltf`, o `.bin` e o atlas, ou o `.glb`), mais o `LICENSE.txt` do pacote. Teto: 4 MB somando tudo. Escreva `public/arena/modelos/LEIAME.md` com a origem, a licença e a lista do que foi copiado.
+- **Nosso lado:** construções `green`, com ouro nos estandartes e bandeiras (`yellow`); árvores cheias; pedra clara. **Lado adversário:** construções `red`, escurecidas e puxadas para roxo e brasa por uma cópia do atlas recolorida no carregamento (em canvas, sem editar o arquivo), com árvores secas, túmulos e cripta do Halloween Bits.
+- As peças de ladrilho hexagonal (`tiles/`) **não entram**: o chão da Arena é um terreno contínuo feito por código. Dos pacotes vêm as construções, a vegetação e os objetos.
+- Torre de rota = `tower_A` ou `tower_B` sobre `tower_base`; torre do Núcleo = `tower_catapult`; quartel = `barracks`; Núcleo = `castle` com algo nosso por cima (cristal, brilho, anel de runas) para não ser só um castelo; cova do rio = `crypt`, `shrine` e pilares.
+- Modelo repetido vai em instâncias (`InstancedMesh`), com rotação e escala variadas. Um modelo pronto mal colocado, flutuando ou fora de escala vale menos que nenhum: confira nas fotos.
+
 ## Regras
 
 - JavaScript ESM sem etapa de build e sem dependência nova. Three.js em `/vendor/three/` (versão 0.160), com os complementos em `/vendor/three/examples/jsm/`.
-- Tudo original: nenhum nome, símbolo, criatura ou desenho de mapa de jogo existente.
+- Tudo original: nenhum nome, símbolo, criatura ou desenho de mapa de jogo existente. Os modelos KayKit são peças genéricas de licença livre; a planta, os nomes e a composição são nossos.
 - Código em módulos pequenos (`terreno.js`, `agua.js`, `floresta.js`, `construcoes.js`, `luz.js`, `camera.js`, `minimapa.js`, `unidades.js`, `simulador.js`), com comentário que explica o porquê.
 - Orçamento do modo leve, com o mapa inteiro na tela: até 600 chamadas de desenho e 600 mil triângulos.
 - **Grave cedo** uma primeira versão que já mostra o mapa inteiro e melhore por cima.
