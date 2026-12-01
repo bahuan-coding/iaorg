@@ -38,3 +38,8 @@ A direção de jogo lê o campo "O que subir" e transforma cada linha em uma cor
 | 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-base-deles-de-dia.md`](mapa/2026-12-01-mapa-base-deles-de-dia.md) | rodada 6: a base adversária se recorta de dia (piso mais claro e frio, quina de brasa, luz nas janelas) |
 | 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-escarpa-da-moldura.md`](mapa/2026-12-01-mapa-escarpa-da-moldura.md) | rodada 6: a moldura sobe em degraus com paredão dos dois lados; a quina ainda serrilha nas diagonais |
 | 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-passagens-de-pedra.md`](mapa/2026-12-01-mapa-passagens-de-pedra.md) | rodada 6: passagens em pedra cinza molhada, com musgo e fuligem; a um quarto leem menos que as brancas |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-r7-detalhe-fino.md`](mapa/2026-12-01-mapa-r7-detalhe-fino.md) | rodada 7: sulcos, rachas, pegadas, seixos e folhas no chão, pelo sombreador; some com a distância |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-r7-escuros.md`](mapa/2026-12-01-mapa-r7-escuros.md) | rodada 7: o preto do lado adversário cai de 7% para 1,8% do quadro; a mata deles ganha leitura |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-r7-acentos-de-luz.md`](mapa/2026-12-01-mapa-r7-acentos-de-luz.md) | rodada 7: miolo claro em tochas, fogueiras e faróis, e poça quente no chão |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-r7-foco.md`](mapa/2026-12-01-mapa-r7-foco.md) | rodada 7: miolo da mata e água funda mais calmos; o alvo de foco não fechou |
+| 01/12/2026 | mapa | [`mapa/2026-12-01-mapa-r7-tres-correcoes.md`](mapa/2026-12-01-mapa-r7-tres-correcoes.md) | rodada 7: aro do cristal aparece; quina da escarpa e passagens a um quarto não mudaram na foto |

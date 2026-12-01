@@ -54,6 +54,8 @@ async function montar() {
     criarRelevo({ campos: terreno.campos, altura: terreno.altura }),
   ]);
   cena.add(floresta.grupo, construcoes.grupo, relevo.grupo);
+  // (Rodada 7: um véu de névoa nos cantos do quadro, para dar foco, foi tentado e tirado: na medida ele não
+  // aumentou o desvio entre células (0,071 para 0,072 na j5) e tirou contraste e detalhe do quadro todo.)
   const brilhos = criarBrilhos(construcoes.luzes);
   cena.add(brilhos.objeto);
   construcoes.aoApagarLuz = brilhos.apagar; // a torre que cai apaga o seu farol
@@ -128,7 +130,7 @@ async function montar() {
     construcoes.atualizar(t, sim.estado, luz.estado.noite);
     unidades.atualizar(dt, t);
     vida.atualizar(dt, t, luz, camera.distancia);
-    brilhos.mat.uniforms.uNoite.value = luz.estado.noite; brilhos.pocaMat.opacity = luz.estado.noite * 0.55; brilhos.mat.uniforms.uTempo.value = t; brilhos.mat.uniforms.uEscala.value = innerHeight * 0.9;
+    brilhos.mat.uniforms.uNoite.value = luz.estado.noite; brilhos.pocaMat.opacity = luz.estado.noite * 0.55; brilhos.pocaDiaMat.opacity = (1 - luz.estado.noite) * 0.45; brilhos.mat.uniforms.uTempo.value = t; brilhos.mat.uniforms.uEscala.value = innerHeight * 0.9;
     renderer.info.reset();
     if (!pesado && renderer.shadowMap.needsUpdate) {
       // Quadro só de sombra (modo leve): refazer o mapa de sombra junto com o desenho normal dobrava o quadro

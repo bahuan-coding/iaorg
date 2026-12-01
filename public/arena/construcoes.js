@@ -344,7 +344,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       o3rTmp.position.set(t.topo.x, t.topo.y + 1.1, t.topo.z); o3rTmp.scale.setScalar(1); o3rTmp.updateMatrix(); f.setMatrixAt(i, o3rTmp.matrix);
       t.iTime = i;
       t.iLuz = luzes.length;
-      luzes.push({ pos: new THREE.Vector3(t.topo.x, t.topo.y + 1.1, t.topo.z), cor: COR_TIME[lado], tam: 3.0, noite: false, chao: t.y + 0.12, poca: 0.7 });
+      luzes.push({ pos: new THREE.Vector3(t.topo.x, t.topo.y + 1.1, t.topo.z), cor: COR_TIME[lado], tam: 3.0, noite: false, chao: t.y + 0.12, poca: 0.7, miolo: 0.95, dyMiolo: 0.7 }); // (rodada 7: o farol tem miolo aceso, luz.js)
     });
     for (const m of [d, f]) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
     d.name = `disco-${lado}`; f.name = `farol-${lado}`; d.renderOrder = 1;
@@ -521,18 +521,27 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(2.0, 0), cristalMat); cristal.scale.y = 1.9; cristal.frustumCulled = false; cristal.position.set(cx0, yCr, cz0); cristal.castShadow = true; g.add(cristal);
     // (as runas vão em instâncias: uma chamada de desenho por grupo, não uma por pedra)
     const runasI = (geo, mat, lista) => { const m = new THREE.InstancedMesh(geo, mat, lista.length); lista.forEach(([px, py, pz, rr], i) => { o3rTmp.position.set(px, py, pz); o3rTmp.rotation.set(0, rr, 0); o3rTmp.scale.setScalar(1); o3rTmp.updateMatrix(); m.setMatrixAt(i, o3rTmp.matrix); }); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); return m; };
-    g.add(runasI(new THREE.BoxGeometry(0.55, 0.8, 0.14), cristalMat, Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; return [x + Math.cos(a) * 6.2, yBase + ALT_PATAMAR * 0.5, z + Math.sin(a) * 6.2, -a + Math.PI / 2]; })));
+    // (rodada 7: as runas do patamar e do chão acendem com miolo claro, sem tom de cena: são o brilho que marca o
+    // Núcleo de longe; a cor puxa para o branco, mas segue a do lado)
+    const runaAcesa = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color('#ffffff'), 0.6), toneMapped: false });
+    g.add(runasI(new THREE.BoxGeometry(0.55, 0.8, 0.14), runaAcesa, Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; return [x + Math.cos(a) * 6.2, yBase + ALT_PATAMAR * 0.5, z + Math.sin(a) * 6.2, -a + Math.PI / 2]; })));
     // anel de runas que flutua em volta do cristal: aro fino e oito placas de runa
     const anelMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.9, toneMapped: false });
     const anelChaoMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.32, toneMapped: false, depthWrite: false });
     const anel = new THREE.Group(); anel.position.set(cx0, yCr - 0.6, cz0); g.add(anel);
     const aro = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.13, 6, 48), anelMat); aro.rotation.x = Math.PI / 2; anel.add(aro);
+    // Rodada 7: contorno escuro no aro nosso (ouro sobre praça clara sumia a ¼ do mapa): um aro mais grosso, de
+    // bronze escuro, desenhado antes e por trás do aceso
+    if (lado === 'nos') { const contorno = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.26, 6, 48), new THREE.MeshBasicMaterial({ color: '#3a2508', side: THREE.BackSide })); contorno.rotation.x = Math.PI / 2; contorno.renderOrder = -1; anel.add(contorno); }
     { const pl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.12).rotateZ(Math.PI / 4), anelMat, 8); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; o3rTmp.position.set(Math.cos(a) * 3.6, 0, Math.sin(a) * 3.6); o3rTmp.rotation.set(0, -a + Math.PI / 2, 0); o3rTmp.scale.setScalar(1); o3rTmp.updateMatrix(); pl.setMatrixAt(k, o3rTmp.matrix); } pl.instanceMatrix.needsUpdate = true; pl.computeBoundingSphere(); anel.add(pl); }
     anel.rotation.x = 0.16;
     const anel2 = new THREE.Mesh(new THREE.TorusGeometry(10.4, 0.1, 3, 64), anelChaoMat); anel2.rotation.x = Math.PI / 2; anel2.position.set(x, y + 1.42, z); g.add(anel2);
     // runas no chão: oito pedras acesas na borda da praça
-    g.add(runasI(new THREE.BoxGeometry(0.35, 0.12, 0.8), cristalMat, Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [x + Math.cos(a) * 7.6, y + 1.32, z + Math.sin(a) * 7.6, -a]; })));
+    g.add(runasI(new THREE.BoxGeometry(0.35, 0.12, 0.8), runaAcesa, Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return [x + Math.cos(a) * 7.6, y + 1.32, z + Math.sin(a) * 7.6, -a]; })));
     const halo = brilho(cor, 11, 0.3); halo.position.set(cx0, yCr, cz0); g.add(halo);
+    const corHalo = new THREE.Color(cor);
+    // rodada 7: uma estrela de brilho na ponta do cristal, do lado da câmera; anda e encolhe com ele
+    const estrela = brilho(new THREE.Color(cor).lerp(new THREE.Color('#ffffff'), 0.75), 2.4, 1.0); estrela.renderOrder = 7; g.add(estrela);
     // feixe: um cone aberto, aditivo, que some para cima (degradê pela altura)
     const feixeMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
@@ -550,12 +559,16 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     animados.push((t) => {
       const yy = ponta.y - 0.15 + 3.8 * kCr + Math.sin(t * 1.3) * 0.15;
       cristal.scale.set(kCr, 1.9 * kCr, kCr); anel.scale.setScalar(kCr); halo.scale.setScalar(11 * kCr); feixe.position.y = yy + 1.5 * kCr;
-      cristal.rotation.y = t * 0.5; cristal.position.y = yy; anel.rotation.y = t * 0.35; anel.position.y = yy - 0.6 * kCr; halo.position.y = yy;
-      halo.material.opacity = (0.2 + 0.3 * ceu.noite) + Math.sin(t * 2) * 0.03; cristalMat.emissiveIntensity = 0.55 + 0.6 * ceu.noite;
+      cristal.rotation.y = t * 0.5; cristal.position.y = yy; estrela.position.set(cx0, yy + 3.3 * kCr, cz0 + 0.6 * kCr); estrela.scale.setScalar((2.4 + 0.3 * Math.sin(t * 3.1)) * kCr); anel.rotation.y = t * 0.35; anel.position.y = yy - 0.6 * kCr; halo.position.y = yy;
+      // (rodada 7: de dia o halo nosso é mais quente e um pouco mais forte, e o cristal acende mais: é o brilho
+      // que diz onde está o coração da base)
+      halo.material.opacity = (lado === 'nos' ? 0.3 : 0.22) + 0.25 * ceu.noite + Math.sin(t * 2) * 0.03; cristalMat.emissiveIntensity = 0.95 + 0.4 * ceu.noite;
+      if (lado === 'nos') halo.material.color.set('#ff9a2a').lerp(corHalo, ceu.noite);
       feixeMat.uniforms.uForca.value = (0.22 + 0.4 * ceu.noite) * (0.92 + 0.08 * Math.sin(t * 1.7));
     });
     nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(cx0, yCr, cz0), cristalMat, anelMat };
     luzes.push({ pos: new THREE.Vector3(cx0, yCr, cz0), cor, tam: 6, chao: yC + 0.1, noite: true });
+
   }
 
   // ---------- fontes ----------
@@ -648,12 +661,12 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       const y = alt(x, z);
       if (nosso) {
         lamps.nos.push({ x, y: y + 0.75, z, s: 1.9, ry: r() * 6.3 });
-        luzes.push({ pos: new THREE.Vector3(x, y + 2.4, z), cor: '#ffb347', tam: 3.2, noite: true, chao: y + 0.1 });
+        luzes.push({ pos: new THREE.Vector3(x, y + 2.4, z), cor: '#ffb347', tam: 3.2, noite: true, chao: y + 0.1, fogo: true, miolo: 0.75 });
       } else {
         // o braço do poste aponta para o meio da rota; a lanterna fica a 1 unidade do poste, a 2,4 de altura
         const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1, sl = 1.05;
         lamps.eles.push({ x, y: y - 0.05, z, s: sl, ry: Math.atan2(dx, dz) });
-        luzes.push({ pos: new THREE.Vector3(x + dx / l * sl, y + 2.5 * sl, z + dz / l * sl), cor: '#c58cff', tam: 4.2, noite: true, chao: y + 0.1, chama: true });
+        luzes.push({ pos: new THREE.Vector3(x + dx / l * sl, y + 2.5 * sl, z + dz / l * sl), cor: '#c58cff', tam: 4.2, noite: true, chao: y + 0.1, chama: true, fogo: true, miolo: 0.7, dyMiolo: -0.25 });
       }
     }
   });
@@ -756,9 +769,10 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   const pedraDaPassagem = (m) => {
     const c = m.clone(); c.color = new THREE.Color(1.12, 1.12, 1.14); c.roughness = 0.75;
     c.onBeforeCompile = (sh) => {
+      sh.uniforms.uPassagemA = { value: new THREE.Vector2(...PEDRAS[0].pos) }; sh.uniforms.uPassagemB = { value: new THREE.Vector2(...PEDRAS[1].pos) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundoP; varying vec3 vNormP;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundoP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vNormP = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundoP; varying vec3 vNormP;\n${RUIDO_GLSL}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundoP; varying vec3 vNormP; uniform vec2 uPassagemA, uPassagemB;\n${RUIDO_GLSL}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           {
             vec3 nP = normalize(vNormP); vec2 q = vMundoP.xz;
@@ -766,6 +780,9 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
             float topo = smoothstep(0.55, 0.85, nP.y);
             float molhada = 1.0 - smoothstep(${(AGUA + 0.15).toFixed(2)}, ${(AGUA + 0.75).toFixed(2)}, vMundoP.y + (aRuido(q * 2.0) - 0.5) * 0.3);
             vec3 cinza = mix(vec3(0.5, 0.51, 0.52), vec3(0.64, 0.64, 0.62), aRuido(q * 1.3)) * mix(0.82, 1.6, topo); // topo seco claro: é o que conta a passagem a ¼
+            // (rodada 7: a fileira do meio, a de pisar, tem o topo ainda mais claro: gasto de tanto pé)
+            float meioP = 1.0 - smoothstep(0.5, 1.1, min(abs(dot(q - uPassagemA, vec2(0.7071, 0.7071))), abs(dot(q - uPassagemB, vec2(0.7071, 0.7071)))));
+            cinza *= 1.0 + 0.22 * meioP * topo;
             cinza = mix(cinza, vec3(0.2, 0.22, 0.24), molhada * 0.85);           // pedra molhada: escura na linha d'água
             float mancha = smoothstep(0.38, 0.58, aFbm(q * 0.9 + vMundoP.y));
             vec3 musgo = mix(vec3(0.16, 0.33, 0.08), vec3(0.26, 0.44, 0.12), aRuido(q * 3.0));
@@ -802,10 +819,10 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     // chão de lajes da cova e um círculo de runas apagado: aqui acorda o Guardião do rio
     const piso = new THREE.Mesh(new THREE.CircleGeometry(cv.raio - 0.4, 28), new THREE.MeshStandardMaterial({ map: lajesDaCova(), roughness: 1 }));
     piso.rotation.x = -Math.PI / 2; piso.position.set(x, fundo + 0.04, z); piso.receiveShadow = true; g.add(piso);
-    const runaMat = new THREE.MeshBasicMaterial({ color: '#7fe6ff', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
+    const runaMat = new THREE.MeshBasicMaterial({ color: '#b8f4ff', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false }); // (rodada 7: mais clara, quase branca no miolo)
     const runa = new THREE.Mesh(new THREE.RingGeometry(cv.raio * 0.55, cv.raio * 0.6, 40), runaMat); runa.rotation.x = -Math.PI / 2; runa.position.set(x, fundo + 0.08, z); g.add(runa);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.4), runaMat); m.rotation.set(-Math.PI / 2, 0, -a); m.position.set(x + Math.cos(a) * cv.raio * 0.72, fundo + 0.08, z + Math.sin(a) * cv.raio * 0.72); g.add(m); }
-    animados.push((t) => { runaMat.opacity = 0.35 + Math.sin(t * 1.2 + x) * 0.15; runa.rotation.z = t * 0.1; });
+    animados.push((t) => { runaMat.opacity = 0.7 + Math.sin(t * 1.2 + x) * 0.2; runa.rotation.z = t * 0.1; });
     luzes.push({ pos: new THREE.Vector3(x, fundo + 1.5, z), cor: '#8be0ff', tam: 4.2, noite: false, chao: fundo + 0.12, poca: 0.6 });
   }
   g.add(instanciar([{ geo: geoPavilhao(), mat: matPredio }], itPavilhao, { nome: 'pavilhao' }));
@@ -854,7 +871,10 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const brasaG = new THREE.ConeGeometry(0.55, 0.9, 5);
     const ms = (geo, mat, lst, dy) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, lst.length)); m.count = lst.length; lst.forEach((f, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(f.x, f.y + dy, f.z))); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); return m; };
     g.add(ms(anelG, pedraF, fogueiras, 0.15), ms(brasaG, brasaN, fogueiras.filter((f) => f.lado === 'nos'), 0.4), ms(brasaG, brasaE, fogueiras.filter((f) => f.lado === 'eles'), 0.4));
-    for (const f of fogueiras) luzes.push({ pos: new THREE.Vector3(f.x, f.y + 1, f.z), cor: f.lado === 'nos' ? '#ff9a4a' : '#b07cff', tam: 4.5, noite: true, chao: f.y + 0.1 });
+    // Rodada 7: a chama tem miolo quase branco (o único ponto que estoura), dentro da brasa colorida
+    const mioloF = new THREE.ConeGeometry(0.32, 1.2, 5);
+    g.add(ms(mioloF, new THREE.MeshBasicMaterial({ color: '#fff0c4', toneMapped: false }), fogueiras.filter((f) => f.lado === 'nos'), 0.8), ms(mioloF, new THREE.MeshBasicMaterial({ color: '#f4e4ff', toneMapped: false }), fogueiras.filter((f) => f.lado === 'eles'), 0.8));
+    for (const f of fogueiras) luzes.push({ pos: new THREE.Vector3(f.x, f.y + 1, f.z), cor: f.lado === 'nos' ? '#ff9a4a' : '#b07cff', tam: 4.5, noite: true, chao: f.y + 0.1, fogo: true, miolo: 1.5, dyMiolo: -0.35 });
   }
 
   // ---------- ruínas: casa desabada e colunas do nosso lado, arcos e pilares tombados do lado deles ----------

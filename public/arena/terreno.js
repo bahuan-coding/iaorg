@@ -106,7 +106,8 @@ export function criarCampos() {
       const rx = x - p.pos[0], rz = z - p.pos[1], ao = Math.abs((rx + rz) * Math.SQRT1_2), at = Math.abs((rx - rz) * Math.SQRT1_2);
       // (rodada 5: o baixio alarga com as três fileiras de pedra, de 4,4 para 6: a espuma lê a ¼ do mapa)
       // (rodada 6: as pedras ficaram cinza molhado, não brancas; o baixio de espuma alarga de 6 para 7 e segura a leitura a ¼)
-      if (at < meia + 2) leito = Math.max(leito, lerp(leito, AGUA - 0.07, (1 - smooth(4.0, 7.0, ao)) * (1 - smooth(meia - 1, meia + 2, at))));
+      // (rodada 7: o baixio alarga de novo, de 7 para 9, só debaixo das pedras; a ¼ as duas passagens se contam)
+      if (at < meia + 2) leito = Math.max(leito, lerp(leito, AGUA - 0.07, (1 - smooth(5.0, 8.2, ao)) * (1 - smooth(meia - 1, meia + 2, at))));
     }
     // Rodada 5: cada vau ganha duas linhas de corredeira, uma em cada beira da rota, onde a água quebra em espuma.
     // A ¼ do mapa o vau vira uma faixa de terra entre duas riscas brancas atravessando o rio: conta-se de relance
@@ -219,8 +220,8 @@ function texturas(campos) {
 // cores em sRGB; o THREE.Color converte para o espaço linear do sombreador
 export const PALETA = {
   gramaNos: ['#5f8445', '#6d904e', '#50743f'], gramaEles: ['#4e4a52', '#59535c', '#45414a'],
-  terraNos: ['#cdab78', '#b48f5e'], terraEles: ['#a99b90', '#94867c'],
-  pedraNos: ['#ddd5c1', '#c5bca6'], pedraEles: ['#7a7b8e', '#646678'] /* rodada 6: um degrau mais claro e mais frio (era '#625a6c', '#4d4757'): as construções deles se recortam no piso */,
+  terraNos: ['#cdab78', '#b48f5e'], terraEles: ['#b9ab9f', '#a2948a'] /* rodada 7: um tom acima (era '#a99b90', '#94867c'): a rota deles é a faixa clara que dá contraste à mata escura */,
+  pedraNos: ['#ddd5c1', '#c5bca6'], pedraEles: ['#878899', '#6e7083'] /* rodada 7: mais um meio tom (era '#7a7b8e', '#646678') */ /* rodada 6: um degrau mais claro e mais frio (era '#625a6c', '#4d4757'): as construções deles se recortam no piso */,
   rochaNos: ['#8d8579', '#a69d8d'], rochaEles: ['#4f4652', '#625866'],
   areia: '#d8c695', lodo: '#5f6448', musgo: '#3f5f35', cinzaEles: '#4a4450',
 };
@@ -309,6 +310,132 @@ vec3 aneis(vec2 q, vec3 a, vec3 b, out float rejunte){
   float escura = step(3.0, mod(id, 4.0));
   vec3 c = mix(a, b, aHash(vec2(id, ia))) * (0.9 + 0.18 * aHash(vec2(ia, id + 7.0)));
   return mix(c, c * 0.78, escura) * (0.95 + 0.1 * aRuido(q * 1.7));
+}
+// Rodada 7: rachas de terra seca. Distância à borda da célula de Voronoi mais próxima (F2 - F1).
+float aRachas(vec2 p){
+  vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = vec2(aHash(i + g), aHash(i + g + 7.3)) * 0.8 + 0.1, r = g + o - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return sqrt(d2) - sqrt(d1);
+}
+// Uma mancha pequena e alongada numa célula (pegada, folha, osso, seixo): devolve 0..1 dentro dela.
+// tam = meio comprimento e meia largura em unidades do mundo; prob = chance de a célula ter uma.
+float aMarca(vec2 p, float celula, vec2 tam, float prob, float semente, out float hashOut){
+  vec2 c = p / celula, ic = floor(c);
+  float h = aHash(ic + semente); hashOut = aHash(ic + semente + 3.1);
+  if (h > prob) return 0.0;
+  vec2 centro = (vec2(aHash(ic + semente + 1.7), aHash(ic + semente + 5.3)) * 0.5 + 0.25) * celula;
+  float a = aHash(ic + semente + 9.1) * 6.2831, ca = cos(a), sa = sin(a);
+  vec2 r = fract(c) * celula - centro; r = vec2(ca * r.x + sa * r.y, -sa * r.x + ca * r.y) / tam;
+  return 1.0 - smoothstep(0.7, 1.0, length(r));
+}
+vec3 detalheFino(vec2 p, vec3 col, float rota, float gasto, float trilha, float pedra, float areia, float selva, float lado, float plato, float rocha, float dRota, float bordaRio){
+  // tamanho do pixel no chão: o detalhe aparece entre 0,2 e 0,11 unidade por pixel (zoom ~1,7 a ~2,8);
+  // o miúdo (cascalho, conchinhas) só abaixo de 0,09 (zoom 3,5 ou mais), para nunca virar chuvisco
+  float px = length(fwidth(p));
+  float fino = 1.0 - smoothstep(0.11, 0.2, px), miudo = 1.0 - smoothstep(0.06, 0.09, px);
+  if (fino < 0.01) return col;
+  float hm;
+  float terraFina = max(rota, gasto * 0.6) * (1.0 - pedra) * (1.0 - areia);
+  if (terraFina > 0.05) {
+    // sulcos de roda: dois pares de trilhos ao longo da rota, que somem e voltam (a carroça não passa sempre igual)
+    float ond = (aRuido(p * 0.35) - 0.5) * 0.5;
+    float g1 = abs(dRota - 0.85 + ond), g2 = abs(dRota - 2.35 + ond * 0.7);
+    float sulco = max(1.0 - smoothstep(0.07, 0.19, g1), (1.0 - smoothstep(0.06, 0.16, g2)) * 0.7) * smoothstep(0.35, 0.55, aRuido(p * 0.09 + 4.0));
+    float lombo = max(1.0 - smoothstep(0.05, 0.12, abs(g1 - 0.27)), 1.0 - smoothstep(0.05, 0.1, abs(g2 - 0.24)) * 0.6) * smoothstep(0.35, 0.55, aRuido(p * 0.09 + 4.0));
+    col *= 1.0 - 0.38 * sulco * terraFina * fino;
+    col = mix(col, col * 1.12, lombo * 0.6 * terraFina * fino);
+    // rachas de terra seca, em placas, nos trechos secos longe dos sulcos
+    float seco = smoothstep(0.42, 0.58, aRuido(p * 0.12 + 21.0));
+    float rr = aRachas(p * 1.15 + (aRuido(p * 2.0) - 0.5) * 0.25);
+    float racha = (1.0 - smoothstep(0.015, 0.06, rr)) * seco;
+    col *= 1.0 - 0.34 * racha * terraFina * fino;
+    col = mix(col, col * 1.1, smoothstep(0.08, 0.3, rr) * seco * 0.5 * terraFina * fino); // a placa de terra seca é mais clara
+    // cascalho: grãos claros e escuros soltos na terra batida (mais na beira, onde ninguém pisa)
+    float hg; float gr = aMarca(p, 0.42, vec2(0.075, 0.06), 0.3 + 0.3 * smoothstep(1.5, 3.5, dRota), 15.0, hg);
+    col = mix(col, col * mix(0.62, 1.3, step(0.5, hg)), gr * terraFina * miudo * 0.85);
+    // manchas de uso: terra mais escura e úmida onde a tropa para, mais clara e fofa onde o sol bate
+    col *= 1.0 + (smoothstep(0.35, 0.65, aRuido(p * 0.7 + 33.0)) - 0.5) * 0.14 * terraFina * fino;
+    // pegadas: ovais pequenos e escuros, mais no meio da rota, de dois em dois
+    // (de dois em dois: o pé esquerdo e o direito, lado a lado, numa célula de passada)
+    float pg = aMarca(p, 1.0, vec2(0.17, 0.075), 0.38 * (1.0 - smoothstep(1.2, 3.2, dRota)), 2.0, hm);
+    float pg2 = aMarca(p + vec2(0.26, 0.12), 1.0, vec2(0.17, 0.075), 0.38 * (1.0 - smoothstep(1.2, 3.2, dRota)), 2.0, hm);
+    col *= 1.0 - 0.2 * max(pg, pg2) * terraFina * fino;
+    // seixos com sombra: topo claro, sombra para o norte (as sombras do sol da tarde caem para dentro da tela)
+    float hs; float sx = aMarca(p, 1.5, vec2(0.17, 0.13), 0.3, 7.0, hs);
+    float sxS = aMarca(p + vec2(-0.05, -0.12), 1.5, vec2(0.2, 0.15), 0.3, 7.0, hm);
+    col *= 1.0 - 0.38 * max(0.0, sxS - sx) * terraFina * fino;
+    vec3 corSx = mix(vec3(0.33, 0.27, 0.2), vec3(0.2, 0.19, 0.23), lado) * (0.8 + 0.35 * hs); // (cores lineares, como a paleta depois da conversão)
+    col = mix(col, corSx, sx * terraFina * fino * 0.95);
+  }
+  // trilha: pegadas e raízes atravessadas
+  if (trilha * (1.0 - rota) > 0.1) {
+    float pg = aMarca(p, 0.5, vec2(0.11, 0.055), 0.45, 12.0, hm);
+    col *= 1.0 - 0.22 * pg * trilha * fino;
+  }
+  // beira da mata e chão da mata: folhas caídas e raízes
+  float chaoMata = clamp(selva * 1.4 + trilha * 0.6, 0.0, 1.0) * (1.0 - rota) * (1.0 - pedra) * (1.0 - areia) * (1.0 - rocha);
+  if (chaoMata > 0.05) {
+    // (folhas em montes, onde o vento junta; fora deles, quase nenhuma: não é confete por igual)
+    float monte = smoothstep(0.45, 0.7, aRuido(p * 0.3 + 70.0));
+    float hf; float fo = aMarca(p, 0.5, vec2(0.15, 0.075), 0.12 + 0.5 * monte, 31.0, hf);
+    vec3 folhaN = mix(vec3(0.2, 0.12, 0.03), vec3(0.3, 0.19, 0.04), hf);   // folha seca, palha e ocre
+    vec3 folhaE = mix(vec3(0.1, 0.075, 0.08), vec3(0.14, 0.06, 0.045), hf); // folha morta, cinza e ferrugem apagada
+    col = mix(col, mix(folhaN, folhaE, lado), fo * chaoMata * fino * 0.7);
+    // raízes: veios escuros sinuosos com o lombo claro do lado do sol
+    float rz = abs(aRuido(p * 0.9 + vec2(aRuido(p * 2.3) * 0.8)) - 0.5);
+    float raiz = (1.0 - smoothstep(0.012, 0.035, rz)) * smoothstep(0.55, 0.72, aRuido(p * 0.25 + 40.0));
+    col = mix(col, mix(vec3(0.07, 0.04, 0.016), vec3(0.035, 0.025, 0.03), lado), raiz * chaoMata * fino * 0.7);
+  }
+  // capim: fiapos de lâmina (claro e escuro) no gramado aberto e no jardim
+  float grama = (1.0 - rota) * (1.0 - pedra) * (1.0 - areia) * (1.0 - rocha) * (1.0 - trilha);
+  if (grama > 0.05) {
+    vec2 q = vec2(p.x * 7.0 + aRuido(p * 1.3) * 3.0, p.y * 2.2);
+    float fi = aRuido(q) - 0.5;
+    col *= 1.0 + fi * 0.28 * grama * fino;
+    // touceiras escuras com a ponta clara
+    float ht; float tc = aMarca(p, 0.75, vec2(0.16, 0.16), 0.35, 44.0, ht);
+    col = mix(col, col * mix(0.72, 1.18, smoothstep(0.3, 0.9, tc + (ht - 0.5) * 0.3)), tc * grama * fino * 0.7);
+  }
+  // lado deles: manchas de cinza clara e ossos pequenos (no chão aberto, na beira das rotas e nas trilhas)
+  if (lado > 0.5) {
+    // (só dentro do mapa: na moldura, vista de longe, a cinza lia como mancha de névoa)
+    float elesF = smoothstep(0.5, 0.9, lado) * (1.0 - pedra) * (1.0 - areia) * fino * (1.0 - smoothstep(88.0, 94.0, max(abs(p.x), abs(p.y))));
+    // cinza: manchas de borda rasgada (não discos), com a fuligem mais escura na beira
+    float czN = aRuido(p * 0.5 + 60.0) + (aRuido(p * 2.6) - 0.5) * 0.18;
+    float cz = smoothstep(0.62, 0.66, czN);
+    col = mix(col, vec3(0.24, 0.23, 0.235) * (0.85 + 0.3 * aRuido(p * 6.0)), cz * 0.6 * elesF * (1.0 - rocha));
+    col *= 1.0 - 0.18 * (smoothstep(0.57, 0.62, czN) - cz) * elesF;
+    // ossos: um osso comprido com as duas pontas mais grossas, raro, na terra aberta e na beira das rotas
+    float ho; float os = aMarca(p, 2.6, vec2(0.3, 0.05), 0.35 * max(gasto, max(trilha, rota * 0.5)), 77.0, ho);
+    col = mix(col, vec3(0.5, 0.46, 0.38), os * elesF * (1.0 - rocha));
+    // carvão: pedaços pretos com brilho de brasa no meio do lado queimado, só onde há cinza
+    float hc; float ca = aMarca(p, 1.1, vec2(0.12, 0.08), 0.4 * cz, 88.0, hc);
+    col = mix(col, vec3(0.014, 0.011, 0.012), ca * elesF * 0.8);
+  }
+  // areia da margem: marolas secas paralelas à água e conchinhas
+  if (areia > 0.3) {
+    float seca = smoothstep(0.2, 1.5, bordaRio);
+    float mar = sin(dot(p, vec2(0.7071, 0.7071)) * 0.4 + (p.x - p.y) * 0.7071 * 5.5 + aRuido(p * 0.8) * 4.0);
+    col *= 1.0 + mar * 0.1 * areia * seca * fino;
+    // linha de detrito na areia molhada: gravetos e algas que a água deixou
+    float hd; float dt = aMarca(p, 0.7, vec2(0.22, 0.035), 0.5 * (1.0 - smoothstep(0.3, 1.2, abs(bordaRio - 0.9))), 66.0, hd);
+    col = mix(col, mix(vec3(0.09, 0.06, 0.03), vec3(0.06, 0.08, 0.03), hd), dt * areia * fino * 0.8);
+    float hc; float cc = aMarca(p, 0.6, vec2(0.05, 0.04), 0.3, 99.0, hc);
+    col = mix(col, mix(vec3(0.72, 0.66, 0.55), vec3(0.17, 0.15, 0.14), step(0.5, hc)), cc * areia * miudo * 0.8);
+  }
+  // lajes: gastas no meio, com manchas de terra trazida nos cantos e pontinhos de líquen
+  if (pedra > 0.3) {
+    float hl; float li = aMarca(p, 0.45, vec2(0.06, 0.06), 0.4, 55.0, hl);
+    col = mix(col, col * mix(vec3(0.75, 0.82, 0.62), vec3(0.8, 0.74, 0.82), lado), li * pedra * fino * 0.7);
+    col *= 1.0 + (aRuido(p * 5.0) - 0.5) * 0.12 * pedra * fino;
+  }
+  // rocha: estrias finas e lascas
+  if (rocha > 0.3) col *= 1.0 + (aRuido(vec2(p.x * 2.0, p.y * 9.0) + p.yx * 0.5) - 0.5) * 0.2 * rocha * fino;
+  return col;
 }
 vec3 corDoChao(vec3 w, vec3 n){
   vec2 p = w.xz;
@@ -418,6 +545,9 @@ vec3 corDoChao(vec3 w, vec3 n){
   float camadaE = mix(camada, 0.35 + 0.3 * aRuido(p * 0.15 + w.y * 0.1), foraE);
   vec3 corRocha = mix(mix(uRN0, uRN1, camada), mix(uRE0, uRE1, camadaE) * (1.0 - 0.25 * foraE), lado) * (0.85 + 0.25 * aRuido(p * 2.0 + w.y));
   col = mix(col, corRocha, rocha);
+  // Rodada 7: detalhe fino de perto (sulcos, pegadas, rachas, seixos, folhas, cinza e ossos). Só onde o
+  // pixel é pequeno o bastante para o detalhe ser desenho e não chuvisco: some sozinho com a distância.
+  col = detalheFino(p, col, rota, gasto, trilha, pedra, areia, selva, lado, plato, rocha, dRota, bordaRio);
   // fora da área jogável: chão de mata fechada, mais escuro (o olho fica no mapa)
   // (a moldura é um vale de verdade, não um fundo preto: escurece só um pouco e perde cor, como longe)
   float fora = smoothstep(92.0, 112.0, max(abs(p.x), abs(p.y)) + (aRuido(p * 0.2) - 0.5) * 6.0);

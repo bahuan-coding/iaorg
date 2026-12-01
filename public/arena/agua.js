@@ -56,6 +56,17 @@ export function criarAgua({ texB }) {
         vec2 q = p + fluxo * uTempo * 1.1;
         float o1 = aFbm(q * 0.35), o2 = aFbm(p * 0.6 - fluxo * uTempo * 0.7 + 7.0);
         vec3 nrm = normalize(vec3((o1 - 0.5) * 0.6 + (o2 - 0.5) * 0.35, 1.0, (aFbm(q * 0.35 + 3.0) - 0.5) * 0.6 + (o2 - 0.5) * 0.3));
+        // Rodada 7: de perto, marolas finas que correm com a água (some com a distância, pelo tamanho do pixel)
+        float finoA = 1.0 - smoothstep(0.1, 0.19, length(fwidth(p))), marola = 0.0;
+        if (finoA > 0.01) {
+          vec2 q2 = p * 2.4 + fluxo * uTempo * 2.2;
+          float m1 = aRuido(q2) - aRuido(q2 + vec2(0.35, 0.0)), m2 = aRuido(q2) - aRuido(q2 + vec2(0.0, 0.35));
+          vec2 q3 = p * 5.1 - fluxo * uTempo * 1.3 + 9.0;
+          m1 += (aRuido(q3) - aRuido(q3 + vec2(0.3, 0.0))) * 0.6; m2 += (aRuido(q3) - aRuido(q3 + vec2(0.0, 0.3))) * 0.6;
+          finoA *= 1.0 - 0.6 * smoothstep(0.6, 1.6, prof); // a água funda fica calma; a marola é do raso
+          nrm = normalize(nrm + vec3(m1, 0.0, m2) * 1.1 * finoA);
+          marola = (m1 * 0.7 + m2) * finoA;
+        }
         float lado = smoothstep(-6.0, 6.0, (p.x - p.y) * 0.7071 + (aFbm(p * 0.05) - 0.5) * 10.0);
         vec3 raso = mix(uRaso, uRasoE, lado), fundo = mix(uFundo, uFundoE, lado);
         vec3 col = mix(raso, fundo, smoothstep(0.3, 1.5, prof));
@@ -64,6 +75,14 @@ export function criarAgua({ texB }) {
         col = mix(col, uCeu * uAmb, fres * 0.45);
         float dif = max(dot(nrm, uSolDir), 0.0);
         col *= (0.55 + 0.45 * dif) * uAmb * uAmb;
+        col *= 1.0 + marola * 0.6; // a marola lê como faixa clara e faixa escura, não só no brilho
+        // cáusticas no raso: a luz que a marola junta no fundo, em rede de fios claros (só de perto e de dia)
+        if (finoA > 0.01) {
+          vec2 c1 = p * 1.25 + fluxo * uTempo * 0.6, c2 = p * 1.6 - fluxo.yx * uTempo * 0.45 + 4.0;
+          float r1 = 1.0 - abs(aRuido(c1) - 0.5) * 2.0, r2 = 1.0 - abs(aRuido(c2) - 0.5) * 2.0;
+          float caus = pow(min(r1, r2), 7.0);
+          col += uSolCor * caus * 0.5 * finoA * (1.0 - smoothstep(0.15, 0.9, prof)) * smoothstep(0.02, 0.1, prof) * uAmb * uAmb;
+        }
         vec3 meio = normalize(uSolDir + olho);
         col += uSolCor * pow(max(dot(nrm, meio), 0.0), 160.0) * 0.28;
         // espuma: nas margens, nos vaus e onde a correnteza bate

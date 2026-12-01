@@ -151,6 +151,14 @@ float copas(vec2 p, out float id){
   }
   return d1;
 }
+// Rodada 7: a quina do paredão pela altura. Os degraus da moldura têm 19 de altura (alturaFora); o paredão
+// ocupa o alto de cada degrau. A faixa clara é o último trecho de altura antes do patamar de cima, só onde o chão
+// é íngreme: uma linha que acompanha a curva de nível, larga o bastante para ler no mapa inteiro.
+float quinaDoDegrau(float y, float incl, vec2 p){
+  float f = fract(y / 19.0);
+  float faixa = smoothstep(0.62, 0.8, f) * (1.0 - smoothstep(0.97, 1.0, f));
+  return faixa * smoothstep(0.22, 0.42, incl) * (0.8 + 0.2 * aRuido(p * 0.2));
+}
 vec3 corDaMoldura(vec3 w, vec3 n, float cv){
   vec2 p = w.xz;
   float lado = smoothstep(-30.0, 30.0, (p.x - p.y) * 0.7071 + (aFbm(p * 0.01) - 0.5) * 60.0);
@@ -175,11 +183,14 @@ vec3 corDaMoldura(vec3 w, vec3 n, float cv){
     float ladoSol = dot(normalize(vec3(gRelCopa, cupula + 0.2)), normalize(vec3(uSolXZ * 0.8, 0.6)));
     mataN *= mix(1.0, 0.55 + 0.75 * clamp(ladoSol, 0.0, 1.0), copa);
     float rocha = max(smoothstep(0.38, 0.62, incl + (aRuido(p * 0.08) - 0.5) * 0.2), alto);
-    vec3 rN = mix(vec3(0.16, 0.15, 0.13), vec3(0.25, 0.235, 0.2), camada) * (0.85 + 0.3 * aRuido(vec2(p.x + p.y, w.y * 2.0) * 0.4));
+    // (rodada 7: rocha nossa com mais contraste de camada, como a deles: veio escuro e veio claro)
+    vec3 rN = mix(vec3(0.1, 0.095, 0.085), vec3(0.27, 0.25, 0.21), smoothstep(0.2, 0.8, camada)) * (0.85 + 0.3 * aRuido(vec2(p.x + p.y, w.y * 2.0) * 0.4));
     col = mix(mataN, rN, rocha);
-    // quina clara e larga no alto de cada paredão (a serra lê em degraus) e pé escuro
-    float quinaN = smoothstep(1.2, 4.0, cv) * (0.75 + 0.25 * aRuido(p * 0.2)) * (1.0 - 0.6 * rocha);
-    col = mix(col, vec3(0.3, 0.285, 0.25) * (0.9 + 0.2 * camada), quinaN * 0.8);
+    // quina clara no alto de cada paredão (a serra lê em degraus) e pé escuro.
+    // Rodada 7: a quina vem da altura do degrau (a fração de 19 em que o pixel está), não da curvatura do vértice:
+    // segue a curva de nível de verdade, sem os dentes da grade de 6 nos paredões em diagonal.
+    float quinaN = quinaDoDegrau(w.y, incl, p) + smoothstep(1.2, 4.0, cv) * 0.3 * (1.0 - 0.6 * rocha);
+    col = mix(col, vec3(0.3, 0.285, 0.25) * (0.9 + 0.2 * camada), clamp(quinaN, 0.0, 1.0) * 0.8); // (a cor da rodada 6: mais clara, no celular em pé lia como neve)
     col *= 1.0 - 0.5 * smoothstep(1.5, 5.0, -cv);
     col = mix(col, vec3(0.45, 0.45, 0.43), smoothstep(70.0, 92.0, w.y));
   }
@@ -190,7 +201,7 @@ vec3 corDaMoldura(vec3 w, vec3 n, float cv){
     // patamar: cinza de terra queimada, com manchas de pó mais claro e rachaduras
     float po = aFbm(p * 0.035);
     // (rodada 6: patamar bem mais escuro, cinza de queimada: a quina clara e o paredão é que desenham o degrau)
-    vec3 cinza = mix(vec3(0.05, 0.045, 0.05), vec3(0.085, 0.076, 0.08), smoothstep(0.35, 0.75, po));
+    vec3 cinza = mix(vec3(0.068, 0.061, 0.068), vec3(0.11, 0.098, 0.104), smoothstep(0.35, 0.75, po)); // (rodada 7: um tom acima; de manhã, com o paredão contra o sol, a moldura deles fechava em preto)
     float racha = 1.0 - smoothstep(0.0, 0.05, abs(aRuido(p * 0.18) - 0.5));
     // (rodada 5: rachas em trechos curtos; contínuas, de longe liam como curva de nível)
     racha *= smoothstep(0.52, 0.68, aRuido(p * 0.09 + 7.0));
@@ -209,7 +220,7 @@ vec3 corDaMoldura(vec3 w, vec3 n, float cv){
     // algumas árvores de brasa no meio da mata seca (o mesmo vocabulário do mapa, apagado)
     chao = mix(chao, vec3(0.11, 0.04, 0.035), (1.0 - smoothstep(0.08, 0.26, c)) * step(0.975, id) * bosque);
     // paredão: rocha escura em camadas, a quina de cima clara (lê como degrau de longe)
-    vec3 rE = mix(vec3(0.045, 0.04, 0.052), vec3(0.1, 0.085, 0.1), camada) * (0.85 + 0.3 * aRuido(p * 0.3 + w.y));
+    vec3 rE = mix(vec3(0.058, 0.052, 0.066), vec3(0.12, 0.102, 0.12), camada) * (0.85 + 0.3 * aRuido(p * 0.3 + w.y));
     // patamares com manchas de cinza mais clara e de terra queimada (não um cinza chapado por anel)
     chao *= 0.8 + 0.45 * smoothstep(0.3, 0.75, aFbm(p * 0.05 + 21.0));
     // (rodada 5: patamar mais escuro perto do mapa, para o paredão e a quina clara desenharem a escarpa;
@@ -221,8 +232,8 @@ vec3 corDaMoldura(vec3 w, vec3 n, float cv){
     float rachaV = (1.0 - smoothstep(0.0, 0.045, abs(aRuido(vec2(ao * 0.16, w.y * 0.035)) - 0.5))) * parede;
     e *= 1.0 - 0.55 * rachaV;
     // quina clara e larga no alto de cada paredão (curvatura do vértice), pé escuro
-    float quina = smoothstep(1.2, 4.0, cv) * (0.7 + 0.3 * aRuido(p * 0.2)) * (1.0 - 0.6 * parede);
-    e = mix(e, vec3(0.22, 0.2, 0.21) * (0.9 + 0.2 * camada), quina * 0.85);
+    float quina = quinaDoDegrau(w.y, incl, p) + smoothstep(1.2, 4.0, cv) * 0.3 * (1.0 - 0.6 * parede);
+    e = mix(e, vec3(0.22, 0.2, 0.21) * (0.9 + 0.2 * camada), clamp(quina, 0.0, 1.0) * 0.85);
     e *= 1.0 - 0.45 * smoothstep(1.5, 5.0, -cv);
     // fendas com brasa no pé dos paredões (emissão em main: fraca de dia, acesa à noite)
     // (as rachaduras acendem só em trechos curtos: contínuas, à noite viravam raios de lava)

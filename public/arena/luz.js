@@ -91,6 +91,10 @@ export function criarLuz({ cena, renderer, pesado }) {
     contraluz.uContraluz.value.set('#ff7430').multiplyScalar(dourado * 2.3 * dia);
     const fr = dourado * dia;
     contraluz.uFrio.value.set(1 - 0.46 * fr, 1 - 0.17 * fr, 1 + 0.42 * fr);
+    // preenchimento da vegetação (rodada 7, lod.js): de dia a face longe do sol não fecha em preto; à noite,
+    // um pouco, para a mata não sumir sob a lua. Do nosso lado é pouco (a mata verde não fechava, e mais que
+    // isso lavava o volume das copas: t1 a t16); do lado deles e na moldura é o que tira a mancha preta
+    contraluz.uPreench.value.set(lerp(0.03, 0.08, dia), lerp(0.08, 0.34, dia), 0.9);
     renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.36;
     if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
   }
@@ -144,12 +148,53 @@ export function criarBrilhos(lista) {
   lista.forEach((l, i) => { o3.position.set(l.pos.x, l.chao ?? l.pos.y - 1.5, l.pos.z); o3.scale.setScalar(l.tam * 2.4 * (l.poca ?? 1)); o3.updateMatrix(); pocas.setMatrixAt(i, o3.matrix); pocas.setColorAt(i, c.set(l.cor)); });
   pocas.instanceMatrix.needsUpdate = true; pocas.renderOrder = 4; pocas.frustumCulled = false;
   p.add(pocas);
+  // Rodada 7: acentos de luz com significado. A medida contra a referência do gênero mostrou um oitavo dos pixels
+  // de brilho dela: de dia, nada no mapa chegava perto do branco. Agora cada fogo (tocha, lanterna, fogueira),
+  // cada farol de torre e cada cristal tem um miolo quente quase branco, pequeno, aceso de dia e de noite; e os
+  // fogos acendem uma poça de luz quente no chão também de dia (mais fraca que a da noite). O miolo é o único
+  // ponto que estoura, e só nele: o halo em volta continua na cor da luz.
+  const acesos = lista.map((l, i) => [l, i]).filter(([l]) => l.fogo || l.miolo);
+  const m = acesos.length, posM = new Float32Array(m * 3), corM = new Float32Array(m * 3), tamM = new Float32Array(m);
+  acesos.forEach(([l], k) => { posM.set([l.pos.x, l.pos.y + (l.dyMiolo || 0), l.pos.z], k * 3); c.set(l.cor).lerp(new THREE.Color('#fff6e0'), 0.55); corM.set([c.r, c.g, c.b], k * 3); tamM[k] = l.miolo || 0.55; });
+  const geoM = new THREE.BufferGeometry();
+  geoM.setAttribute('position', new THREE.BufferAttribute(posM, 3));
+  geoM.setAttribute('cor', new THREE.BufferAttribute(corM, 3));
+  geoM.setAttribute('tam', new THREE.BufferAttribute(tamM, 1));
+  const matM = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: mat.uniforms,
+    vertexShader: /* glsl */`
+      attribute vec3 cor; attribute float tam; uniform float uEscala, uTempo; varying vec3 vCor; varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vA = 0.85 + 0.15 * sin(uTempo * 9.0 + position.x * 2.3 + position.z * 1.7);
+        vCor = cor;
+        // nunca menor que 4,5 pixels: de longe o miolo ainda é um ponto aceso, e não some entre dois pixels
+        gl_PointSize = max(4.5, tam * uEscala / -mv.z) * step(0.001, tam);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vCor; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.6) * vA; if (a < 0.02) discard; gl_FragColor = vec4(vCor * a * 2.2, a); }`,
+  });
+  const nucleos = new THREE.Points(geoM, matM);
+  nucleos.frustumCulled = false; nucleos.renderOrder = 6;
+  p.add(nucleos);
+  // poça de luz de dia, só dos fogos (a de noite é a de cima, que cobre todas as luzes)
+  const fogos = acesos.filter(([l]) => l.fogo);
+  const pocaDiaMat = pocaMat.clone(); pocaDiaMat.opacity = 0.3;
+  const pocasDia = new THREE.InstancedMesh(discoGeo, pocaDiaMat, Math.max(1, fogos.length));
+  pocasDia.count = fogos.length;
+  fogos.forEach(([l], k) => { o3.position.set(l.pos.x, l.chao ?? l.pos.y - 1.5, l.pos.z); o3.scale.setScalar(l.tam * 1.8); o3.updateMatrix(); pocasDia.setMatrixAt(k, o3.matrix); pocasDia.setColorAt(k, c.set(l.cor)); });
+  pocasDia.instanceMatrix.needsUpdate = true; pocasDia.renderOrder = 4; pocasDia.frustumCulled = false;
+  p.add(pocasDia);
   const zero = new THREE.Matrix4().makeScale(0, 0, 0);
   /** Apaga uma luz (a torre que cai leva o seu farol e a poça dele). */
   const apagar = (i) => {
     if (i == null || i < 0 || i >= n) return;
     geo.attributes.tam.array[i] = 0; geo.attributes.tam.needsUpdate = true;
     pocas.setMatrixAt(i, zero); pocas.instanceMatrix.needsUpdate = true;
+    const k = acesos.findIndex(([, j]) => j === i);
+    if (k >= 0) { geoM.attributes.tam.array[k] = 0; geoM.attributes.tam.needsUpdate = true; }
   };
-  return { objeto: p, mat, pocaMat, apagar };
+  return { objeto: p, mat, pocaMat, pocaDiaMat, apagar };
 }

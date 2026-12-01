@@ -34,10 +34,11 @@ const PROPRIAS = {
   carvalhoE: { geo: () => E.copaRedonda({ copa: '#4a7239', casca: '#5a3e2c', bolas: 4, sem: 8 }), longe: () => E.longeRedonda('#466c37'), alt: [5.6, 7.8], larg: 1.18 },
   alamo: { geo: () => E.alamo({ copa: '#7a9450', sem: 5 }), longe: () => E.longeRedonda('#748e4c', '#7a6a56', 0.6, 0.26), alt: [6.0, 8.4], larg: 0.95 },
   // lado deles: espécies próprias de terra gasta (especies.js), cada uma com a sua silhueta de longe
-  torta: { geo: () => E.torta({ copa: '#6c6156', sem: 31 }), longe: () => E.longeTorta('#665b52', '#3b3034'), alt: [4.2, 6.0], larg: 1.0, deles: true },
-  tortaB: { geo: () => E.torta({ copa: '#5e5462', casca: '#33292f', sem: 34 }), longe: () => E.longeTorta('#584e5c', '#33292f'), alt: [3.6, 5.2], larg: 1.05, deles: true },
-  guarda: { geo: () => E.guardaChuva({ copa: '#5c5258', sem: 37 }), longe: () => E.longeGuardaChuva('#564c54', '#352a30'), alt: [4.0, 5.4], larg: 1.0, deles: true },
-  guardaB: { geo: () => E.guardaChuva({ copa: '#635d50', casca: '#3a3028', sem: 39 }), longe: () => E.longeGuardaChuva('#5d574a', '#3a3028'), alt: [3.4, 4.6], larg: 0.95, deles: true },
+  // (rodada 7: casca de madeira morta, cinza clara; o tronco escuro fechava em preto entre as copas)
+  torta: { geo: () => E.torta({ copa: '#6c6156', casca: '#6e6264', sem: 31 }), longe: () => E.longeTorta('#665b52', '#5e5254'), alt: [4.2, 6.0], larg: 1.0, deles: true },
+  tortaB: { geo: () => E.torta({ copa: '#5e5462', casca: '#645a5e', sem: 34 }), longe: () => E.longeTorta('#584e5c', '#564c50'), alt: [3.6, 5.2], larg: 1.05, deles: true },
+  guarda: { geo: () => E.guardaChuva({ copa: '#5c5258', casca: '#685c60', sem: 37 }), longe: () => E.longeGuardaChuva('#564c54', '#584c50'), alt: [4.0, 5.4], larg: 1.0, deles: true },
+  guardaB: { geo: () => E.guardaChuva({ copa: '#635d50', casca: '#6a5e54', sem: 39 }), longe: () => E.longeGuardaChuva('#5d574a', '#5a4e46'), alt: [3.4, 4.6], larg: 0.95, deles: true },
   // Rodada 4: árvores meio-vivas nas duas margens do rio (copa verde-oliva gasta, galho à vista): a mata passa
   // de um lado para o outro aos poucos, como o chão, em vez de trocar de uma vez na margem
   meia: { geo: () => E.torta({ copa: '#6d7a48', casca: '#4a3a30', sem: 51 }), longe: () => E.longeTorta('#67734a', '#4a3a30'), alt: [4.4, 6.2], larg: 1.1 },

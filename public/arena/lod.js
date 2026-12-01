@@ -37,6 +37,11 @@ orlaVazia.needsUpdate = true;
 export const contraluz = {
   uContraluz: { value: new THREE.Color(0, 0, 0) }, uSolMundo: { value: new THREE.Vector3(0, 1, 0) },
   uOrla: { value: orlaVazia }, uOrlaBorda: { value: 1 }, uFrio: { value: new THREE.Vector3(1, 1, 1) },
+  // Rodada 7: luz de preenchimento da vegetação (céu e rebote), por cima do sol. Na rodada 6 o lado da copa
+  // longe do sol e os galhos secos fechavam em preto (7% do mapa inteiro abaixo de 0,08 de luminância). x = nosso
+  // lado, y = lado deles (mais, porque a mata deles é escura de propósito e virava mancha), z = quanto a face
+  // de cima ganha a mais (a copa lê com luz de cima).
+  uPreench: { value: new THREE.Vector3(0, 0, 0) },
 };
 
 /** Mapa de orla (0 miolo, 1 beira do aberto), na grade do terreno: lido por árvore no sombreador. */
@@ -70,9 +75,10 @@ export function comLod(mat, papel) {
     sh.uniforms.uLodFaixa = uFaixa;
     sh.uniforms.uContraluz = contraluz.uContraluz; sh.uniforms.uSolMundo = contraluz.uSolMundo;
     sh.uniforms.uOrla = contraluz.uOrla; sh.uniforms.uOrlaBorda = contraluz.uOrlaBorda; sh.uniforms.uFrio = contraluz.uFrio;
+    sh.uniforms.uPreench = contraluz.uPreench;
     const faixa = papel === 'pequeno' ? 'uLodFaixa.zw' : 'uLodFaixa.xy';
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uLodFaixa; varying float vLodF; uniform sampler2D uOrla; uniform float uOrlaBorda; varying float vOrla;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uLodFaixa; varying float vLodF; uniform sampler2D uOrla; uniform float uOrlaBorda; varying float vOrla; varying float vLadoE; varying vec3 vFolhaP; varying float vFora;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 lodP = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
@@ -85,12 +91,43 @@ export function comLod(mat, papel) {
         float lodH = fract(sin(dot(lodP.xz, vec2(12.9898, 78.233))) * 43758.5453);
         vLodF = step(mix(${faixa}.x, ${faixa}.y, lodH), distance(cameraPosition, lodP));
         // orla: lida na posição da árvore (a árvore inteira é orla ou miolo, sem degradê dentro da copa)
-        vOrla = texture2D(uOrla, (lodP.xz + uOrlaBorda + 0.5) / (2.0 * uOrlaBorda + 1.0)).r;`);
+        vOrla = texture2D(uOrla, (lodP.xz + uOrlaBorda + 0.5) / (2.0 * uOrlaBorda + 1.0)).r;
+        vLadoE = smoothstep(-8.0, 8.0, (lodP.x - lodP.z) * 0.7071);
+        vFora = smoothstep(92.0, 100.0, max(abs(lodP.x), abs(lodP.z)));`)
+      // posição do vértice no mundo, para o detalhe fino da folhagem (rodada 7)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          vFolhaP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        #else
+          vFolhaP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #endif`);
     // a versão de perto some exatamente onde a de longe aparece (as duas nunca se sobrepõem)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLodF; uniform vec3 uContraluz; uniform vec3 uSolMundo; uniform vec3 uFrio; varying float vOrla;')
+      .replace('#include <common>', `#include <common>
+varying float vLodF; uniform vec3 uContraluz; uniform vec3 uSolMundo; uniform vec3 uFrio; varying float vOrla; uniform vec3 uPreench; varying float vLadoE; varying vec3 vFolhaP; varying float vFora;
+float fHash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float fRuido(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(fHash(i), fHash(i + vec3(1,0,0)), f.x), mix(fHash(i + vec3(0,1,0)), fHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(fHash(i + vec3(0,0,1)), fHash(i + vec3(1,0,1)), f.x), mix(fHash(i + vec3(0,1,1)), fHash(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       // miolo da mata: a folha volta ao verde do meio da tarde, mais fundo (o sol rasante não entra)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n        diffuseColor.rgb *= mix(uFrio, vec3(1.0), vOrla * 0.4);')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= mix(uFrio, vec3(1.0), vOrla * 0.4);
+        ${papel === 'perto' ? `{
+          // Rodada 7: de perto a copa não é uma faceta lisa: tufos de folha (claro na ponta, escuro no vão) e,
+          // no tronco, a casca em veios. Some com a distância, como o detalhe do chão (pelo tamanho do pixel).
+          float pxF = length(fwidth(vFolhaP));
+          float finoF = (1.0 - smoothstep(0.1, 0.19, pxF)) * mix(0.4, 1.0, vOrla); // (o miolo da mata fica calmo: o detalhe é da orla)
+          if (finoF > 0.01) {
+            // tufos de borda firme (não mancha de camuflagem): cada tufo é mais claro em cima e faz uma sombra
+            // em meia-lua embaixo, como folhagem pintada à mão
+            vec3 fp = vFolhaP * 2.6;
+            float f0 = fRuido(fp) * 0.6 + fRuido(fp * 2.3 + 5.0) * 0.4;
+            float f1 = fRuido(fp + vec3(0.0, 0.32, 0.0)) * 0.6 + fRuido((fp + vec3(0.0, 0.32, 0.0)) * 2.3 + 5.0) * 0.4;
+            float t0 = smoothstep(0.5, 0.55, f0), t1 = smoothstep(0.5, 0.55, f1);
+            float k = mix(0.86, 1.1, t0) * (1.0 - 0.3 * max(0.0, t1 - t0));
+            diffuseColor.rgb *= mix(1.0, k, finoF);
+          }
+        }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           // borda da copa da orla virada para o sol baixo: acende em laranja (rodada 6: só na orla, e laranja,
@@ -99,6 +136,12 @@ export function comLod(mat, papel) {
           float borda = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 1.4), virada = smoothstep(0.1, 0.7, dot(normal, lv));
           float lum = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
           totalEmissiveRadiance += uContraluz * (0.3 + 0.9 * lum) * (borda * virada + 0.05 * virada * virada) * vOrla * ${papel === 'pequeno' ? '0.0' : '1.0'};
+          // preenchimento (rodada 7): céu de cima e rebote do chão; a face de cima ganha mais
+          float cima = clamp(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), -1.0, 1.0);
+          // (mais na face que o sol não pega, para o contraste da copa não cair; e o dobro na mata da moldura,
+          // fora do mapa, que é vista de longe, em silhueta, e era o que mais fechava em preto)
+          float aoSol = smoothstep(0.0, 0.5, dot(normal, lv));
+          totalEmissiveRadiance += diffuseColor.rgb * mix(uPreench.x, uPreench.y, vLadoE) * (1.0 + uPreench.z * (1.0 + 2.2 * vLadoE) * max(cima, 0.0)) * (1.0 - 0.4 * aoSol) * (1.0 + mix(2.4, 1.1, vLadoE) * vFora);
         }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (${papel === 'longe' ? 'vLodF < 0.5' : 'vLodF > 0.5'}) discard;`);
