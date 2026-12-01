@@ -96,12 +96,13 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
     r.e(1, 'a', 'p', { tipo: 'teste', ok: false }); r.e(2, 'b', 'p', { tipo: 'teste', ok: false }); r.e(3, 'a', 'q', { tipo: 'teste', ok: false });
     r.e(4, 'c', 'p', { tipo: 'tarefa_bloqueada', id: 'k' });
     const x = so1(r.e(10, 'a', 'p', { tipo: 'teste', ok: true }), 'adversarias_abatidas');
+    r.e(15, 'd', 'p', { tipo: 'teste', ok: false }); // a falha do d fica: o fix do b não é dele
     const y = so1(r.e(20, 'b', 'p', { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'p' } }), 'adversarias_abatidas');
     const z = so1(r.e(30, 'c', 'p', { tipo: 'tarefa_concluida', id: 'outra' }), 'adversarias_abatidas');
     const w = so1(r.e(40, 'c', 'p', { tipo: 'tarefa_destravada', id: 'k' }), 'adversarias_abatidas');
     const ret = r.ret();
     return x.length === 1 && x[0].heroi === 'a' && x[0].por === 'heroi' && x[0].rota === 'meio' && y.length === 1 && y[0].heroi === 'b' && z.length === 0 && w.length === 1 && w[0].motivo === 'trava'
-      && ret.rotas[0].adversarias.length === 1 && ret.rotas[1].adversarias.length === 0;
+      && ret.rotas[0].adversarias.length === 1 && ret.rotas[1].adversarias.length === 1 && r.p.falhas.some((f) => f.heroi === 'd');
   });
   caso('linha 6: pedido vira habilidade da família da intenção; épico é a suprema; sem assinatura, habilidade simples', () => {
     const r = roteiro();
@@ -235,9 +236,11 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
     r.ate(0);
     const pend = r.e(1, null, 'p', { tipo: 'ci', fase: 'pendente' });
     const verm = so1(r.e(2, null, 'p', { tipo: 'ci', fase: 'fim', ok: false }), 'adversarias_surgem')[0];
-    const verde = so1(r.e(3, null, 'p', { tipo: 'ci', fase: 'fim', ok: true }), 'adversarias_abatidas')[0];
+    r.e(2.5, 'a', 'p', { tipo: 'teste', ok: false }); r.e(2.6, 'a', 'p', { tipo: 'tarefa_bloqueada', id: 'k' }); // não são do CI
+    const verdes = so1(r.e(3, null, 'p', { tipo: 'ci', fase: 'fim', ok: true }), 'adversarias_abatidas'), verde = verdes[0];
     const nada = r.e(4, null, 'p', { tipo: 'ci', fase: 'fim', ok: true });
-    return pend.length === 0 && pend.absorvido === 'ci pendente' && verm.motivo === 'ci' && verm.forca === 4 && verde.por === 'torre' && verde.motivo === 'ci' && nada.absorvido;
+    return pend.length === 0 && pend.absorvido === 'ci pendente' && verm.motivo === 'ci' && verm.forca === 4 && verdes.length === 1 && verde.por === 'torre' && verde.motivo === 'ci' && nada.absorvido
+      && r.p.falhas.map((f) => f.motivo).sort().join() === 'teste,trava';
   });
   caso('desfeito: a onda recua e não conta mais para a sequência; a publicação desfeita faz o mensageiro voltar', () => {
     const r = roteiro();
@@ -478,22 +481,217 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
     const antes = JSON.stringify(p);
     for (let i = 0; i < 1000; i++) M.aplicar(p, { seq: 8 + i, em: T0 + 3000, quem: 'a', ev: { tipo: 'gesto', gesto: 'comemorar' } });
     const so = JSON.parse(JSON.stringify(p)); so.ultimoSeq = JSON.parse(antes).ultimoSeq;
-    const e = M.aplicar(p, { seq: 5000, em: T0 + 4000, quem: 'x'.repeat(5000), projeto: { mal: 1 }, ev: { tipo: 'agente', paralelo: 1e9 } });
-    return a.length > 0 && b.length === 0 && b.absorvido && c.absorvido && d.absorvido === 'tarefa já contada' && JSON.stringify(so) === antes && so1(e, 'invocacao')[0].n === 12 && so1(e, 'invocacao')[0].heroi.length === 40;
+    const mal = M.aplicar(p, { seq: 5000, em: T0 + 4000, quem: 'x', projeto: { mal: 1 }, ev: { tipo: 'agente', paralelo: 3 } });
+    const e = M.aplicar(p, { seq: 5001, em: T0 + 4000, quem: 'x'.repeat(5000), projeto: 'p', ev: { tipo: 'agente', paralelo: 1e9 } });
+    return a.length > 0 && b.length === 0 && b.absorvido && c.absorvido && d.absorvido === 'tarefa já contada' && JSON.stringify(so) === antes && mal.absorvido === 'projeto inválido' && !mal.length
+      && so1(e, 'invocacao')[0].n === 12 && so1(e, 'invocacao')[0].heroi.length === 40;
+  });
+  // ---------------- rodada 3: a porta do envelope (cada ataque do júri é um teste com o nome do ataque) ----------------
+  caso('abuso, ataque __proto__: quem e projeto com nome interno do JavaScript são recusados antes de mudar o estado e não sujam Object.prototype nem Object', () => {
+    const nomes = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', 'prototype', 'isPrototypeOf'];
+    const objAntes = Object.getOwnPropertyNames(Object).join();
+    let ok = true;
+    for (const v of [2, 3]) for (const nome of nomes) {
+      const p = M.novaPartida({ inicioEm: T0, versao: v, objetivo: { id: 'o', tarefas: 44, marcos: 3 } });
+      const a = M.aplicar(p, { seq: 1, em: T0 + 1000, quem: nome, projeto: 'p1', ev: { tipo: 'commit', commit: { tipo: 'feat' } } });
+      const b = M.aplicar(p, { seq: 2, em: T0 + 2000, quem: 'ana', projeto: nome, ev: { tipo: 'commit', commit: { tipo: 'feat' } } });
+      const c = M.aplicar(p, { seq: 3, em: T0 + 3000, quem: 'ana', projeto: 'p1', ev: { tipo: 'commit', commit: { tipo: 'feat' } } });
+      if (a.absorvido !== 'quem inválido' || b.absorvido !== 'projeto inválido' || a.length || b.length || !so1(c, 'onda_sai').length || p.ultimoSeq !== 3) ok = false;
+      const q = M.novaPartida({ inicioEm: T0, versao: v, herois: [{ quem: nome }], projetos: [nome] });
+      if (q.ordemHerois.length || Object.keys(q.rotaDe).length) ok = false;
+      // o estado vivo e o que passou por JSON seguem iguais no evento seguinte (antes, com projeto __proto__, divergiam)
+      const j = JSON.parse(JSON.stringify(p));
+      const d1 = M.aplicar(p, { seq: 4, em: T0 + 90_000, quem: 'ana', projeto: 'p1', ev: { tipo: 'push' } }), d2 = M.aplicar(j, { seq: 4, em: T0 + 90_000, quem: 'ana', projeto: 'p1', ev: { tipo: 'push' } });
+      if (JSON.stringify(d1) !== JSON.stringify(d2) || JSON.stringify(p) !== JSON.stringify(j) || !so1(d1, 'onda_cruza').length) ok = false;
+    }
+    const sujo = []; for (const k in {}) sujo.push(k);
+    return ok && !sujo.length && Object.getOwnPropertyNames(Object).join() === objAntes && ({}).estado === undefined;
+  });
+  caso('abuso, ataque seq 1e300: seq que não é inteiro seguro, é negativo ou salta mais de um milhão é recusado, e a partida segue ouvindo', () => {
+    const p = M.novaPartida({ inicioEm: T0 });
+    const r = [1e300, -5, 1.5e16, Infinity, NaN, '9'.repeat(30), {}, 2_000_001].map((s) => M.aplicar(p, { seq: s, em: T0 + 1000, quem: 'x', ev: { tipo: 'lendo' } }).absorvido);
+    const um = M.aplicar(p, { seq: 2, em: T0 + 2000, quem: 'ana', projeto: 'p1', ev: { tipo: 'commit', commit: { tipo: 'feat' } } });
+    const salto = M.aplicar(p, { seq: 2 + 1_000_001, em: T0 + 3000, quem: 'ana', ev: { tipo: 'lendo' } });
+    const segue = M.aplicar(p, { seq: 3, em: T0 + 4000, quem: 'ana', projeto: 'p1', ev: { tipo: 'teste', ok: false } });
+    return r.slice(0, 7).every((x) => x === 'seq inválido') && r[7] === 'seq salta demais' && so1(um, 'onda_sai').length === 1 && salto.absorvido === 'seq salta demais'
+      && so1(segue, 'adversarias_surgem').length === 1 && p.ultimoSeq === 3 && p.ordemHerois.join() === 'ana';
+  });
+  caso('abuso, ataque em 200 anos: em que salta mais de 400 dias à frente do relógio é recusado sem custo, e o relógio fica onde estava', () => {
+    const p = M.novaPartida({ inicioEm: T0 });
+    M.aplicar(p, { seq: 1, em: T0 + 1000, quem: 'ana', projeto: 'p1', ev: { tipo: 'sessao_inicio' } });
+    const t = process.hrtime.bigint();
+    const a = M.aplicar(p, { seq: 2, em: T0 + 200 * 365 * DIA, quem: 'x', ev: { tipo: 'zzz' } });
+    const b = M.aplicar(p, { seq: 3, em: 8.64e15, quem: 'x', ev: { tipo: 'zzz' } });
+    const c = M.aplicar(p, { seq: 4, em: 'amanhã', quem: 'x', ev: { tipo: 'lendo' } });
+    const ms = Number(process.hrtime.bigint() - t) / 1e6;
+    const agora = p.agora;
+    const d = M.aplicar(p, { seq: 5, em: T0 + 3000, quem: 'ana', projeto: 'p1', ev: { tipo: 'commit', commit: { tipo: 'feat' } } });
+    // um ano parado ainda passa (a empresa de férias), e o relógio anda com o evento
+    const e = M.aplicar(p, { seq: 6, em: T0 + 365 * DIA, quem: 'ana', projeto: 'p1', ev: { tipo: 'lendo' } });
+    return a.absorvido === 'em salta demais à frente do relógio' && b.absorvido === a.absorvido && c.absorvido === 'em inválido' && ms < 50 && agora === T0 + 1000
+      && so1(d, 'onda_sai')[0]?.em === T0 + 3000 && p.agora === T0 + 365 * DIA && e.length > 0 && p.ultimoSeq === 6;
+  });
+  caso('abuso, ataque heróis forjados: a partida guarda no máximo 200 heróis; do 201º em diante, recusado', () => {
+    const p = M.novaPartida({ inicioEm: T0 });
+    let rec = 0; for (let i = 0; i < 250; i++) if (M.aplicar(p, { seq: 1 + i, em: T0 + i * 1000, quem: `f${i}`, ev: { tipo: 'lendo' } }).absorvido === 'heróis demais na partida') rec++;
+    return p.ordemHerois.length === 200 && rec === 50 && JSON.stringify(p).length < 200 * 1024;
+  });
+  caso('abuso, ataque tarefa sem id (versão 3): 44 tarefas sem id, ou com 44 ids novos, não derrubam torre nem vencem; só o objetivo informado faz isso', () => {
+    const nova = () => M.novaPartida({ inicioEm: T0, versao: 3, objetivo: { id: 'o', tarefas: 44, marcos: 3 } });
+    const p = nova(), q = nova(), ls = [], lq = [];
+    for (let i = 0; i < 44; i++) {
+      ls.push(...M.aplicar(p, { seq: 1 + i, em: T0 + i * 61_000, quem: 'ana', projeto: 'p1', ev: { tipo: 'tarefa_concluida' } }));
+      lq.push(...M.aplicar(q, { seq: 1 + i, em: T0 + i * 61_000, quem: 'ana', projeto: 'p1', ev: { tipo: 'tarefa_concluida', id: `f${i}` } }));
+    }
+    ls.push(...M.avancar(p, T0 + 60 * MIN)); lq.push(...M.avancar(q, T0 + 60 * MIN));
+    const sem = M.aplicar(p, { seq: 99, em: T0 + 61 * MIN, quem: 'ana', projeto: 'p1', ev: { tipo: 'tarefa_concluida' } });
+    return !so1(ls, 'torre_dano').length && !so1(ls, 'torre_cai').length && !p.fim && p.objetivo.feitas === 0 && !so1(sem, 'torre_dano').length && sem.every((l) => l.tipo === 'heroi_entra')
+      && !so1(lq, 'torre_cai').length && !q.fim && q.objetivo.feitas === 44 && q.objetivo.cumpridos === 0;
+  });
+  caso('abuso, ataque mesmo commit (versão 3): o mesmo commit (mesmo ref) reenviado com seq novo não vira onda nova nem conta de novo', () => {
+    const p = M.novaPartida({ inicioEm: T0, versao: 3 }); const ls = [];
+    for (let i = 0; i < 5; i++) ls.push(...M.aplicar(p, { seq: 1 + i, em: T0 + i * 40_000, quem: 'ana', projeto: 'p1', ev: { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'g', ref: 'abc123' } } }));
+    const outro = M.aplicar(p, { seq: 9, em: T0 + 300_000, quem: 'ana', projeto: 'p1', ev: { tipo: 'commit', commit: { tipo: 'feat', ref: 'def456' } } });
+    return so1(ls, 'onda_sai').length === 1 && ls.length === 3 && so1(outro, 'onda_sai').length === 1 && p.placar.commits === 2;
+  });
+  caso('abuso, ataque rajada (versão 3): cem eventos de um tipo num minuto dão no máximo 6 lances do herói, mais os do último aceito; os do time, idem; os commits seguem contando', () => {
+    const fabs = [() => ({ tipo: 'teste', ok: true }), () => ({ tipo: 'teste', ok: false }), (i) => ({ tipo: 'teste', ok: i % 2 === 1 }), () => ({ tipo: 'pedido', assinatura: { intencao: 'criar', escala: 'epica' } }),
+      (i) => ({ tipo: 'agente', paralelo: 1 + (i % 12) }), (i) => ({ tipo: 'pr', estado: ['aberto', 'revisao', 'aprovado'][i % 3] }), () => ({ tipo: 'gesto', gesto: 'acenar' }), () => ({ tipo: 'publicacao', ok: true }),
+      (i) => ({ tipo: 'ci', fase: 'fim', ok: i % 2 === 1 }), (i) => ({ tipo: 'mana', fracao: i % 2 }), (i) => ({ tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: `r${i}` } })];
+    let ok = true;
+    for (const fab of fabs) {
+      const p = M.novaPartida({ inicioEm: T0, versao: 3 }); M.aplicar(p, { seq: 1, em: T0 + 1000, quem: 'ana', projeto: 'p1', ev: { tipo: 'sessao_inicio' } });
+      const ls = []; for (let i = 0; i < 100; i++) ls.push(...M.aplicar(p, { seq: 2 + i, em: T0 + 60_000 + i * 590, quem: 'ana', projeto: 'p1', ev: fab(i) }));
+      const porMin = {}; for (const l of ls) { const m = Math.floor(l.em / MIN); porMin[m] = (porMin[m] || 0) + 1; }
+      if (Math.max(...Object.values(porMin)) > 8) { ok = false; if (!silencioso) console.log('    rajada passou do teto:', fab(0).tipo, JSON.stringify(porMin)); }
+      if (fab(0).tipo === 'commit' && p.placar.commits + Object.values(p.formando).reduce((s, f) => s + f.commits, 0) !== 100) ok = false;
+    }
+    // a versão 2 fica como era (o teto é da 3): cem testes que passam num minuto dão cem lances
+    const v2 = M.novaPartida({ inicioEm: T0 }); let n2 = 0;
+    for (let i = 0; i < 100; i++) n2 += M.aplicar(v2, { seq: 1 + i, em: T0 + 60_000 + i * 590, quem: 'ana', projeto: 'p1', ev: { tipo: 'teste', ok: true } }).length;
+    return ok && n2 >= 100;
+  });
+
+  // ---------------- rodada 3: marco e vitória informados, torre onde houve trabalho, lance com efeito ----------------
+  caso('marco informado (versão 3): a tarefa racha e nunca derruba nem vence; o objetivo informado derruba; o Núcleo só cai com fim', () => {
+    const r = roteiro({ versao: 3, objetivo: { id: 'o', tarefas: 12, marcos: 3 } });
+    r.e(0, 'a', 'p', { tipo: 'commit', commit: { tipo: 'feat', ref: 'c1' } }); r.e(1, 'a', 'p', { tipo: 'push' }); r.ate(200); // uma onda no cerco do meio
+    for (let i = 0; i < 4; i++) r.e(300 + i * 70, 'a', 'p', { tipo: 'tarefa_concluida', id: `t${i}` });
+    // caso f do júri: 4 de 12 tarefas e o servidor diz 10% e 0 marcos: nada cai
+    const f = r.e(700, null, null, { tipo: 'objetivo', id: 'o', progresso: 0.1, marcos: 3, cumpridos: 0 }); r.ate(800);
+    const caidasF = r.p.placar.torres;
+    const m1 = [...r.e(900, null, null, { tipo: 'objetivo', id: 'o', marcos: 3, cumpridos: 1 }), ...r.ate(1000)];
+    const semId = r.e(1100, null, null, { tipo: 'objetivo', fim: 'vitoria' });
+    const cem = [...r.e(1200, null, null, { tipo: 'objetivo', id: 'o', progresso: 1 }), ...r.ate(1300)];
+    const fim = [...r.e(1400, null, null, { tipo: 'objetivo', id: 'o', fim: 'vitoria' }), ...r.ate(1600)];
+    // caso g do júri: 3 tarefas de um plano de 3, sem objetivo: nada cai e não há vitória
+    const g = roteiro({ versao: 3, objetivo: { id: 'o', tarefas: 3, marcos: 3 } }); for (let i = 0; i < 3; i++) g.e(1 + i * 60, 'a', 'x', { tipo: 'tarefa_concluida', id: `t${i}` }); g.ate(600);
+    return caidasF === 0 && f.absorvido && so1(m1, 'torre_cai').map((l) => l.torre).join() === 'eles-meio-1,eles-meio-2,eles-meio-3,eles-nucleo-a' && semId.absorvido === 'objetivo sem id'
+      && so1(cem, 'nucleo_cai').length === 0 && so1(cem, 'torre_cai').length === 1 && so1(fim, 'nucleo_cai').length === 1 && r.p.fim === 'vitoria'
+      && r.p.torres.filter((t) => t.rota === 0 || t.rota === 2).every((t) => !t.caida) && !g.p.fim && g.p.placar.torres === 0;
+  });
+  caso('torre com trabalho (versão 3): o marco derruba só em rota onde uma onda nossa chegou ao cerco; sem onda, a queda espera a primeira chegar', () => {
+    const r = roteiro({ versao: 3, projetos: ['pm', 'pc', 'pb'], objetivo: { id: 'o', marcos: 11 } });
+    const a = r.e(1, null, null, { tipo: 'objetivo', id: 'o', marcos: 11, cumpridos: 1 }); r.ate(100);
+    const antes = r.p.placar.torres;
+    r.e(200, 'b', 'pb', { tipo: 'commit', commit: { tipo: 'feat', ref: 'x' } }); r.e(201, 'b', 'pb', { tipo: 'push' });
+    const depois = r.ate(400);
+    const chega = so1(depois, 'onda_chega')[0], cai = so1(depois, 'torre_cai');
+    // a empresa de um projeto só: no fim, só a rota com trabalho e o Núcleo caem; as rotas vazias ficam de pé
+    const u = roteiro({ versao: 3, objetivo: { id: 'o', marcos: 3 } });
+    u.e(0, 'a', 'p', { tipo: 'commit', commit: { tipo: 'feat', ref: 'y' } }); u.e(1, 'a', 'p', { tipo: 'push' }); u.ate(200);
+    u.e(300, null, null, { tipo: 'objetivo', id: 'o', fim: 'vitoria' }); u.ate(500);
+    return a.absorvido === 'o marco espera uma onda chegar ao cerco' && antes === 0 && cai.length === 1 && cai[0].torre === 'eles-baixo-1' && cai[0].em === chega.em && cai[0].causa === 1
+      && u.p.fim === 'vitoria' && u.p.torres.filter((t) => t.caida).map((t) => t.id).sort().join() === 'eles-meio-1,eles-meio-2,eles-meio-3,eles-nucleo-a,eles-nucleo-b';
+  });
+  caso('lance com efeito (versão 3): a torre racha só enquanto a vida muda; em 10% a tarefa vira trabalho do herói; sem trabalho_longo (o eco sai)', () => {
+    const r = roteiro({ versao: 3, objetivo: { id: 'o', tarefas: 44, marcos: 3 } });
+    const vidas = []; for (let i = 0; i < 8; i++) vidas.push(...so1(r.e(i * 400, 'a', 'p', { tipo: 'tarefa_concluida', id: `t${i}` }), 'torre_dano').map((l) => l.vida));
+    r.e(6000, 'a', 'p', { tipo: 'pedido', assinatura: { intencao: 'criar' } }); r.e(6400, 'a', 'p', { tipo: 'lendo' });
+    return vidas.join() === '0.775,0.55,0.325,0.1' && !so1(r.todos, 'trabalho_longo').length && so1(r.todos, 'heroi_trabalha').filter((l) => l.modo === 'tarefa').length === 4;
+  });
+  caso('cerco por herói (versão 3): o PR do Beto entrega só a onda do Beto; mesclado entrega também a onda dele que ainda marcha', () => {
+    const r = roteiro({ versao: 3 });
+    r.e(10, 'ana', 'p1', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'g', ref: 'a1' } }); r.e(12, 'ana', 'p1', { tipo: 'push' });
+    r.e(20, 'beto', 'p1', { tipo: 'commit', commit: { tipo: 'fix', ref: 'b1' } }); r.e(22, 'beto', 'p1', { tipo: 'push' });
+    r.ate(200);
+    const c = so1(r.e(210, 'beto', 'p1', { tipo: 'pr', estado: 'mesclado' }), 'cerco')[0];
+    const anaFica = r.p.cerco[1].chegadas;
+    r.e(300, 'beto', 'p1', { tipo: 'commit', commit: { tipo: 'feat', ref: 'b2' } }); r.e(301, 'beto', 'p1', { tipo: 'push' });
+    const sq = so1(r.e(302, 'beto', 'p1', { tipo: 'pr', estado: 'mesclado' }), 'cerco')[0];
+    const ch = so1(r.ate(600), 'onda_chega');
+    const fecha = so1(r.e(700, 'ana', 'p1', { tipo: 'pr', estado: 'fechado' }), 'cerco')[0];
+    return c.ondas === 1 && anaFica === 1 && sq.aCaminho === 1 && ch[0]?.entregue === true && r.p.placar.entregues === 2 && fecha.ondas === 1 && r.p.placar.recuaram === 1 && r.p.cerco[1].chegadas === 0;
+  });
+  caso('git (versão 3): o Pull Request mesclado por squash vira push e PR mesclado; o tipo pesa as linhas; o push deduzido vai marcado no lance', () => {
+    const texto = [
+      '@@aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111|1764590000|ana@x.com||Mundos: primeira versão de seis mundos', '609\t0\tpublic/worlds/a.js', '527\t0\tpublic/worlds/b.js', '74\t0\tdocs/mundos/a.md', '',
+      '@@bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222|1764590600|ana@x.com|aaaa|README: seção 14, testes novos no CI', '86\t1\tREADME.md', '17\t12\tdocs/x.md', '1\t1\t.github/workflows/ci.yml', '',
+      '@@cccc3333cccc3333cccc3333cccc3333cccc3333|1764591200|beto@x.com|bbbb|Arena: regras da partida, 51 testes', '834\t0\tpublic/arena/motor.js', '1600\t0\tpublic/arena/regras.js', '629\t0\tscripts/test-partida.mjs', '139\t0\tdocs/arena/P.md', '',
+      '@@dddd4444dddd4444dddd4444dddd4444dddd4444|1764600000|beto@x.com|cccc|Runner volta ao ligar (#13)', '35\t0\tscripts/up.sh', '',
+      '@@eeee5555eeee5555eeee5555eeee5555eeee5555|1764600600|beto@x.com|dddd|fix: corrige o rio', '4\t2\tpublic/arena/agua.js', '',
+    ].join('\n');
+    const { envelopes, config } = G.gitParaEnvelopes(G.lerGitLog(texto), { versao: 3 });
+    const t = envelopes.map((e) => e.ev.tipo + (e.ev.commit ? ':' + e.ev.commit.tipo : '') + (e.ev.deduzido ? '*' : ''));
+    const v2 = G.gitParaEnvelopes(G.lerGitLog(texto)).envelopes.filter((e) => e.ev.commit).map((e) => e.ev.commit.tipo);
+    const g = M.gravar({ config, envelopes, fonte: 'git' });
+    const { lances, partida } = M.tocar(g, envelopes.at(-1).em + 20 * MIN);
+    if (!silencioso) console.log('    git v3:', t.join(), '| v2:', v2.join());
+    return t.join() === 'commit:feat,commit:docs,push*,push*,commit:feat,push*,commit:feat,push*,pr*,commit:fix,push*' && v2.join() === 'chore,test,test,feat,fix' && config.versao === 3 && g.regras === 3
+      && so1(lances, 'onda_cruza').length >= 3 && so1(lances, 'onda_cruza').every((l) => l.deduzido === true) && partida.placar.entregues === 1 && partida.versao === 3;
+  });
+  caso('v3, o resto do voto: a lanterna só para quem está na arena; o commit desfeito no quartel sai da onda; a mana não fecha a pausa avisada; ir à cova é lance; o primeiro dia diz que é o início', () => {
+    const a = roteiro({ versao: 3 });
+    a.e(1, 'ana', 'p', { tipo: 'sessao_inicio' }); a.e(2, null, null, { tipo: 'incidente', fase: 'abre', id: 'i' }); a.e(3, 'ana', 'p', { tipo: 'editando' }); a.e(10, 'ana', 'p', { tipo: 'sessao_fim' });
+    a.ate(8 * 3600); const la = a.e(8 * 3600 + 1, null, null, { tipo: 'incidente', fase: 'fecha', id: 'i' });
+    const cova = a.todos.find((l) => l.tipo === 'heroi_trabalha' && l.modo === 'guardiao');
+    const b = roteiro({ versao: 3 });
+    b.e(1, 'ana', 'p', { tipo: 'commit', commit: { tipo: 'feat', ref: 'a' } }); b.e(5, 'ana', 'p', { tipo: 'commit', commit: { tipo: 'feat', ref: 'b' } });
+    const rec = b.e(8, 'ana', 'p', { tipo: 'desfeito', alvo: 'commit', ref: 'b' }); const sai = so1(b.ate(60), 'onda_sai');
+    const c = roteiro({ versao: 3 }); c.e(2, null, null, { tipo: 'pausa', fase: 'abre' }); c.e(3, null, null, { tipo: 'mana', fracao: 0.8 }); const pausada = c.p.pausa; c.e(4, null, null, { tipo: 'pausa', fase: 'fecha' });
+    const c2 = roteiro({ versao: 3 }); c2.e(2, null, null, { tipo: 'mana', fracao: 0 }); c2.e(3, null, null, { tipo: 'mana', fracao: 0.8 });
+    const d = M.novaPartida({ inicioEm: Date.UTC(2026, 11, 7, 20, 52), versao: 3 }); const ini = M.avancar(d, d.inicioEm + 1)[0];
+    return !so1(la, 'item').length && so1(la, 'guardiao_vencido')[0]?.herois === 0 && a.p.placar.guardioes === 0 && cova?.cova === 'nos' && T.frase(cova).includes('cova')
+      && so1(rec, 'onda_recua')[0]?.de === 'quartel' && sai.length === 0 && b.p.placar.commits === 1 && pausada === true && c.p.pausa === false && c2.p.pausa === false
+      && ini.tipo === 'dia' && ini.inicio === true && T.frase(ini) === 'é dia no mapa';
+  });
+  caso('ondas que se juntam: ondas paradas do mesmo herói no mesmo ponto viram uma só, com os commits somados e uma tropa a mais por onda, até 12', () => {
+    const r = roteiro();
+    for (let i = 0; i < 6; i++) r.e(1 + i * 60, 'ana', 'p', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'g', ref: `c${i}` } });
+    r.ate(900);
+    const o = r.ret().rotas[1].ondas;
+    const r2 = roteiro();
+    r2.e(1, 'ana', 'p', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p' } }); r2.e(2, 'beto', 'p', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p' } }); r2.e(61, 'ana', 'p', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p' } }); r2.ate(900);
+    const o2 = r2.ret().rotas[1].ondas;
+    return o.length === 1 && o[0].commits === 6 && o[0].n === 12 && o2.length === 2 && o2.find((x) => x.heroi === 'ana').commits === 2 && o2.find((x) => x.heroi === 'ana').n === 4;
+  });
+  caso('teto de falhas: uma rota guarda até 8 falhas; a nona reforça a mais antiga e fecha junto com ela', () => {
+    const r = roteiro();
+    for (let i = 0; i < 9; i++) r.e(1 + i, `h${i}`, 'p', { tipo: 'teste', ok: false });
+    const oito = r.p.falhas.length, forca = r.p.falhas[0].forca;
+    const x = r.e(100, 'h8', 'p', { tipo: 'teste', ok: true }); const y = r.e(101, 'h0', 'p', { tipo: 'teste', ok: true });
+    return oito === 8 && forca === 4 && !so1(x, 'adversarias_abatidas').length && so1(y, 'adversarias_abatidas')[0]?.n === 4 && r.p.falhas.length === 7;
+  });
+  caso('determinismo (versão 3): a mesma gravação da versão 3, duas vezes e por JSON, dá o mesmo estado; a fonte da versão 2 não muda', () => {
+    const h = (x) => crypto.createHash('sha256').update(JSON.stringify(x.partida)).update(JSON.stringify(x.lances)).digest('hex');
+    const g = S.diaComprimido({ versao: 3 }); const a = M.tocar(g), b = M.tocar(JSON.parse(JSON.stringify(g)));
+    const g2 = S.diaComprimido();
+    return g.regras === 3 && a.partida.versao === 3 && h(a) === h(b) && g2.regras === 2 && !g2.envelopes.some((e) => e.ev.tipo === 'objetivo') && g.envelopes.some((e) => e.ev.tipo === 'objetivo' && e.ev.fim === 'vitoria')
+      && a.partida.fim === 'vitoria';
   });
   caso('versão: uma gravação toca igual depois que uma versão nova das regras existir; a da versão 1 toca com as regras da versão 1', () => {
     const g = S.dezMinutos();
     const fim = g.envelopes.at(-1).em + 20 * MIN;
     const antes = JSON.stringify(M.tocar(g, fim).lances);
-    M.VERSOES[3] = Object.freeze({ ...M.VERSOES[2], CADENCIA: 5000, TROPAS: { p: 1, m: 2, g: 3 } });
+    M.VERSOES[99] = Object.freeze({ ...M.VERSOES[2], CADENCIA: 5000, TROPAS: { p: 1, m: 2, g: 3 } });
     const depois = JSON.stringify(M.tocar(g, fim).lances);
-    const v3 = JSON.stringify(M.tocar({ ...g, regras: 3 }, fim).lances);
-    delete M.VERSOES[3];
+    const v3 = JSON.stringify(M.tocar({ ...g, regras: 99 }, fim).lances);
+    delete M.VERSOES[99];
     // a versão 1: sem onda que chega, sem trabalho longo, descanso na fonte e as torres do marco no mesmo instante
     const v1 = M.tocar({ ...g, regras: 1 }, fim).lances;
     const quedas1 = so1(v1, 'torre_cai'), quedas2 = so1(JSON.parse(antes), 'torre_cai');
     const mesmoInstante = (q) => q.some((a, i) => i > 0 && a.em === q[i - 1].em);
-    return g.regras === M.VERSAO_REGRAS && M.VERSAO_REGRAS === 2 && antes === depois && v3 !== antes && JSON.parse(v3).some((l) => l.tipo === 'onda_sai' && l.n <= 3)
+    return g.regras === M.VERSAO_REGRAS && M.VERSAO_REGRAS === 2 && M.VERSOES[3] && M.novaPartida({}).versao === 2 && M.novaPartida({ versao: 3 }).versao === 3 && antes === depois && v3 !== antes && JSON.parse(v3).some((l) => l.tipo === 'onda_sai' && l.n <= 3)
       && !v1.some((l) => l.tipo === 'onda_chega' || l.tipo === 'trabalho_longo') && so1(v1, 'heroi_descansa').every((l) => l.onde === 'fonte')
       && mesmoInstante(quedas1) && !mesmoInstante(quedas2) && quedas1.length === quedas2.length;
   });
@@ -577,11 +775,16 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
     const MOTIVOS = ['envelope inválido', 'seq repetido ou fora de ordem', 'partida encerrada', 'ci pendente', 'ci verde sem tropas de CI', 'ci sem resultado', 'evento sem herói', 'tipo desconhecido',
       'sessao_fim de quem nunca entrou', 'gesto de quem não está na partida', 'nível não sobe', 'gesto desconhecido', 'já fora', 'herói já em campo', 'ocioso sem invocações', 'já na praça',
       'teste sem resultado', 'frequente: o herói já trabalha ali', 'push sem onda esperando', 'desfeito sem onda nesta partida', 'tarefa já contada', 'fim de outro objetivo', 'objetivo novo na fila',
-      'objetivo sem mudança', 'commit entra na próxima onda (cadência do quartel)', 'Guardião já aberto', 'as duas covas ocupadas: espera a vez', 'fechou antes de surgir', 'nenhum Guardião aberto', 'fase desconhecida', 'mana sem fração', 'mana sem mudar a faixa', 'pausa sem mudança', 'vitória a caminho: as torres já caem', 'a queda entra na contagem do marco'];
+      'objetivo sem mudança', 'commit entra na próxima onda (cadência do quartel)', 'Guardião já aberto', 'as duas covas ocupadas: espera a vez', 'fechou antes de surgir', 'nenhum Guardião aberto', 'fase desconhecida', 'mana sem fração', 'mana sem mudar a faixa', 'pausa sem mudança', 'vitória a caminho: as torres já caem', 'a queda entra na contagem do marco',
+      // rodada 3: a porta do envelope (todas as versões) e a versão 3
+      'em inválido', 'em salta demais à frente do relógio', 'seq inválido', 'seq salta demais', 'quem inválido', 'projeto inválido', 'heróis demais na partida',
+      'teto de lances por minuto', 'tarefa sem id não conta', 'commit já visto (mesmo ref)', 'objetivo sem id', 'o marco espera uma onda chegar ao cerco'];
     let ok = true, nLances = 0, nAbs = 0;
     const erro = (m) => { if (ok && !silencioso) console.log('   ', m); ok = false; };
     for (let s = 0; s < nSeq && ok; s++) {
-      const p = M.novaPartida({ inicioEm: T0, fuso: -180, objetivo: { id: 'o', marcos: R.entre(0, 5), tarefas: R.entre(0, 8) }, publica: R.chance(0.5) });
+      // metade das sequências com as regras da versão 3 (a porta vale nas duas)
+      const p = M.novaPartida({ inicioEm: T0, fuso: -180, objetivo: { id: 'o', marcos: R.entre(0, 5), tarefas: R.entre(0, 8) }, publica: R.chance(0.5), versao: R.chance(0.5) ? 3 : 2 });
+      const vidaVista = {};
       const porSeq = new Map();
       let t = T0;
       const n = R.entre(5, 40);
@@ -596,7 +799,7 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
         if (tipo.startsWith('tarefa')) ev.id = `k${R.entre(0, 4)}`;
         if (tipo === 'incidente' || tipo === 'auditoria') { ev.fase = R.um(['abre', 'fecha']); ev.id = `g${R.entre(0, 2)}`; }
         if (tipo === 'mana') ev.fracao = R.um([0, 0.2, 0.5, 0.9]);
-        if (tipo === 'objetivo') Object.assign(ev, R.chance(0.2) ? { fim: R.um(['tregua', 'vitoria']) } : { progresso: R() , cumpridos: R.entre(0, 5) });
+        if (tipo === 'objetivo') Object.assign(ev, R.chance(0.2) ? { fim: R.um(['tregua', 'vitoria']) } : { progresso: R() , cumpridos: R.entre(0, 5) }, R.chance(0.6) ? { id: 'o' } : {});
         if (tipo === 'desfeito') { ev.alvo = R.um(['commit', 'publicacao']); ev.ref = `r${R.entre(0, 6)}`; }
         if (tipo === 'nivel') ev.nivel = R.entre(1, 9);
         if (tipo === 'gesto') ev.gesto = 'acenar';
@@ -628,11 +831,19 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
           if ((l.tipo === 'habilidade' || l.tipo === 'suprema') && e.ev.tipo !== 'pedido') erro('habilidade sem pedido');
           if (l.em < e.em) erro('lance antes do fato');
           if (p.publica && l.tipo === 'mana' && l.fracao !== undefined) erro('fração da mana na pública');
+          if (p.versao === 3) {
+            if (l.tipo === 'torre_cai' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco');
+            if (l.tipo === 'torre_cai' && e.ev.tipo !== 'objetivo') erro('versão 3: torre caiu sem objetivo informado');
+            if (l.tipo === 'nucleo_cai' && !(e.ev.tipo === 'objetivo' && e.ev.fim === 'vitoria')) erro('versão 3: Núcleo caiu sem objetivo { fim: vitoria }');
+            if (l.tipo === 'torre_dano') { if (vidaVista[l.torre] === l.vida) erro('versão 3: torre_dano sem efeito'); vidaVista[l.torre] = l.vida; }
+            if (l.tipo === 'trabalho_longo') erro('versão 3: trabalho_longo');
+          }
         }
         void proprios;
       }
       const tail = M.avancar(p, t + 30 * 3600_000);
       for (const l of tail) if (l.causa !== 'relogio' && !porSeq.get(l.causa)) erro(`lance de tempo sem evento: ${JSON.stringify(l)}`);
+      for (const l of tail) if (p.versao === 3 && l.tipo === 'torre_cai' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco (tempo)');
       const r = M.retrato(p);
       if (r.nucleos.nos.caido || r.torres.some((x) => x.lado !== 'eles')) erro('o nosso lado caiu');
       if (r.fim && !['vitoria', 'tregua'].includes(r.fim)) erro('resultado inválido');
@@ -645,7 +856,7 @@ async function bateria({ M, S, G, T }, { silencioso = false, nSeq = 10_000, so =
   caso('tabela pública: docs/arena/PARTIDA.md começa exatamente pelo que REGRAS gera, e toda regra tem teste com nome', () => {
     const doc = fs.readFileSync(path.join(RAIZ, 'docs/arena/PARTIDA.md'), 'utf8');
     const gerado = M.documento();
-    const semTeste = M.REGRAS.filter((r) => !nomes.some((n) => n.startsWith(r.teste)));
+    const semTeste = [...M.REGRAS, ...M.VERSAO3].filter((r) => !nomes.some((n) => n.startsWith(r.teste)));
     if (semTeste.length && !silencioso) console.log('    regras sem teste:', semTeste.map((r) => r.id).join(', '));
     const linhas = new Set(M.REGRAS.filter((r) => r.linha).map((r) => r.linha));
     // cabe numa linha: nenhuma regra traz fórmula (ela fica no exemplo), e as duas da linha 8 são curtas
@@ -685,22 +896,49 @@ if (!RAPIDO) {
     ['fração da mana vaza na pública', "out.push(p.publica ? { tipo: 'mana', em, causa: seq, faixa: faixaDaMana(f) } :", "out.push(false ? { tipo: 'mana', em, causa: seq, faixa: faixaDaMana(f) } :"],
     ['sorteio sem semente', 'const onda = { id: p.proximoId++,', 'const onda = { id: p.proximoId++ + Math.floor(Math.random() * 1000),'],
     ['nosso Núcleo pode cair (pressão derruba)', "      p.pressao[r] = nivel;", "      p.pressao[r] = nivel; if (nivel >= 1) p.nucleo.nos.caido = true;"],
+    // rodada 3: os três defeitos do júri que escaparam na rodada 2
+    ['júri: o CI verde abate também as tropas de teste e de trava', "fecharFalhas(p, (f) => f.rota === r && f.motivo === 'ci', 'torre'", "fecharFalhas(p, (f) => f.rota === r, 'torre'"],
+    ['júri: o fix de uma pessoa abate a falha de teste de outra', "if (tropa === 'fix') fecharFalhas(p, (x) => x.rota === r && x.motivo === 'teste' && x.heroi === h.id,", "if (tropa === 'fix') fecharFalhas(p, (x) => x.rota === r && x.motivo === 'teste',"],
+    ['júri: as ondas paradas do mesmo herói não se juntam', "if (!a || !b || a.heroi !== b.heroi || a.cruzou !== b.cruzou", "if (true || !a || !b || a.heroi !== b.heroi || a.cruzou !== b.cruzou"],
+    // rodada 3: a porta do envelope e a versão 3, cada defesa com o seu defeito
+    ['porta: seq que salta sem limite', "if (seq - (p.ultimoSeq ?? 0) > PORTA.SALTO_SEQ)", "if (false)"],
+    ['porta: seq que não é inteiro seguro', "if (!Number.isSafeInteger(seq) || seq < 0)", "if (!Number.isFinite(seq))"],
+    ['porta: em que salta sem limite', "if (emBruto - p.agora > PORTA.SALTO_EM)", "if (false)"],
+    ['porta: heróis sem teto', "p.ordemHerois.length >= PORTA.HEROIS)", "p.ordemHerois.length >= Infinity)"],
+    ['versão 3: sem teto de lances por minuto', "if ((p.teto.n[chave] || 0) >= P.TETO_MINUTO)", "if (false)"],
+    ['versão 3: a tarefa volta a contar marco e vitória', "  if (!P.MARCO_INFORMADO) {\n    derrubar(p, seq, em, out, h);", "  if (true) {\n    derrubar(p, seq, em, out, h);"],
+    ['versão 3: a tarefa sem id conta', "if (!id && P.REF_UMA_VEZ) return 'tarefa sem id não conta';", ""],
+    ['versão 3: objetivo sem id vale', "if (P.MARCO_INFORMADO && !id) return 'objetivo sem id';", ""],
+    ['versão 3: a torre cai em rota sem trabalho', "for (const r of ORDEM_EMPATE) if (p.trabalhoRota[r])", "for (const r of ORDEM_EMPATE) if (true)"],
+    ['versão 3: torre_dano sem efeito sai', "if (P.DANO_COM_EFEITO && vida === t.vida) return;", ""],
+    ['versão 3: o PR entrega as ondas de todos', "const lote = (c.lotes || []).find((x) => x.heroi === h.id) ||", "const lote = (c.lotes || [])[0] ||"],
+    ['versão 3: o mesmo commit vira onda de novo', "if (p.refsVistos.includes(ref)) return", "if (false) return"],
+    ['versão 3: a mana fecha a pausa avisada', "(!P.PAUSA_COM_CAUSA || p.pausaCausa !== 'aviso')", "(true)"],
+    ['git v3: o squash não vira PR', "const sq = v3 && SQUASH.exec(c.assunto);", "const sq = false;", 'git.js'],
+    ['git v3: as palavras do assunto voltam a decidir', "  for (const k of ['test', 'docs', 'chore']) if (peso[k] >= 0.6 * total) return k;", "  return porPalavra;", 'git.js'],
+    // por último: este suja Object.prototype de propósito (a limpeza depois de cada mutante o desfaz)
+    ['porta: nome interno do JavaScript aceito como quem e projeto', "return NOME_INTERNO(s) ? undefined : s;", "return s;"],
   ];
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-mutantes-'));
   console.log(`\nDefeitos plantados (${MUTANTES.length}), cada um numa cópia do motor:`);
-  for (const [i, [nome, de, para]] of MUTANTES.entries()) {
+  for (const [i, [nome, de, para, arquivo = 'motor.js']] of MUTANTES.entries()) {
     const dir = path.join(base, `m${i}`);
     fs.mkdirSync(path.join(dir, 'public/arena/partida'), { recursive: true });
     for (const f of fs.readdirSync(path.join(RAIZ, 'public/arena/partida'))) fs.copyFileSync(path.join(RAIZ, 'public/arena/partida', f), path.join(dir, 'public/arena/partida', f));
     for (const f of ['arquetipos.js', 'rpg.js']) fs.copyFileSync(path.join(RAIZ, 'public', f), path.join(dir, 'public', f));
     fs.mkdirSync(path.join(dir, 'docs/arena'), { recursive: true });
-    const arq = path.join(dir, 'public/arena/partida/motor.js');
+    const arq = path.join(dir, 'public/arena/partida', arquivo);
     const src = fs.readFileSync(arq, 'utf8');
-    if (!src.includes(de)) { console.log(`FALHOU mutante "${nome}": o trecho não existe mais no motor`); mutFalhas++; continue; }
+    if (!src.includes(de)) { console.log(`FALHOU mutante "${nome}": o trecho não existe mais em ${arquivo}`); mutFalhas++; continue; }
     fs.writeFileSync(arq, src.replace(de, para));
     const mod = await carregar(dir);
-    const { falhas: f } = await bateria(mod, { silencioso: true, nSeq: 300, so: ['linha', 'push', 'Pull', 'CI', 'desfeito', 'frequentes', 'entrar', 'falha', 'pausa', 'itens', 'encontro', 'abuso', 'determinismo: a mesma', 'verdade', 'sem placar', 'torcida', 'onda chega', 'trabalho longo', 'quedas'] });
-    console.log(`${f > 0 ? 'OK  ' : 'FALHOU'} mutante pego: ${nome} (${f} teste(s) acusaram)`);
+    const t0 = Date.now(), protoAntes = new Set(Object.getOwnPropertyNames(Object.prototype)), objAntes = new Set(Object.getOwnPropertyNames(Object));
+    const { falhas: f } = await bateria(mod, { silencioso: true, nSeq: 300, so: ['linha', 'push', 'Pull', 'CI', 'desfeito', 'frequentes', 'entrar', 'falha', 'pausa', 'itens', 'encontro', 'abuso', 'determinismo: a mesma', 'verdade', 'sem placar', 'torcida', 'onda chega', 'trabalho longo', 'quedas',
+      'marco informado', 'torre com', 'lance com', 'cerco por', 'git', 'v3', 'ondas que', 'teto de falhas', 'determinismo (versão 3)'] });
+    // o mutante da porta suja Object.prototype de propósito: limpa antes do próximo
+    for (const k of Object.getOwnPropertyNames(Object.prototype)) if (!protoAntes.has(k)) delete Object.prototype[k];
+    for (const k of Object.getOwnPropertyNames(Object)) if (!objAntes.has(k)) delete Object[k];
+    console.log(`${f > 0 ? 'OK  ' : 'FALHOU'} mutante pego: ${nome} (${f} teste(s) acusaram; ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     if (!f) mutFalhas++;
   }
   fs.rmSync(base, { recursive: true, force: true });

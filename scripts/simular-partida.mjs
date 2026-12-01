@@ -13,6 +13,7 @@
 //   node scripts/simular-partida.mjs --gravar=arq.json | --tocar=arq.json
 //   node scripts/simular-partida.mjs --assinatura            o sha256 do retrato final e dos lances (determinismo)
 //   node scripts/simular-partida.mjs --documento             reescreve docs/arena/PARTIDA.md
+//   --versao=3                                               as regras da versão 3 (a padrão é a VERSAO_REGRAS)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -29,6 +30,10 @@ const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=
 const MIN = 60_000, H = 60 * MIN, DIA = 24 * H;
 
 const { frase } = await import('../public/arena/partida/texto.js');
+// a versão das regras pedida (a fonte simulada e a importação do git também mudam com ela: na 3 o servidor
+// simulado informa o marco, e o git pesa as linhas e vê o squash)
+const VERSAO = M.VERSOES[+arg('versao', 0)] ? +arg('versao') : M.VERSAO_REGRAS;
+const comV = (g) => (VERSAO === g.regras ? g : { ...g, regras: VERSAO, config: { ...g.config, versao: VERSAO } });
 
 const hhmmss = (ms, fuso) => { const t = new Date(ms + fuso * MIN); return t.toISOString().slice(11, 19); };
 const reprise = (ms, ini, escala) => {
@@ -41,22 +46,22 @@ function contagem(lances) { const c = {}; for (const l of lances) c[l.tipo] = (c
 
 // ---------------- cenários ----------------
 function cenario(nome) {
-  if (nome === 'curta') return { g: S.dezMinutos(), escala: 1 };
+  if (nome === 'curta') return { g: comV(S.dezMinutos({ versao: VERSAO })), escala: 1 };
   if (nome === 'mes') {
     const perfil = arg('perfil');
     const perfis = perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined;
-    return { g: S.simularTime({ dias: +arg('dias', 30), semente: +arg('semente', 7), perfis }), escala: 1 };
+    return { g: comV(S.simularTime({ dias: +arg('dias', 30), semente: +arg('semente', 7), perfis, marcos: +arg('marcos', 0), versao: VERSAO })), escala: 1 };
   }
   if (nome === 'git') {
-    const texto = execFileSync('git', ['-C', RAIZ, 'log', '--reverse', '--no-renames', '--numstat', '--diff-merges=first-parent', '--format=@@%H|%ct|%ae|%P|%s'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    const texto = execFileSync('git', ['-C', RAIZ, 'log', ...(arg('ate-commit') ? [arg('ate-commit')] : []), '--reverse', '--no-renames', '--numstat', '--diff-merges=first-parent', '--format=@@%H|%ct|%ae|%P|%s'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     const rev = execFileSync('git', ['-C', RAIZ, 'log', '--format=%H %b', '--grep=This reverts commit'], { encoding: 'utf8' });
     const reverte = {};
     for (const l of rev.split('\n')) { const m = l.match(/^([0-9a-f]{40}) .*?reverts commit ([0-9a-f]{40})/); if (m) reverte[m[1]] = m[2]; }
     const commits = G.lerGitLog(texto);
-    const { envelopes, config, mapa } = G.gitParaEnvelopes(commits, { reverte });
-    return { g: M.gravar({ config, envelopes, fonte: 'git' }), escala: 1, mapa, commits };
+    const { envelopes, config, mapa } = G.gitParaEnvelopes(commits, { reverte, versao: VERSAO });
+    return { g: comV(M.gravar({ config: { ...config, versao: VERSAO }, envelopes, fonte: 'git' })), escala: 1, mapa, commits };
   }
-  return { g: S.diaComprimido(), escala: S.ESCALA_DIA_COMPRIMIDO };
+  return { g: comV(S.diaComprimido({ versao: VERSAO })), escala: S.ESCALA_DIA_COMPRIMIDO };
 }
 
 function janela(g) {
@@ -67,7 +72,7 @@ function janela(g) {
 }
 
 // ---------------- densidade ----------------
-const DE_JOGO = (t) => !['heroi_trabalha', 'heroi_descansa', 'heroi_entra', 'heroi_sai', 'mana', 'dia', 'noite'].includes(t);
+const DE_JOGO = (t) => !['heroi_trabalha', 'heroi_descansa', 'heroi_entra', 'heroi_sai', 'mana', 'dia', 'noite', 'trabalho_longo'].includes(t);
 function medir(g) {
   const p = M.novaPartida({ ...g.config, versao: g.regras, simulacao: g.simulacao });
   const lances = [];
@@ -106,37 +111,40 @@ function medir(g) {
 }
 
 function densidade() {
+  // o eco não conta: `trabalho_longo` (versão 2) era um `heroi_trabalha` com outro nome (voto do júri, rodada 2)
   const linhas = [];
-  linhas.push('| Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |');
-  linhas.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  const sim = (perfil, sem, v, extra = {}) => S.simularTime({ dias: 30, semente: sem, perfis: perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined, versao: v, ...extra });
+  const PERFIS = [['pequenos', 'muitos commits pequenos'], ['grandes', 'poucos commits grandes'], ['agente', 'um agente de IA'], [null, 'o time dos três']];
   const res = {};
-  for (const [perfil, nome] of [['pequenos', 'muitos commits pequenos'], ['grandes', 'poucos commits grandes'], ['agente', 'um agente de IA'], [null, 'o time dos três']]) {
-    const g = S.simularTime({ dias: 30, semente: 7, perfis: perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined });
-    const m = medir(g);
-    res[perfil || 'time'] = m;
-    linhas.push(`| ${nome} | ${m.total} | ${Math.round(m.minutosAtivos / 60)} | ${m.porHora.toFixed(1)} | ${m.jogoPorHora.toFixed(1)} | ${(100 * m.desertos).toFixed(1)}% | ${(100 * m.mudos).toFixed(1)}% | ${m.ruidosos} | ${m.maxMin} | ${m.mediaVivas.toFixed(1)}; ${m.maxVivas} | ${m.c.torre_cai || 0} | ${m.partida.fim || 'em curso'} | ${m.bytes} |`);
-  }
-  // a faixa escrita, conferida pela própria tabela: quem ficou fora aparece aqui, com o número
-  const fora = Object.entries(res).flatMap(([k, m]) => [
-    m.maxVivas > 12 ? `${k}: ${m.maxVivas} ondas e tropas vivas numa rota` : null,
-    m.ruidosos > 0 ? `${k}: ${m.ruidosos} minutos com mais de 6 lances` : null,
-    m.desertos >= 0.25 ? `${k}: ${(100 * m.desertos).toFixed(1)}% de janelas de trabalho sem lance de jogo` : null,
-  ].filter(Boolean));
-  linhas.push('', fora.length ? `**Fora da faixa nesta versão:** ${fora.join('; ')}.` : 'Todos os perfis dentro da faixa.');
-  // a mesma medida em oito sementes, com as regras da versão 1 e as de agora, no mesmo mês simulado: a semente 7
-  // da tabela não é escolhida a dedo
-  if (!arg('rapida')) {
-    const S8 = [1, 2, 3, 4, 5, 6, 7, 8], tab = {};
-    for (const perfil of ['pequenos', 'grandes', 'agente', null]) for (const sem of S8) {
-      const g = S.simularTime({ dias: 30, semente: sem, perfis: perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined });
-      for (const v of [1, M.VERSAO_REGRAS]) { const m = medir({ ...g, regras: v }); const k = `${perfil || 'time'}|${v}`; (tab[k] ||= []).push(m); }
+  for (const v of [M.VERSAO_REGRAS, M.VERSAO_NOVA]) {
+    linhas.push(`### Regras da versão ${v}${v === M.VERSAO_REGRAS ? ' (a padrão)' : ' (pedida por configuração)'}, semente 7`, '');
+    linhas.push('| Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo (sem contar o eco) | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |');
+    linhas.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    for (const [perfil, nome] of PERFIS) {
+      const m = medir(sim(perfil, 7, v));
+      res[`${perfil || 'time'}|${v}`] = m;
+      linhas.push(`| ${nome} | ${m.total} | ${Math.round(m.minutosAtivos / 60)} | ${m.porHora.toFixed(1)} | ${m.jogoPorHora.toFixed(1)} | ${(100 * m.desertos).toFixed(1)}% | ${(100 * m.mudos).toFixed(1)}% | ${m.ruidosos} | ${m.maxMin} | ${m.mediaVivas.toFixed(1)}; ${m.maxVivas} | ${m.c.torre_cai || 0} | ${m.partida.fim || 'em curso'} | ${m.bytes} |`);
     }
-    linhas.push('', `| Perfil, oito sementes (1 a 8) | Deserto, pior semente (v1 → v${M.VERSAO_REGRAS}) | Máximo num minuto, pior semente (v1 → v${M.VERSAO_REGRAS}) | Sementes em que o máximo sobe / desce |`, '|---|---|---|---|');
-    for (const perfil of ['pequenos', 'grandes', 'agente', 'time']) {
-      const a = tab[`${perfil}|1`], b = tab[`${perfil}|${M.VERSAO_REGRAS}`];
-      const pior = (x, f) => Math.max(...x.map(f));
-      const sobe = S8.filter((_, i) => b[i].maxMin > a[i].maxMin).length, desce = S8.filter((_, i) => b[i].maxMin < a[i].maxMin).length;
-      linhas.push(`| ${perfil === 'time' ? 'o time dos três' : S.PERFIS[perfil].nome} | ${(100 * pior(a, (m) => m.desertos)).toFixed(1)}% → ${(100 * pior(b, (m) => m.desertos)).toFixed(1)}% | ${pior(a, (m) => m.maxMin)} → ${pior(b, (m) => m.maxMin)} | ${sobe} / ${desce} |`);
+    linhas.push('');
+  }
+  // a faixa, conferida nas oito sementes (e não só na 7), nas versões 1, 2 e 3 do mesmo mês simulado
+  const S8 = [1, 2, 3, 4, 5, 6, 7, 8], tab = {};
+  if (!arg('rapida')) {
+    for (const [perfil] of PERFIS) for (const sem of S8) for (const v of [1, M.VERSAO_REGRAS, M.VERSAO_NOVA]) {
+      const m = medir(sim(perfil, sem, v)); (tab[`${perfil || 'time'}|${v}`] ||= []).push(m);
+    }
+    const vs = [1, M.VERSAO_REGRAS, M.VERSAO_NOVA];
+    linhas.push(`| Perfil, oito sementes (1 a 8) | Deserto sem o eco, pior semente (v${vs.join(' → v')}) | Máximo num minuto, pior semente | Minutos com mais de 6 lances, pior semente | Vivas por rota, pior semente |`, '|---|---|---|---|---|');
+    for (const [perfil, nome] of PERFIS) {
+      const k = perfil || 'time', pior = (v, f) => Math.max(...tab[`${k}|${v}`].map(f));
+      linhas.push(`| ${nome} | ${vs.map((v) => (100 * pior(v, (m) => m.desertos)).toFixed(1) + '%').join(' → ')} | ${vs.map((v) => pior(v, (m) => m.maxMin)).join(' → ')} | ${vs.map((v) => pior(v, (m) => m.ruidosos)).join(' → ')} | ${vs.map((v) => pior(v, (m) => m.maxVivas)).join(' → ')} |`);
+    }
+    // o veredito, calculado nas oito sementes: quem fica fora aparece com o número verdadeiro
+    for (const v of [M.VERSAO_REGRAS, M.VERSAO_NOVA]) {
+      const fora = PERFIS.flatMap(([perfil]) => { const k = perfil || 'time', x = tab[`${k}|${v}`], pior = (f) => Math.max(...x.map(f));
+        return [pior((m) => m.maxVivas) > 12 ? `${k}: ${pior((m) => m.maxVivas)} vivas numa rota` : null, pior((m) => m.ruidosos) > 0 ? `${k}: até ${pior((m) => m.ruidosos)} minuto(s) com mais de 6 lances` : null,
+          pior((m) => m.desertos) >= 0.25 ? `${k}: ${(100 * pior((m) => m.desertos)).toFixed(1)}% de deserto` : null].filter(Boolean); });
+      linhas.push('', fora.length ? `**Versão ${v}, fora da faixa escrita em alguma das oito sementes:** ${fora.join('; ')}.` : `**Versão ${v}:** todos os perfis dentro da faixa nas oito sementes.`);
     }
   }
   // cinco semanas do time: a memória não cresce sem limite (AR-DESE-022)
@@ -153,14 +161,15 @@ function densidade() {
     maior = Math.max(maior, g.config.inicioEm + 365 * DIA - ult);
     linhas.push(`| ${S.PERFIS[perfil].nome} | ${nivelEm(1)} | ${nivelEm(30)} | ${nivelEm(90)} | ${nivelEm(180)} | ${nivelEm(365)} | ${Math.round(maior / DIA)} dias |`);
   }
-  return { texto: linhas.join('\n'), res, cinco };
+  return { texto: linhas.join('\n'), res, cinco, tab };
 }
 
 // ---------------- principal ----------------
 if (arg('documento')) {
   const d = densidade();
   const doc = M.documento() + '\n## Densidade e ritmo (gerado pela simulação, semente fixa)\n\n'
-    + 'Faixa escrita para cada perfil: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é contagem); nenhum minuto com mais de 6 lances; menos de 25% das janelas de 10 min com alguém trabalhando (não descansando) sem nenhum lance de jogo. "Lance de jogo" é todo lance fora de entrar, sair, descansar, trabalhar, mana, dia e noite.\n\n'
+    + 'Faixa escrita para cada perfil: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é contagem); nenhum minuto com mais de 6 lances; menos de 25% das janelas de 10 min com alguém trabalhando (não descansando) sem nenhum lance de jogo. "Lance de jogo" é todo lance fora de entrar, sair, descansar, trabalhar, sustentar (`trabalho_longo`, o eco do pedido), mana, dia e noite. O veredito é das oito sementes, não só da 7.\n\n'
+    + 'Proposta da equipe (rodada 3) para a direção: o deserto do herói sozinho de poucos commits grandes é o tempo em que ele lê, pensa e escreve sem commit, pedido, teste ou tarefa: não há fato, e a partida não inventa lance. A faixa de 25% vale para o time; para um herói sozinho, a equipe propõe medir e escrever o número verdadeiro (o pior das oito sementes, na tabela abaixo) e aceitar até 40% de deserto, em vez de enfeitar o mapa.\n\n'
     + d.texto + '\n';
   fs.writeFileSync(path.join(RAIZ, 'docs/arena/PARTIDA.md'), doc);
   console.log('docs/arena/PARTIDA.md reescrito.');
