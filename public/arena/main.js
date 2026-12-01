@@ -5,7 +5,7 @@
 // Parâmetros: ?modo=pesado (sombra fina a cada quadro, brilho, mais mata e partículas), ?hora=0..24
 // (força a hora; sem ele, segue a hora da partida), ?cam=x,z,zoom (zoom 1 = mapa inteiro), ?foto=1 (esconde as
 // dicas), ?info=1 (contadores).
-// A partida (INTERFACES.md, seções 4 e 5): ?fonte=simulada (padrão: o dia comprimido da fonte simulada) ou
+// A partida (INTERFACES.md, seções 4 e 5): padrão, a partida de demonstração (partidaDeDemonstracao); ?fonte=dia, o dia comprimido; ou
 // ?fonte=demo (o simulador antigo, de reserva); ?t=segundos (pula para esse instante da tela); ?vel=N (segundos
 // da partida por segundo de tela; padrão 144, a escala do dia comprimido, com os trechos parados acelerados; com
 // ?vel= a velocidade é fixa); ?semente=N (a mesma semente dá a mesma partida); ?manual=1 (o tempo só anda com
@@ -41,11 +41,12 @@ document.body.classList.toggle('foto', foto);
 // partida; aoQueda(fn): fn({ tipo: 'torre'|'nucleo', id, lado }) quando a queda começa na tela (uma por vez);
 // aoReinicio(fn): a partida seguinte começou. Cada um devolve a função que desliga. Erro de quem escuta não
 // derruba o motor: vai para o console uma vez por ouvinte.
-const ouvintes = { quadro: new Set(), lance: new Set(), queda: new Set(), reinicio: new Set() };
+const ouvintes = { quadro: new Set(), lance: new Set(), queda: new Set(), prequeda: new Set(), reinicio: new Set() };
 const ligar = (k) => (fn) => { ouvintes[k].add(fn); return () => ouvintes[k].delete(fn); };
 const jaFalhou = new WeakSet();
 const avisar = (k, ...a) => { for (const fn of ouvintes[k]) { try { fn(...a); } catch (e) { if (!jaFalhou.has(fn)) { jaFalhou.add(fn); console.error(`arena.${k}: ${e.stack || e.message}`); } } } };
-Object.assign(arena, { aoQuadro: ligar('quadro'), aoLance: ligar('lance'), aoQueda: ligar('queda'), aoReinicio: ligar('reinicio') });
+// aoPreQueda(fn): a mesma queda, 1,5 s antes (rodada 2: a câmera corta para a torre um instante antes de ela cair)
+Object.assign(arena, { aoQuadro: ligar('quadro'), aoLance: ligar('lance'), aoQueda: ligar('queda'), aoPreQueda: ligar('prequeda'), aoReinicio: ligar('reinicio') });
 
 const canvas = document.getElementById('arena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: foto });
@@ -98,7 +99,9 @@ function palcoPasso(dt) {
   const est = palco.estado;
   est.tempo += dt;
   for (const t of est.torres) { t.golpe = Math.max(0, t.golpe - dt * 1.5); if (!t.caida && t.vida > t.vidaAlvo) t.vida = Math.max(t.vidaAlvo, t.vida - dt * 0.14); }
-  if (palco.fila.length && est.tempo >= palco.proxQueda) {
+  const AVISO = 1.5;
+  if (palco.fila.length && !palco.fila[0].em && est.tempo >= palco.proxQueda - AVISO) { const qd = palco.fila[0]; qd.em = Math.max(palco.proxQueda, est.tempo + AVISO); avisar('prequeda', qd); }
+  if (palco.fila.length && palco.fila[0].em && est.tempo >= palco.fila[0].em) {
     const qd = palco.fila.shift();
     if (qd.tipo === 'torre') { const t = est.torres.find((x) => x.id === qd.id); t.caida = true; t.caidaT = est.tempo; t.vida = t.vidaAlvo = 0; }
     else { const n = est.nucleos[qd.lado]; n.caido = true; n.caidoT = est.tempo; }
@@ -115,10 +118,13 @@ async function criarPartida() {
   const P = await import('./partida/index.js');
   const F = await import('./partida/fonte-simulada.js');
   const T = await import('./partida/texto.js');
-  const velBase = +q.get('vel') || F.ESCALA_DIA_COMPRIMIDO;
+  // A partida que a página toca: a de demonstração da equipe da partida (várias ondas por rota, o Guardião, o
+  // mensageiro e o Núcleo caindo de dia), quando existe; ?fonte=dia toca o dia comprimido (a da rodada 1).
+  const demo = q.get('fonte') !== 'dia' && q.get('perfil') !== 'dia' && typeof F.partidaDeDemonstracao === 'function';
+  const velBase = +q.get('vel') || (demo ? F.ESCALA_DEMONSTRACAO || 1 : F.ESCALA_DIA_COMPRIMIDO);
   const fixa = q.has('vel');
   const montar = (semente) => {
-    const grav = F.diaComprimido({ semente });
+    const grav = demo ? F.partidaDeDemonstracao() : F.diaComprimido({ semente });
     const env = grav.envelopes;
     const t0 = env[0].em - 3000;
     const { lances } = P.tocar(grav, env.at(-1).em + 6 * 3600_000);
@@ -135,7 +141,8 @@ async function criarPartida() {
       const k = fixa ? 1 : Math.max(1, Math.min(8, folga / 2.5));
       m += 0.1 * velBase * 1000 * k; tab.push(m);
     }
-    return { semente, grav, env, t0, fimM, tab, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: true }), fimTela: null, total: lances.length };
+    const nomes = Object.fromEntries((grav.config.herois || []).filter((h) => h.nome).map((h) => [h.quem, h.nome]));
+    return { semente, grav, env, t0, fimM, tab, nomes, lances, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: true }), fimTela: null, total: lances.length };
   };
   const emTela = (D, t) => {
     const f = t / 0.1, i = Math.floor(f);
@@ -164,6 +171,11 @@ async function criarPartida() {
     get aceleracao() { return aceleracao; },
     get vel() { return velBase; },
     get semente() { return D.semente; },
+    get nomes() { return D.nomes; },
+    get gravacao() { return D.grav; },
+    /** O segundo de tela em que o n-ésimo lance do tipo acontece (para as fotos e o vídeo irem ao instante certo). */
+    quando(tipo, n = 0) { const l = D.lances.filter((x) => x.tipo === tipo)[n]; if (!l) return null; const i = D.tab.findIndex((m) => m >= l.em); return i < 0 ? null : +(i * 0.1).toFixed(1); },
+    get demo() { return demo; },
     get fim() { return D.partida.fim; },
     get t0() { return D.t0; },
     /** Pula para o instante t (segundos de tela) sem tocar os lances: o elenco monta a cena pelo retrato. */
@@ -277,6 +289,16 @@ async function montar() {
     ceu.textContent = `${luz.estado.noite > 0.5 ? '☾' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}${partida ? `  ×${Math.round(partida.vel * partida.aceleracao)}` : ''}`;
   };
 
+  // tremor da câmera (a queda do Guardião, a torre que desaba): some em `seg`; o movimento reduzido não tem
+  let tremorAmp = 0, tremorAte = 0, tremorDur = 1;
+  arena.tremer = (amp, seg) => { if (reduzido) return; const agora = arena.relogio.tela; if (agora < tremorAte && tremorAmp * (tremorAte - agora) / tremorDur > amp) return; tremorAmp = amp; tremorDur = seg; tremorAte = agora + seg; };
+  const aplicarTremor = () => {
+    const agora = arena.relogio.tela; if (agora >= tremorAte) return;
+    const k = (tremorAte - agora) / tremorDur, a = tremorAmp * k * k * camera.distancia / 90;
+    camera.cam.position.x += Math.sin(agora * 57) * a; camera.cam.position.y += Math.sin(agora * 43 + 1) * a * 0.6; camera.cam.position.z += Math.sin(agora * 37 + 2) * a;
+    camera.cam.updateMatrixWorld();
+  };
+
   // câmera lenta (a suprema pede um instante; o movimento reduzido não tem)
   let lento = 1, lentoAte = 0;
   arena.cameraLenta = (fator, seg) => { if (reduzido) return; lento = fator; lentoAte = arena.relogio.tela + seg; };
@@ -286,7 +308,7 @@ async function montar() {
   const alvoVazio = new THREE.WebGLRenderTarget(1, 1);
   const camVazia = new THREE.PerspectiveCamera(10, 1, 1, 2); camVazia.position.set(0, 5000, 0); camVazia.lookAt(0, 6000, 0); camVazia.updateMatrixWorld();
   const relogioT = new THREE.Clock();
-  let t = 0, tTelaVisual = 0, quadros = 0, acumHud = 0, fpsN = 0, fpsT = performance.now(), dtManual = 0;
+  let t = 0, tTelaVisual = 0, quadros = 0, acumHud = 1, fpsN = 0, fpsT = performance.now(), dtManual = 0;
   const info = arena.info;
   arena.relogio = {
     get tela() { return tTelaVisual; },
@@ -298,11 +320,18 @@ async function montar() {
   };
   arena.retrato = () => partida?.retrato || null;
   arena.recentes = () => partida?.recentes || [];
-  arena.frase = (l) => partida?.T.frase(l) ?? '';
+  // a frase do lance com o nome de exibição e o título da classe de cada herói (texto.js), nunca o código
+  let opcoesNome = null, gravNome = null;
+  const nomesAgora = () => { const g = partida?.gravacao; if (g !== gravNome) { gravNome = g; opcoesNome = g ? partida.T.nomesDaGravacao(g, () => partida.retrato) : null; } return opcoesNome; };
+  arena.frase = (l) => partida?.T.frase(l, nomesAgora()) ?? '';
+  arena.nomeDoHeroi = (id, comTitulo = true) => partida?.T.nomeDoHeroi(id, nomesAgora(), comTitulo) ?? String(id);
   arena.tituloDaClasse = (id) => partida?.T.tituloDaClasse(id) ?? id;
+  /** O nome de exibição do herói (a configuração da partida), nunca o código: 'Ana', não 'h-ana'. */
+  arena.nomeDe = (id) => partida?.nomes?.[id] ?? null;
   arena.lance = (l) => avisar('lance', l);
   arena.alturaEm = (x, z) => terreno.altura(x, z);
   arena.palco = () => palco;
+  arena.quando = (tipo, n) => partida?.quando(tipo, n) ?? null;
 
   function passoDoTempo(dtReal) {
     const dt = dtReal * (tTelaVisual < lentoAte ? lento : 1);
@@ -332,6 +361,7 @@ async function montar() {
     t += dt;
     tempoVento.value = t;
     camera.atualizar(manual ? (dt || 1 / 60) : dtReal, terreno.altura);
+    aplicarTremor();
     luz.ajustarNevoa(camera.distancia);
     terreno.uLonge.value = Math.min(1, Math.max(0, (2.2 - camera.zoom) / 1.2));
     terreno.uNoite.value = luz.estado.noite;
@@ -361,7 +391,7 @@ async function montar() {
     if (pesado) { info.chamadasComSombra = ri.calls; info.triangulosComSombra = ri.triangles; }
     info.zoom = +camera.zoom.toFixed(2); info.distMax = Math.round(camera.distMax); info.alvo = [+camera.alvo.x.toFixed(1), +camera.alvo.z.toFixed(1)];
     mini.desenhar();
-    acumHud += dtReal || 1 / 30; if (acumHud > 0.25) { hud(); acumHud = 0; }
+    acumHud += manual ? 1 : dtReal || 1 / 30; if (acumHud > 0.25) { hud(); acumHud = 0; }
     fpsN++; if (performance.now() - fpsT > 2000) { info.fps = +(fpsN * 1000 / (performance.now() - fpsT)).toFixed(1); fpsN = 0; fpsT = performance.now(); }
     if (++quadros === 3) { arena.pronto = true; carregando?.remove(); }
     if (q.has('info') && quadros % 15 === 0) document.getElementById('info').textContent = `${info.chamadas} chamadas · ${(info.triangulos / 1000).toFixed(0)} mil triângulos · zoom ${info.zoom}`;

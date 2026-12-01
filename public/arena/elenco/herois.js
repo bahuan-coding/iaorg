@@ -52,7 +52,7 @@ export async function instalar(arena, pecas) {
     herois.set(r.id, H);
     try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
     H.carregando = false;
-    if (!entrou) { const alvo = alvoDe(H); const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo; if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; } }
+    if (!entrou) { H.covaDesde = -1e9; /* pulo (?t=): já está onde a partida o pôs, sem a fila de chegada */ const alvo = alvoDe(H); const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo; if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; } }
     return H;
   }
 
@@ -72,14 +72,18 @@ export async function instalar(arena, pecas) {
     const ret = arena.retrato();
     const gu = ret?.guardiao?.find((x) => x && x.herois.includes(H.id));
     if (H.estado === 'fora') return { tipo: 'ponto', x: FONTE.nos[0], z: FONTE.nos[1], some: true };
-    if (gu && H.estado === 'trabalha') { const c = COVAS.find((k) => k.lado === gu.cova); const a = H.lat * 1.4 + (gu.cova === 'nos' ? 2.4 : -0.7); return { tipo: 'ponto', x: c.pos[0] + Math.cos(a) * 9, z: c.pos[1] + Math.sin(a) * 9, cova: c }; }
+    // rodada 2: os heróis chegam à cova um a um (1,6 s entre um e outro, na ordem da partida)
+    if (gu && H.estado === 'trabalha') { H.covaDesde ??= arena.relogio.tela; if (arena.relogio.tela - H.covaDesde < Math.max(0, gu.herois.indexOf(H.id)) * 1.6) return { tipo: 'aqui' }; }
+    if (!gu) H.covaDesde = null;
+    if (gu && H.estado === 'trabalha') { const c = COVAS.find((k) => k.lado === gu.cova); const idx = Math.max(0, gu.herois.indexOf(H.id)), m = Math.max(1, gu.herois.length); const ux = c.rioPos[0] - c.pos[0], uz = c.rioPos[1] - c.pos[1], sg = gu.cova === 'nos' ? 1 : -1; const a = Math.atan2(sg * ux, -sg * uz) + (idx - (m - 1) / 2) * 0.42; return { tipo: 'ponto', x: c.pos[0] + Math.cos(a) * 8.6, z: c.pos[1] + Math.sin(a) * 8.6, cova: c }; } // (rodada 2: em leque do lado da câmera, do lado da margem que fica de frente para a câmera, fora do relicário branco, para nenhum ficar atrás dele)
     if (H.estado === 'reuniao') return { tipo: 'ponto', x: PRACA.nos[0] + H.lat * 1.3, z: PRACA.nos[1] - H.lat * 0.4 };
     if (H.estado === 'descansa' && H.onde === 'fonte') return { tipo: 'ponto', x: FONTE.nos[0] + H.lat * 1.6, z: FONTE.nos[1] - 3.5 };
     if (H.estado === 'descansa') return { tipo: 'aqui' };
     const { nossa, deles, briga } = frenteDaRota(H.rota);
     const comp = ROTAS[H.rota].comp;
     // tropas adversárias na rota: o herói vai bater nelas (na frente da nossa onda, ou diante da nossa torre)
-    if (briga && (briga.estado === 'choque' || briga.estado === 'pressiona')) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, deles - 2.6 / comp), luta: briga };
+    // (rodada 2: no flanco do choque, na beira da rota, para não ficar em cima da tropa e a luta se ler)
+    if (briga && (briga.estado === 'choque' || briga.estado === 'pressiona')) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, deles - 1.4 / comp), luta: briga, flanco: true };
     // o cerco da rota (as ondas que cruzaram e batem na torre deles): o herói avança com ele, um pouco atrás
     const cerco = tropas.frentes().cercos[H.rota];
     const fc = cerco.tropas.length ? fracaoDe(H.rota, cerco.tropas[0].x, cerco.tropas[0].z) : -1;
@@ -95,7 +99,8 @@ export async function instalar(arena, pecas) {
       if (H.on === alvo.r) {
         const comp = ROTAS[H.on].comp, d = alvo.f - H.f;
         H.f += Math.sign(d) * Math.min(Math.abs(d), passo / comp);
-        const p = naRota(H.on, H.f, H.lat); H.rumo = Math.atan2(p.dx, p.dz) + (d < 0 ? Math.PI : 0);
+        H.latV = (H.latV ?? H.lat) + ((alvo.flanco ? Math.sign(H.lat) * 5.6 : H.lat) - (H.latV ?? H.lat)) * Math.min(1, dt * 2);
+        const p = naRota(H.on, H.f, H.latV); H.rumo = Math.atan2(p.dx, p.dz) + (d < 0 ? Math.PI : 0);
         const chegou = Math.abs(d) * comp < 0.3; H.x = p.x; H.z = p.z; return chegou;
       }
       if (H.on != null) return andar(H, { tipo: 'rota', r: H.on, f: BASE_F }, dt) && ((H.on = null), false);
@@ -176,9 +181,13 @@ export async function instalar(arena, pecas) {
       else if (brigando || tGuard) anim = mago ? 'Throw' : 'Chop';
       else if (H.estado === 'reuniao') anim = 'Idle_B';
       else if (H.estado === 'trabalha') anim = 'Idle_A';
+      // na cova: cada ciclo do golpe marca o acerto (guardiao.js faz o tranco e tira da barra)
+      if (tGuard) { H.cicG = (H.cicG || 0) + dt * 1.1; if (H.cicG > 1) { H.cicG = 0; H.golpeou = true; } }
+      // o empurrão do golpe do Guardião: recua uns metros, com o gesto de levar o golpe
+      if (H.emp && arena.relogio.tela < H.emp.ate) { const k = (H.emp.ate - arena.relogio.tela) / H.emp.seg; H.x += H.emp.vx * dt * k * 1.6; H.z += H.emp.vz * dt * k * 1.6; anim = 'Hit_A'; }
       if (brigando && perto[0]) {
         // golpe: a cada ciclo do clipe, faísca no alvo e ele estremece
-        H.cic = (H.cic || 0) + dt * 1.1; if (H.cic > 1) { H.cic = 0; const u = perto[0]; u.golpe = 1; tropas.soltar(u.x, y + 1.2, u.z, 5, classeDe(H.classe).cor, 3.6, 0.16, 0.45); }
+        H.cic = (H.cic || 0) + dt * 1.1; if (H.cic > 1) { H.cic = 0; const u = perto[0]; u.golpe = 1; tropas.soltar(u.x, y + 1.2, u.z, 5, classeDe(H.classe).cor, 3.6, 0.16, 0.45); tropas.brilho?.(u.x, y + 1.3, u.z, 2.2, classeDe(H.classe).cor, 0.35); }
       }
       H.vida += ((brigando || tGuard ? 0.62 : 1) - H.vida) * Math.min(1, dt * (brigando || tGuard ? 0.35 : 0.6));
       if (H.corpo) {
@@ -204,7 +213,9 @@ export async function instalar(arena, pecas) {
           H.el.style.opacity = H.alfa.toFixed(2);
           const nv = H.el.firstChild, nome = nv.nextSibling, bar = nome.nextSibling.firstChild;
           if (nv.textContent !== String(H.nivel)) nv.textContent = H.nivel;
-          const titulo = `${C.titulo}${H.agente ? ' ◆' : ''}`;
+          // a placa: o nome de exibição e o título da classe (nunca o código do herói)
+          const nm = arena.nomeDoHeroi?.(H.id, false), temNome = nm && nm !== H.id && nm !== C.titulo;
+          const titulo = `${temNome ? `${nm} · ` : ''}${C.titulo}${H.agente ? ' ◆' : ''}`;
           if (nome.textContent !== titulo) nome.textContent = titulo;
           bar.style.width = `${Math.round(H.vida * 100)}%`;
           H.el.classList.toggle('longe', dist > 150);
@@ -217,6 +228,10 @@ export async function instalar(arena, pecas) {
   desliga.push(arena.aoQuadro(atualizar));
   return {
     herois,
+    /** Laboratório (?lab=carga): um herói posto à mão, sem lance. */
+    /** O golpe do Guardião empurra o herói (vx, vz por segundo) durante `seg`. */
+    empurrar(H, vx, vz, seg = 0.5) { H.emp = { vx, vz, seg, ate: arena.relogio.tela + seg }; H.vida = Math.max(0.3, H.vida - 0.08); },
+    criar(r) { if (!herois.has(r.id)) return novoHeroi(r, false); },
     descartar() { for (const d of desliga) d(); cena.remove(g); camada.remove(); },
   };
 }

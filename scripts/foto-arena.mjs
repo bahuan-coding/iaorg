@@ -114,7 +114,7 @@ try {
   if (!pronto) erros.push('ERRO a Arena não ficou pronta');
   await dormir(+op.espera || 3000);
   // --js=código: roda na página antes da foto (diagnóstico: desligar uma luz, esconder um grupo…)
-  if (op.js) { const j = await s('Runtime.evaluate', { expression: op.js, returnByValue: true }); if (j.exceptionDetails) erros.push(`ERRO --js: ${j.exceptionDetails.text}`); else if (j.result?.value !== undefined) console.log(`--js: ${String(j.result.value).slice(0, 2000)}`); await dormir(+op.esperajs || 800); }
+  if (op.js) { const j = await s('Runtime.evaluate', { expression: op.js, returnByValue: true, awaitPromise: true }); if (j.exceptionDetails) erros.push(`ERRO --js: ${j.exceptionDetails.text}`); else if (j.result?.value !== undefined) console.log(`--js: ${String(j.result.value).slice(0, 2000)}`); await dormir(+op.esperajs || 800); }
   if (op.clique) {
     let [cx, cy] = op.clique.replace('mini:', '').split(',').map(Number);
     if (op.clique.startsWith('mini:')) {

@@ -315,7 +315,21 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const m = lado === 'eles' ? materialDeles : undefined, L = itensTorre[lado];
     const pc = lado === 'nos' ? { base: baseV, A: torreAV, B: torreBV, cat: catV } : { base: baseR, A: torreAR, B: torreBR, cat: catR };
     // Rodada 4: blocos de 30 (antes 66): de perto a câmera desenhava torres que nem estavam na tela
-    for (const k of ['base', 'A', 'B', 'cat']) { const grp = instanciar(pc[k], L[k], { material: m, nome: `torre-${lado}-${k}`, blocos: 30 }); g.add(grp); malhasTorre[`${lado}-${k}`] = { grupo: grp, itens: L[k] }; }
+    for (const k of ['base', 'A', 'B', 'cat']) { const grp = instanciar(pc[k], L[k], { material: m, nome: `torre-${lado}-${k}`, blocos: 30 }); g.add(grp); malhasTorre[`${lado}-${k}`] = { grupo: grp, itens: L[k], nPecas: pc[k].length, mapa: mapaBlocos(L[k], 30) }; }
+  }
+  // rodada 2 do elenco: com blocos de 30, cada bloco é uma malha com os seus próprios índices. A queda e o tremor
+  // escreviam o índice da torre na lista inteira em todas as malhas: mexiam na torre errada (ou em nenhuma).
+  // O mapa diz, para a torre i da lista, o bloco (as malhas dele) e o índice dentro do bloco.
+  function mapaBlocos(itens, blocos) {
+    const grupos = new Map();
+    itens.forEach((it, i) => { const k = `${Math.floor(it.x / blocos)},${Math.floor(it.z / blocos)}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
+    const mapa = []; let b = 0;
+    for (const lista of grupos.values()) { lista.forEach((i, j) => { mapa[i] = { b, j }; }); b++; }
+    return mapa;
+  }
+  function cadaMalha(chave, i, fn) {
+    const M = malhasTorre[chave], pos = M.mapa[i]; if (!pos) return;
+    for (let k = 0; k < M.nPecas; k++) { const m = M.grupo.children[pos.b * M.nPecas + k]; if (m) { fn(m, pos.j); m.instanceMatrix.needsUpdate = true; } }
   }
 
   // ---------- disco do time e farol no topo de cada torre ----------
@@ -411,18 +425,39 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   const restaurar = (grp, orig, i) => grp.children.forEach((m, k) => { mtx.fromArray(orig[k], i * 16); m.setMatrixAt(m.count, mtx); m.count++; m.instanceMatrix.needsUpdate = true; });
   g.add(grpQueimado);
   const quedas = new Map(), caidas = new Set(); // id -> instante em que caiu; as que já terminaram de cair
+  // rodada 2 do elenco: a queda com peso. 0 a 0,45 s: estremece e começa a inclinar (a base racha); 0,45 a
+  // 1,8 s: tomba para o lado da rota, girando no pé e acelerando; 1,8 a 2,4 s: bate no chão e afunda no entulho.
+  const DUR_QUEDA = 2.4, CIMA = new THREE.Vector3(0, 1, 0), qBase = new THREE.Quaternion(), qQueda = new THREE.Quaternion(), eixoQ = new THREE.Vector3();
+  const ladoDaQueda = (t) => {
+    if (t._dirQ) return t._dirQ;
+    let dx = 0, dz = 1;
+    // para o lado da rota e, ao longo dela, para o lado de onde a onda veio (o nosso): a câmera olha para o norte,
+    // e uma torre que tomba só para a rota (para perto ou longe da câmera) parecia afundar, não cair
+    if (t.rota >= 0) { const R = ROTAS[t.rota], p = naCurva(R, t.s), sinal = t.lado === 'eles' ? -1 : 1; let lx = p.x - t.pos[0], lz = p.z - t.pos[1]; const dl = Math.hypot(lx, lz) || 1; lx /= dl; lz /= dl; dx = 0.55 * lx + sinal * p.dx; dz = 0.55 * lz + sinal * p.dz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; }
+    else { const n = NUCLEO[t.lado]; dx = t.pos[0] - n[0]; dz = t.pos[1] - n[1]; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; }
+    return (t._dirQ = [dx, dz]);
+  };
   function poseTopo(t, k) {
-    // k de 0 a 1: o topo afunda na base e tomba para um lado
     const it = malhasTorre[`${t.lado}-${t.inst.tipo}`].itens[t.inst.i];
-    o3r.position.set(it.x + k * 1.2, it.y - k * k * it.s * 2.6, it.z); o3r.rotation.set(k * 0.9, it.ry, k * 0.35); o3r.scale.setScalar(it.s); o3r.updateMatrix();
-    for (const m of malhasTorre[`${t.lado}-${t.inst.tipo}`].grupo.children) { m.setMatrixAt(t.inst.i, k >= 1 ? ZERO : o3r.matrix); m.instanceMatrix.needsUpdate = true; }
+    const tr = k * DUR_QUEDA, [dx, dz] = ladoDaQueda(t);
+    let th, afunda = 0;
+    if (tr < 0.45) th = 0.06 * (tr / 0.45) + 0.025 * Math.sin(tr * 70);
+    else { const u = Math.min(1, (tr - 0.45) / 1.35); th = 0.06 + 1.42 * u * u; }
+    if (tr > 1.8) afunda = (tr - 1.8) / 0.6;
+    eixoQ.set(dz, 0, -dx); // cima × direção: girar "cima" para o lado da rota
+    qQueda.setFromAxisAngle(eixoQ, th); qBase.setFromAxisAngle(CIMA, it.ry);
+    o3r.quaternion.copy(qQueda).multiply(qBase);
+    o3r.position.set(it.x + dx * Math.sin(th) * 0.9 * it.s, it.y - afunda * afunda * it.s * 2.2 - Math.max(0, th - 1) * 0.6 * it.s, it.z + dz * Math.sin(th) * 0.9 * it.s);
+    o3r.scale.setScalar(it.s); o3r.updateMatrix();
+    cadaMalha(`${t.lado}-${t.inst.tipo}`, t.inst.i, (m, j) => m.setMatrixAt(j, k >= 1 ? ZERO : o3r.matrix));
+    if (tr >= 1.8 && !t._baseOculta) { t._baseOculta = true; cadaMalha(`${t.lado}-base`, t.inst.iBase, (m, j) => m.setMatrixAt(j, ZERO)); }
   }
   function derrubar(id, agora) {
     const t = torres.find((x) => x.id === id);
     if (!t || quedas.has(id)) return;
     quedas.set(id, agora);
-    // a base desaparece debaixo do monte de entulho (o modelo da base tem telhado: pela metade, parecia um chapéu)
-    for (const m of malhasTorre[`${t.lado}-base`].grupo.children) { m.setMatrixAt(t.inst.iBase, ZERO); m.instanceMatrix.needsUpdate = true; }
+    // a base desaparece debaixo do monte de entulho (o modelo da base tem telhado: pela metade, parecia um chapéu);
+    // rodada 2: ela fica de pé enquanto o topo tomba e some quando ele bate no chão (poseTopo)
     const rd = ruinaDe.get(id);
     rd.grupo.visible = true;
     restaurar(grpQueimado, origQueimado, rd.queimado);
@@ -435,9 +470,9 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     for (const tr of estado.torres) if (tr.caida && !quedas.has(tr.id)) {
       derrubar(tr.id, t);
       // caiu antes de a página abrir (partida adiantada): já aparece no chão, sem a animação da queda
-      if (estado.tempo - (tr.caidaT ?? estado.tempo) > 2) { poseTopo(torres.find((x) => x.id === tr.id), 1); caidas.add(tr.id); }
+      if (estado.tempo - (tr.caidaT ?? estado.tempo) > DUR_QUEDA + 0.5) { poseTopo(torres.find((x) => x.id === tr.id), 1); caidas.add(tr.id); }
     }
-    for (const [id, t0] of quedas) { if (caidas.has(id)) continue; const k = Math.min(1, (t - t0) / 1.4); poseTopo(torres.find((x) => x.id === id), k); if (k >= 1) caidas.add(id); }
+    for (const [id, t0] of quedas) { if (caidas.has(id)) continue; const k = Math.min(1, (t - t0) / DUR_QUEDA); poseTopo(torres.find((x) => x.id === id), k); if (k >= 1) caidas.add(id); }
   });
 
   // ---------- quartéis ----------
@@ -980,7 +1015,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       const T = torres[porId.get(tr.id)]; if (!T) continue;
       const it = malhasTorre[`${T.lado}-${T.inst.tipo}`].itens[T.inst.i], sacode = Math.sin(t * 60) * 0.08 * tr.golpe;
       o3r.position.set(it.x + sacode, it.y, it.z); o3r.rotation.set(0, it.ry, sacode * 0.4); o3r.scale.setScalar(it.s); o3r.updateMatrix();
-      for (const m of malhasTorre[`${T.lado}-${T.inst.tipo}`].grupo.children) { m.setMatrixAt(T.inst.i, o3r.matrix); m.instanceMatrix.needsUpdate = true; }
+      cadaMalha(`${T.lado}-${T.inst.tipo}`, T.inst.i, (m, j) => m.setMatrixAt(j, o3r.matrix));
     }
   });
 
@@ -1026,10 +1061,10 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   function reiniciar() {
     for (const id of quedas.keys()) {
       const T = torres.find((x) => x.id === id);
-      poseTopo(T, 0);
+      T._baseOculta = false; poseTopo(T, 0);
       const it = malhasTorre[`${T.lado}-base`].itens[T.inst.iBase];
       o3r.position.set(it.x, it.y, it.z); o3r.rotation.set(0, it.ry, 0); o3r.scale.setScalar(it.s); o3r.updateMatrix();
-      for (const m of malhasTorre[`${T.lado}-base`].grupo.children) { m.setMatrixAt(T.inst.iBase, o3r.matrix); m.instanceMatrix.needsUpdate = true; }
+      cadaMalha(`${T.lado}-base`, T.inst.iBase, (m, j) => m.setMatrixAt(j, o3r.matrix));
       ruinaDe.get(id).grupo.visible = false;
     }
     quedas.clear(); caidas.clear();
@@ -1045,6 +1080,8 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   return {
     reiniciar,
     grupo: g, torres, nucleos, luzes, malhasTorre, chamines,
+    /** Para onde a torre tomba ([dx, dz], unitário): o elenco põe a poeira da batida no chão lá. */
+    ladoDaQueda(id) { const t = torres.find((x) => x.id === id); return t ? ladoDaQueda(t) : [0, 1]; },
     /** main.js liga o farol de cada torre aos brilhos (luz.js), para a torre que cai apagar o seu. */
     set aoApagarLuz(fn) { apagarLuz = fn; },
     atualizar(t, estado, noite = 0) { ceu.noite = noite; for (const f of animados) f(t, estado); },

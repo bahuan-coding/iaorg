@@ -8,7 +8,7 @@
 // que a partida mandou para lá; guardiao_vencido { cova } → as brasas apagam, ele desmorona em seixos e afunda.
 import * as THREE from 'three';
 import { COVAS } from '../planta.js';
-import { semente } from './comum.js';
+import { semente, suave } from './comum.js';
 import { anunciar } from './anuncio.js';
 
 const ALTURA = 12.5;
@@ -81,6 +81,11 @@ export async function instalar(arena, pecas) {
   const texLama = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(120,104,78,1)'); gr.addColorStop(0.7, 'rgba(110,96,72,0.9)'); gr.addColorStop(1, 'rgba(90,80,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
   const texSombra = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(8,10,24,0.7)'); gr.addColorStop(0.6, 'rgba(8,10,24,0.5)'); gr.addColorStop(1, 'rgba(8,10,24,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
   const planoChao = new THREE.PlaneGeometry(1, 1); planoChao.rotateX(-Math.PI / 2);
+  // rodada 2: a barra grande no topo da tela, com o nome, enquanto ele está de pé (e esvaziando na queda)
+  const topo = document.createElement('div'); topo.className = 'chefe-topo';
+  topo.innerHTML = '<span class="nome">Guardião do rio <small></small></span><span class="barra"><i></i><b></b></span>';
+  document.body.appendChild(topo);
+  const topoBarra = topo.querySelector('b'), topoRastro = topo.querySelector('i'), topoSub = topo.querySelector('small');
 
   function criar(cova, imediato) {
     const C = COVAS.find((k) => k.lado === cova); if (!C) return null;
@@ -113,17 +118,24 @@ export async function instalar(arena, pecas) {
   }
   function vencer(G) {
     if (G.caindo != null) return;
-    G.caindo = 0;
+    G.caindo = 0; G.cambaleia = 0;
+    // rodada 2: a queda dura 3,6 s e a tela inteira percebe: ele cambaleia (0,9 s, as brasas fulguram), a câmera
+    // treme e desacelera um instante, a barra do topo se esvazia, e só então ele se desfaz em seixos
+    arena.cameraLenta?.(0.5, 1.1); arena.tremer?.(0.7, 1.4);
+    topo.classList.add('cai'); topoSub.textContent = 'vencido';
+    arena.elencoEvento?.({ tipo: 'guardiao_cai', x: G.x, z: G.z, prioridade: 4.6, dur: 5, zoom: 5.4 });
+  }
+  function desmoronar(G) {
     // o corpo se desfaz: cada seixo vira um pedaço solto que cai e rola
     const pedacos = [];
     G.B.raiz.updateMatrixWorld(true);
     G.B.raiz.traverse((o) => { if (o.isMesh) { const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); o.matrixWorld.decompose(p, q, s); pedacos.push({ o, p, q, s, vx: (p.x - G.x) * 0.9 + (rnd() - 0.5) * 3, vy: 2 + rnd() * 4, vz: (p.z - G.z) * 0.9 + (rnd() - 0.5) * 3, w: (rnd() - 0.5) * 6 }); } });
     for (const pd of pedacos) { G.B.raiz.remove(pd.o); pd.o.parent?.remove(pd.o); g.add(pd.o); pd.o.position.copy(pd.p); pd.o.quaternion.copy(pd.q); pd.o.scale.copy(pd.s); }
     G.pedacos = pedacos;
+    arena.tremer?.(1.1, 0.9);
     anunciar('O Guardião do rio foi vencido', { sub: G.cova === 'nos' ? 'incidente fechado' : 'auditoria fechada', cor: '#7fe0ff', grande: true, seg: 3.4 });
-    arena.elencoEvento?.({ tipo: 'guardiao_vencido', x: G.x, z: G.z });
   }
-  function remover(G) { for (const o of [G.B.raiz, G.lama, G.sombra, G.fendas, G.nuvem, G.onda, ...(G.pedacos || []).map((p) => p.o)]) g.remove(o); G.el.remove(); vivos.delete(G.cova); }
+  function remover(G) { if (vivos.size <= 1) { topo.classList.remove('vivo', 'cai'); document.body.classList.remove('chefe-vivo'); } for (const o of [G.B.raiz, G.lama, G.sombra, G.fendas, G.nuvem, G.onda, ...(G.pedacos || []).map((p) => p.o)]) g.remove(o); G.el.remove(); vivos.delete(G.cova); }
 
   const desliga = [];
   desliga.push(arena.aoLance((l) => {
@@ -156,47 +168,82 @@ export async function instalar(arena, pecas) {
       if (G.caindo == null) {
         const tremor = sobe < 1 && !reduzido ? Math.sin(G.t * 40) * 0.12 : 0;
         B.raiz.position.set(G.x + tremor, G.y0 - (1 - ss) * 10, G.z);
+        // o tranco quando um herói acerta: o tronco recua um pouco e volta
+        G.tranco = Math.max(0, (G.tranco || 0) - dt * 3);
         B.tronco.position.y = 3.3 + Math.sin(t * 1.4) * 0.12;
-        B.tronco.rotation.x = 0.18 + Math.sin(t * 1.4) * 0.03;
-        // golpe no chão a cada 4,2 s quando há herói na cova: ergue (0,8 s), bate (0,2 s), volta
+        B.tronco.rotation.x = 0.18 + Math.sin(t * 1.4) * 0.03 - G.tranco * 0.16;
+        // o golpe (rodada 2: lê de relance): ergue o braço devagar (1,1 s, o punho brilha), desce seco (0,18 s),
+        // bate no chão (anel de choque e lascas), quem está perto recua; volta e espera. Um a cada 4,2 s.
         const ret = arena.retrato(), gu = ret?.guardiao?.find((x) => x && x.cova === G.cova);
-        const temHeroi = gu && gu.herois.length > 0 && herois && [...herois.values()].some((H) => Math.hypot(H.x - G.x, H.z - G.z) < 13);
+        const perto = herois ? [...herois.values()].filter((H) => H.y != null && Math.hypot(H.x - G.x, H.z - G.z) < 14) : [];
+        const temHeroi = gu && gu.herois.length > 0 && perto.length > 0;
         if (sobe >= 1) G.golpe -= dt;
-        if (G.golpe <= 0 && temHeroi) G.golpe = 4.2;
+        if (G.golpe <= 0 && temHeroi) { G.golpe = 4.2; G.ladoG = (G.ladoG ?? 0) ^ 1; G.bateu = false; }
         const ciclo = 4.2 - G.golpe; // 0 a 4,2
-        const ergue = temHeroi || ciclo < 1.4 ? (ciclo < 0.8 ? ciclo / 0.8 : ciclo < 1.0 ? 1 - (ciclo - 0.8) / 0.2 : 0) : 0;
-        const ladoG = Math.floor(t / 8.4) % 2;
+        const ERGUE = 1.1, DESCE = 0.18;
+        const ergue = ciclo < ERGUE ? suave(0, 1, ciclo / ERGUE) : ciclo < ERGUE + DESCE ? 1 - (ciclo - ERGUE) / DESCE : ciclo < ERGUE + DESCE + 0.5 ? 0 : 0;
+        const pos = ciclo >= ERGUE && ciclo < ERGUE + DESCE + 0.5 ? 1 : 0; // o braço no chão depois da batida
         B.bracos.forEach((b, i) => {
-          const ativo = i === ladoG;
-          b.ombro.rotation.x = ativo ? -2.3 * ergue : 0.15 + Math.sin(t * 1.4 + i) * 0.08;
-          b.ante.rotation.x = ativo ? -0.6 * ergue : -0.1;
+          const ativo = i === (G.ladoG ?? 0) && G.golpe > 0;
+          b.ombro.rotation.x = ativo ? -2.5 * ergue + 0.55 * pos : 0.15 + Math.sin(t * 1.4 + i) * 0.08;
+          b.ante.rotation.x = ativo ? -0.7 * ergue : -0.1;
         });
-        if (G.golpeFeito !== Math.floor(t / 4.2) && ciclo >= 1.0 && ciclo < 1.1 && temHeroi) {
-          G.golpeFeito = Math.floor(t / 4.2); G.ondaT = 0;
-          pecas.tropas?.soltar(G.x + Math.sin(B.raiz.rotation.y) * 4, G.y0 + 0.6, G.z + Math.cos(B.raiz.rotation.y) * 4, 12, '#ffb050', 6, 0.26, 0.7);
-          G.vida = Math.max(0.18, G.vida - 0.035); // a barra desce com a luta, mas só o lance o vence
+        // o tronco acompanha: inclina para trás ao erguer e para a frente na batida
+        B.tronco.rotation.x += G.golpe > 0 ? -0.22 * ergue + 0.25 * pos : 0;
+        B.brasa.emissiveIntensity *= 1 + ergue * 0.8;
+        if (!G.bateu && temHeroi && ciclo >= ERGUE + DESCE) {
+          G.bateu = true; G.ondaT = 0;
+          const ry = B.raiz.rotation.y, bx = G.x + Math.sin(ry) * 4.5, bz = G.z + Math.cos(ry) * 4.5;
+          G.ondaX = bx; G.ondaZ = bz;
+          pecas.tropas?.soltar(bx, G.y0 + 0.6, bz, 16, '#ffb050', 7, 0.3, 0.8);
+          pecas.tropas?.soltar(bx, G.y0 + 0.6, bz, 10, '#8f8a80', 6, 0.4, 0.9);
+          pecas.tropas?.brilho?.(bx, G.y0 + 1, bz, 7, '#ffb050', 0.5);
+          arena.tremer?.(0.35, 0.35);
+          // quem está perto do punho recua (o golpe pega): empurrão para longe dele, com o gesto de levar o golpe
+          for (const H of perto) { const dx = H.x - bx, dz = H.z - bz, d = Math.hypot(dx, dz) || 1; if (d < 9) pecas.herois?.empurrar?.(H, dx / d * 6, dz / d * 6, 0.5); }
+          G.vida = Math.max(0.2, G.vida - 0.02);
         }
-        if (G.ondaT != null) { G.ondaT += dt; const k = G.ondaT / 0.9; G.onda.scale.setScalar(2 + k * 16); G.onda.material.opacity = Math.max(0, 0.75 * (1 - k)); if (k >= 1) G.ondaT = null; }
-        // os heróis batem: faíscas no corpo dele
-        if (temHeroi && ((t * 1.3) % 1) < dt * 1.3) { G.vida = Math.max(0.18, G.vida - 0.01); pecas.tropas?.soltar(G.x + (rnd() - 0.5) * 3, G.y0 + 4 + rnd() * 3, G.z + (rnd() - 0.5) * 3, 4, '#ffe0a0', 3, 0.18, 0.4); }
+        if (G.ondaT != null) { G.ondaT += dt; const k = G.ondaT / 0.8; G.onda.position.set(G.ondaX, G.y0 + 0.5, G.ondaZ); G.onda.scale.setScalar(1.5 + k * 13); G.onda.material.opacity = Math.max(0, 0.85 * (1 - k)); if (k >= 1) G.ondaT = null; }
+        // os heróis batem: cada golpe dele (herois.js marca H.golpeou) tira um pouco da barra e faz o tranco
+        for (const H of perto) if (H.golpeou) { H.golpeou = false; G.tranco = 1; G.vida = Math.max(0.2, G.vida - 0.012); pecas.tropas?.soltar(G.x + (H.x - G.x) * 0.35, G.y0 + 3 + rnd() * 3, G.z + (H.z - G.z) * 0.35, 6, '#ffe6a8', 3.5, 0.2, 0.45); pecas.tropas?.brilho?.(G.x + (H.x - G.x) * 0.35, G.y0 + 4, G.z + (H.z - G.z) * 0.35, 2.6, '#ffe6a8', 0.3); }
+        // a câmera fica na cova enquanto ele está de pé (o diretor só sai para o Núcleo)
+        if (G.t > 0.2 && t - (G.pediuCam ?? -9) > 1) { G.pediuCam = t; arena.elencoEvento?.({ tipo: 'guardiao', x: G.x + 3, z: G.z + 4.5, prioridade: 4.5, dur: 4, zoom: 5.8 }); }
+      } else if (!G.pedacos) {
+        // cambaleia: inclina para trás e para o lado, as brasas fulguram e os olhos piscam; depois desmorona
+        G.caindo += dt;
+        const k = Math.min(1, G.caindo / 0.9);
+        B.raiz.rotation.z = Math.sin(k * 1.6) * 0.22; B.tronco.rotation.x = 0.18 - 0.5 * k;
+        B.raiz.position.y = G.y0 - k * 0.8;
+        B.brasa.emissiveIntensity = 1.8 + 2.2 * Math.sin(k * Math.PI);
+        B.olho.color.set('#ffd04a').multiplyScalar(0.4 + 0.6 * Math.abs(Math.sin(G.caindo * 9)));
+        G.onda.material.opacity = 0;
+        if (k >= 1) { desmoronar(G); G.caindo = 0.9; }
       } else {
         G.caindo += dt;
         for (const pd of G.pedacos) {
           pd.vy -= 16 * dt; pd.o.position.x += pd.vx * dt; pd.o.position.y += pd.vy * dt; pd.o.position.z += pd.vz * dt;
-          const chao = G.y0 - Math.max(0, G.caindo - 2.2) * 2.5 + 0.4;
+          const chao = G.y0 - Math.max(0, G.caindo - 2.6) * 2.5 + 0.4;
           if (pd.o.position.y < chao) { pd.o.position.y = chao; pd.vy = Math.abs(pd.vy) * 0.2; pd.vx *= 0.6; pd.vz *= 0.6; }
           pd.o.rotation.x += pd.w * dt * (pd.vy > 0.5 ? 1 : 0.2);
         }
-        B.olho.color.set('#ffd04a').multiplyScalar(Math.max(0, 1 - G.caindo));
-        if (G.caindo < 1.2) G.onda.scale.setScalar(2 + G.caindo * 30), G.onda.material.opacity = 0.7 * (1 - G.caindo / 1.2), G.onda.material.color.set('#7fe0ff');
+        const kk = G.caindo - 0.9;
+        B.olho.color.set('#ffd04a').multiplyScalar(Math.max(0, 1 - kk));
+        if (kk < 1.2) { G.onda.position.set(G.x, G.y0 + 0.5, G.z); G.onda.scale.setScalar(2 + kk * 30); G.onda.material.opacity = 0.7 * (1 - kk / 1.2); G.onda.material.color.set('#7fe0ff'); }
         else G.onda.material.opacity = 0;
-        if (G.caindo > 4.5) { remover(G); continue; }
+        if (G.caindo > 3.9) { remover(G); continue; }
       }
-      // a placa do chefe: nome e barra
+      // a placa do chefe: nome e barra, sobre ele
       v.set(G.x, G.y0 + ALTURA + 2.2, G.z).project(cam);
       const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && G.t > 1 && G.caindo == null;
       G.el.style.display = vis ? '' : 'none';
       if (vis) { G.el.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; G.el.lastChild.firstChild.style.width = `${Math.round(G.vida * 100)}%`; }
+      // a barra grande do topo: a do primeiro Guardião de pé; na queda, esvazia
+      if (G === [...vivos.values()][0] && G.t > 1) {
+        const vida = G.caindo == null ? G.vida : Math.max(0, G.vida * (1 - G.caindo / 0.9));
+        topo.classList.add('vivo'); document.body.classList.add('chefe-vivo');
+        if (G.caindo == null) topoSub.textContent = `${G.cova === 'nos' ? 'incidente' : 'auditoria'} · ${(arena.retrato()?.guardiao?.find((x) => x && x.cova === G.cova)?.herois.length) || 0} herói(s) na cova`;
+        topoBarra.style.width = `${(vida * 100).toFixed(1)}%`; topoRastro.style.width = `${(vida * 100).toFixed(1)}%`;
+      }
     }
   }
   desliga.push(arena.aoQuadro(atualizar));

@@ -49,12 +49,14 @@ export async function instalar(arena, pecas) {
 
   // ---------- habilidade ----------
   function habilidade(l, suprema) {
-    const H = heroi(l.heroi); if (!H) return;
+    const H = l._em || heroi(l.heroi); if (!H) return;
     const F = FAMILIA[l.familia] || FAMILIA.simples, esc = suprema ? 3.2 : ESCALA[l.escala] || 1, en = 0.55 + 0.45 * Math.min(1, +l.energia || 0.5);
     const x = H.x, z = H.z, y = (H.y ?? alturaEm(x, z)) + 0.15, rumo = H.rumo || 0;
     const grupo = new THREE.Group(); grupo.position.set(x, y, z);
     const m = (geo, op = 0.7) => { const o = new THREE.Mesh(geo, mat(F.cor, op * en)); o.renderOrder = 6; grupo.add(o); return o; };
     const dur = suprema ? 2.0 : 1.3;
+    // o miolo de luz da habilidade (rodada 2): claro no centro, na cor da família, curto
+    pecas.tropas?.brilho?.(x, y + 1.4, z, (suprema ? 5.5 : 2.6) * Math.sqrt(esc), F.cor, suprema ? 0.7 : 0.5);
     switch (F.forma) {
       case 'coluna': { const c = m(GEO.coluna, 0.45), a = m(GEO.anel); add(grupo, dur, (e, k) => { c.scale.set(1.2 * esc * (1 - k * 0.5), 7 * esc * Math.min(1, k * 4), 1.2 * esc * (1 - k * 0.5)); a.scale.setScalar(2.4 * esc * (0.4 + k)); }); break; }
       case 'cruz': { const b1 = m(GEO.barra, 0.85), b2 = m(GEO.barra, 0.85), a = m(GEO.anel); b2.rotation.y = Math.PI / 2; add(grupo, dur, (e, k) => { const s = 3.2 * esc * Math.min(1, k * 3); b1.scale.set(s, 1, 1); b2.scale.set(s, 1, 1); b1.position.y = b2.position.y = 0.2 + k * 2.4; a.scale.setScalar(2.6 * esc * (0.5 + k * 0.7)); }); break; }
@@ -89,18 +91,20 @@ export async function instalar(arena, pecas) {
 
   // ---------- mensageiro e fogos ----------
   let mens = null, corpoMens = null;
+  // rodada 2: o mensageiro é carregado na instalação (na rodada 1 ele carregava na hora do lance e chegava
+  // tarde, com a câmera já indo embora)
+  const corpoPronto = buildCharacter({ char: 'rogue', outfit: '#ffd76a', parts: {} }, 'mensageiro', '#ffd76a').then((c) => { corpoMens = c; c.root.scale.setScalar(1.3); return c; }).catch(() => null);
   const fagulhas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 240);
   fagulhas.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(720).fill(1), 3); fagulhas.count = 0; fagulhas.frustumCulled = false; fagulhas.renderOrder = 7; g.add(fagulhas);
   const fogos = [];
   async function mensageiro(l) {
-    try {
-      if (!corpoMens) { corpoMens = await buildCharacter({ char: 'rogue', outfit: '#ffd76a', parts: {} }, 'mensageiro', '#ffd76a'); corpoMens.root.scale.setScalar(1.25); }
-    } catch { return; }
+    if (!corpoMens) await corpoPronto;
+    if (!corpoMens) return;
     if (!mens) g.add(corpoMens.root);
     // chega correndo da beira do rio pela rota do meio até a praça; "volta" é o caminho ao contrário
     mens = { t: 0, dur: 7, ok: l.ok, volta: !!l.volta };
     corpoMens.play('Running_A', { fade: 0 });
-    arena.elencoEvento?.({ tipo: 'mensageiro', x: PRACA.nos[0], z: PRACA.nos[1], prioridade: 1 });
+    // a câmera vai com ele, do portão (a beira do rio, na rota do meio) até a praça (atualizar o acompanha)
   }
   function soltarFogos(x, y, z) {
     if (red) return;
@@ -185,6 +189,10 @@ export async function instalar(arena, pecas) {
       if (f > 0.06) { const p = naRota(1, f, 0.8); x = p.x; z = p.z; corpoMens.root.rotation.y = Math.atan2(p.dx, p.dz) + (mens.volta ? 0 : Math.PI); }
       else { x = PRACA.nos[0]; z = PRACA.nos[1]; }
       corpoMens.root.position.set(x, alturaEm(x, z), z); corpoMens.update(dt);
+      // a câmera acompanha a corrida (prioridade acima da suprema e do choque, abaixo de torre, Guardião e Núcleo)
+      if (mens.t < mens.dur + 1.5 && t - (mens.cam ?? -9) > 0.4) { mens.cam = t; arena.elencoEvento?.({ tipo: 'mensageiro', x, z: z + 1, prioridade: 3.5, dur: 4, zoom: 6.4, seguir: true }); }
+      // o rastro dourado de quem corre (miolo claro): lê de longe que ele traz notícia
+      if (!mens.feito && ((t * 9) % 1) < dt * 9) pecas.tropas?.soltar(x, alturaEm(x, z) + 1.2, z, 2, '#ffe9a0', 1.2, 0.18, 0.5);
       if (k >= 1 && !mens.feito) { mens.feito = true; corpoMens.play(mens.ok ? 'Cheering' : 'Idle_A'); if (mens.ok && !mens.volta) soltarFogos(PRACA.nos[0], alturaEm(PRACA.nos[0], PRACA.nos[1]), PRACA.nos[1]); }
       if (mens.t > mens.dur + 2.5) { g.remove(corpoMens.root); mens = null; }
     }
@@ -197,5 +205,9 @@ export async function instalar(arena, pecas) {
     fagulhas.count = nf; fagulhas.visible = nf > 0; fagulhas.instanceMatrix.needsUpdate = true; fagulhas.instanceColor.needsUpdate = true;
   }
   desliga.push(arena.aoQuadro(atualizar));
-  return { FAMILIA, descartar() { for (const d of desliga) d(); cena.remove(g); } };
+  return {
+    FAMILIA,
+    /** Laboratório (?lab=habilidades): a forma da família na escala, num ponto do chão, sem lance. */
+    testar(familia, escala, x, z) { habilidade({ familia, escala, energia: 0.8, _em: { x, z, y: alturaEm(x, z), rumo: 0, classe: 'aprendiz', nivel: 1 } }, false); },
+    descartar() { for (const d of desliga) d(); cena.remove(g); } };
 }

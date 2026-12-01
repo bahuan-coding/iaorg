@@ -92,3 +92,40 @@ Sem câmera lenta, sem fogos, onda de luz mais fraca, aura sem pulsar, Guardião
 5. `r4-cerco*`, `video/v2-*` (vídeo v2): conferência das correções e o mensageiro.
 
 A medida de máquina (`python3 -I scripts/medir-quadro.py`) nas vistas de luta `r2-heroi-q3`, `r1-choque-q3`, `r3-queda-q2`, `r3-queda-q4`, `r2-guardiao-q4` (medianas; entre parênteses o Dota 2 de `comparacao/LEIA.md`): contraste 0,188 (0,178), cor 53,6 (46,5), borda 0,198 (0,235), desvio entre regiões 0,074 (0,111), retenção a um quarto 0,70 (0,52), escuros 0,9% (1,8%), claros 0,09% (0,30%).
+
+## Rodada 2 (pedido: [`equipes/elenco-rodada-2.md`](equipes/elenco-rodada-2.md))
+
+Provas em `/hd/home/obra/iaorg-apoio/fotos/arena/sim2/`. A página abre com a partida de demonstração da equipe da partida (`partidaDeDemonstracao()`, 16h00 a 16h07, de dia; cinco heróis com nome); `?fonte=dia` toca o dia comprimido da rodada 1. `__arena.quando(tipo, n)` dá o segundo de tela do n-ésimo lance de um tipo (as fotos e o vídeo vão ao instante certo).
+
+### 1. Um corpo por tipo de tropa (`elenco/corpos.js`)
+
+| Tropa | Corpo KayKit | O que carrega (por código, preso ao osso da mão a cada quadro assado) | Passo e golpe |
+|---|---|---|---|
+| criação (feat) | Knight | flâmula alta nas costas e espada curta | marcha firme; golpe de cima |
+| correção (fix) | Knight | escudo-torre no braço esquerdo, inclinado para a câmera | passo largo; golpe curto |
+| reforma (refactor) | Barbarian, 1,12× | martelo de duas mãos, cabeça de bloco | passo pesado, lento |
+| ligeira (perf) | Rogue, 0,9× | duas lâminas | corre em vez de marchar; golpe rápido |
+| vigia (test) | Ranger | arco alto | gesto de soltar (de longe) |
+| escribas (docs) | Mage | cajado com lanterna acesa (luz) | passo lento |
+| sapadores (chore) | Rogue_Hooded | carrinho de mão à frente; picareta no golpe | passo médio |
+
+O golpe tem oito quadros (eram seis). Provas: `r1-tropas-cor.png`, `r1-tropas-cinza.png` (o mesmo quadro em tons de cinza: as sete peças se distinguem), `r1-tamanhos.png` (3, 5 e 7). O laboratório (`?lab=tropas|tamanhos|habilidades|carga`, `elenco/lab.js`) monta as cenas de prova fora da partida.
+
+### 2 a 6
+
+- **Choque:** várias ondas no mesmo choque ficam lado a lado na rota, cada uma com a sua frente e o seu estandarte; os heróis lutam no flanco. A câmera fecha a 8,5 no choque (era 4). `r2-choque*`.
+- **Guardião:** barra grande no topo com o nome e quantos heróis estão na cova; a câmera fica na cova enquanto ele está de pé (prioridade 4,5: só o Núcleo a tira de lá); os heróis chegam um a um (1,6 s entre um e outro) e ficam em leque do lado da câmera; o golpe ergue o braço em 1,1 s com o punho aceso, desce em 0,18 s, bate (anel, lascas, tremor) e quem está perto recua com o gesto de levar o golpe; cada acerto dos heróis dá um tranco nele. A queda dura 3,9 s: cambaleia 0,9 s (brasas fulguram, câmera lenta 0,5×, tremor), a barra se esvazia, ele se desfaz. `r3-guardiao-tira.png`.
+- **Torre:** o motor avisa 1,5 s antes (`aoPreQueda`) e o diretor corta seco para a torre (corte, não viagem, quando o lance está a mais de 30 de distância); a queda leva 2,4 s: estremece, tomba girando no pé para o lado da rota e de onde a onda veio, a base some na batida, segunda nuvem e tremor; o cerco espera a torre cair e passa por cima do entulho a caminho da próxima. **Defeito antigo corrigido em `construcoes.js`:** com as torres em blocos de 30, a queda e o tremor escreviam o índice errado (a torre que caía não tombava). `r4-torre-tira.png`.
+- **Mensageiro:** carregado na instalação; a câmera vai com ele (prioridade 3,5, sem média de posição) da beira do rio até a praça; rastro dourado. `r5-mensageiro-tira.png`.
+- **Nomes:** registro, placas e discos usam `nomesDaGravacao` e `frase(l, opcoes)` de `partida/texto.js`: "Ana (Baluarte)", nunca `h-ana`; o item também sai por extenso.
+- **Brilho:** halos aditivos virados para a câmera (miolo quase branco, halo na cor de quem bate, até 0,6 s): golpe das tropas e dos heróis, queda das adversárias, projétil e impacto da torre, batida do Guardião, miolo das habilidades, lanterna dos escribas.
+
+### 7. As provas que faltavam
+
+`r7-habilidades-q3.png` (as dez formas nas três escalas), `r7-suprema-tira.png`, `r7-celular-q2.png` (390×844), `r7-reduzido-q2.png` (`?movimento=reduzido`: sem tremor, sem câmera lenta), `r7-carga-perto.png` e `r7-carga-mapa.png` (200 tropas e 10 heróis).
+
+### Medidas e vídeo (rodada 2)
+
+- Medida de máquina nas vistas de luta (`python3 -I scripts/medir-quadro.py`, quadros do vídeo v3: choque, abate, Guardião, suprema): **claros de 0,18% a 0,34%** (rodada 1: 0,09%; referência: 0,30%); contraste 0,17 a 0,19; cor 33 a 53; escuros 1,3% a 2,7%.
+- Orçamento (modo leve): partida de 292 a 369 chamadas e até 461 mil triângulos; 200 tropas e 10 heróis de perto, 380 e 432 mil; mapa inteiro com a carga, 315 e 499 mil. Console sem erro nem aviso em todas as capturas. Quadros por segundo não medidos.
+- Vídeo: `partida-simulada-v3.mp4` (73 s, 1280×720, 12 q/s, 16h00 a 16h07, de dia) e `partida-simulada-v3-leve.mp4` (crf 27, 12 MB). Quadros em `video/v3-*`; o roteiro de gravação em `video/gravar-v3.sh`.

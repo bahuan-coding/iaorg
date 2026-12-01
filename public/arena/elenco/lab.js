@@ -1,0 +1,81 @@
+// O laboratório do elenco (?lab=…): cenas de prova montadas à mão, fora da partida, só para as fotos de
+// conferência. Nenhuma delas toca na partida: a partida simulada segue igual por trás.
+//   ?lab=tropas     os sete corpos lado a lado, marchando (fila de trás) e golpeando (fila da frente)
+//   ?lab=tamanhos   ondas de 3, 5 e 7 tropas lado a lado (o tamanho do commit: p, m, g)
+//   ?lab=habilidades as dez formas (nove famílias e a simples) nas três escalas, em grade, disparadas juntas
+//   ?lab=carga      200 tropas e 10 heróis no quadro: a conta do orçamento do modo leve
+// Use com ?cam= (o diretor não mexe) e ?vel=1 (a partida quase parada).
+import { CORPOS } from './corpos.js';
+import { TROPA, CLASSE } from './comum.js';
+import { ROTAS } from '../planta.js';
+import { naRota } from './comum.js';
+
+export async function instalar(arena, pecas) {
+  const lab = new URLSearchParams(location.search).get('lab');
+  if (!lab || !pecas.tropas) return { descartar() {} };
+  const T = pecas.tropas, vit = T.vitrine;
+  const camada = document.createElement('div'); camada.className = 'rotulos lab'; document.body.appendChild(camada);
+  const rotulos = [];
+  const rotulo = (txt, x, y, z) => { const el = document.createElement('div'); el.className = 'rotulo lab'; el.innerHTML = `<span class="nome">${txt}</span>`; camada.appendChild(el); rotulos.push({ el, x, y, z }); };
+  const [cx, cz, zoomLab] = (new URLSearchParams(location.search).get('cam') || '-40,40').split(',').map(Number);
+  const tipos = Object.keys(CORPOS);
+
+  if (lab === 'tropas') {
+    // de três quartos para a câmera (que olha para o norte): a peça aparece de lado e de frente
+    // em fila ao longo da rota do meio (terra batida limpa), duas filas: marchando e golpeando
+    // (rota de cima, entre a nossa torre do meio e a de fora: um trecho reto e limpo, que sobe na tela)
+    const f0 = 0.274, c = naRota(0, f0 + 0.03, 0);
+    arena.camera.irPara(c.x, c.z, zoomLab || 12, true);
+    tipos.forEach((tp, i) => {
+      const a = naRota(0, f0 + i * 0.01, -1.6), b = naRota(0, f0 + i * 0.01, 1.6);
+      vit.push({ tipo: tp, pose: 'anda', x: a.x, z: a.z, rumo: 0.75, f0: i * 0.13 });
+      vit.push({ tipo: tp, pose: 'luta', x: b.x, z: b.z, rumo: 0.75, f0: i * 0.17 });
+      { const r = naRota(0, f0 + i * 0.01, -4.6); rotulo(`${TROPA[tp].nome}`, r.x, 0.6, r.z); }
+    });
+  }
+  if (lab === 'tamanhos') {
+    // em marcha pela rota de cima, uma onda atrás da outra (como o gênero mostra: o bloco cresce com o commit)
+    const c = naRota(0, 0.3, 0); arena.camera.irPara(c.x, c.z, zoomLab || 11, true);
+    [3, 5, 7].forEach((n, k) => {
+      const ff = 0.282 + k * 0.024;
+      for (let i = 0; i < n; i++) { const u = T.novaUnidade(i, n, 'nos'), p = naRota(0, ff - u.atras / ROTAS[0].comp, u.lat); vit.push({ tipo: ['fix', 'feat', 'refactor'][k], pose: 'anda', x: p.x, z: p.z, rumo: Math.atan2(p.dx, p.dz), f0: u.fase, estandarte: i === 1, n }); }
+      const r = naRota(0, ff - 0.006, -5.2); rotulo(`${n} tropas (${['p', 'm', 'g'][k]})`, r.x, 0.6, r.z);
+    });
+  }
+  if (lab === 'carga') {
+    // 200 tropas espalhadas pelas três rotas (metade nossa, metade adversária) e 10 heróis nas rotas
+    T.perto_max = 30;
+    // o pior caso de perto: as 200 numa rota só, dentro do quadro (20 ondas de 10, nossas e adversárias alternadas)
+    let k = 0; const comp = ROTAS[0].comp;
+    for (let w = 0; w < 20; w++) {
+      const f = 0.17 + w * 0.0145, nosso = w % 2 === 0;
+      for (let i = 0; i < 10; i++, k++) {
+        const fila = Math.floor(i / 4), col = i % 4, p = naRota(0, f - fila * 1.6 / comp, (col - 1.5) * 1.5);
+        vit.push(nosso ? { tipo: tipos[(w / 2 + i) % 7], pose: w % 4 === 0 ? 'luta' : 'anda', x: p.x, z: p.z, rumo: Math.atan2(p.dx, p.dz), f0: i * 0.1, estandarte: i === 1, n: 10 }
+          : { lado: 'eles', tipo: 'Skeleton_Minion.glb', pose: 'anda', x: p.x, z: p.z, rumo: Math.atan2(-p.dx, -p.dz), f0: i * 0.1 });
+      }
+    }
+    const classes = Object.keys(CLASSE).slice(0, 10);
+    for (let i = 0; i < 10; i++) pecas.herois?.criar?.({ id: `lab-${i}`, classe: classes[i % classes.length], nivel: 1 + i * 2, estado: 'trabalha', rota: 'cima' });
+    arena.labCarga = { tropas: k, herois: 10 };
+  }
+  if (lab === 'habilidades') {
+    const fams = Object.keys(pecas.efeitos?.FAMILIA || {});
+    const esc = ['pequena', 'media', 'epica'];
+    const disparar = () => fams.forEach((fam, i) => esc.forEach((e, j) => pecas.efeitos.testar(fam, e, cx + (i - 4.5) * 13, cz + (j - 1) * 16)));
+    let prox = 0.6;
+    arena.aoQuadro(() => { if (arena.relogio.tela > prox) { disparar(); prox = arena.relogio.tela + 2.2; } });
+    fams.forEach((fam, i) => rotulo(pecas.efeitos.FAMILIA[fam].nome, cx + (i - 4.5) * 13, 0.5, cz + 26));
+    esc.forEach((e, j) => rotulo(e === 'media' ? 'média' : e === 'epica' ? 'épica' : e, cx - 70, 0.5, cz + (j - 1) * 16));
+  }
+  void ROTAS;
+  const cam = arena.camera.cam;
+  const off = arena.aoQuadro(() => {
+    for (const r of rotulos) {
+      const p = { x: r.x, y: arena.alturaEm(r.x, r.z) + r.y, z: r.z };
+      const v = new (cam.position.constructor)(p.x, p.y, p.z).project(cam);
+      r.el.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  });
+  return { descartar() { off(); camada.remove(); vit.length = 0; } };
+}

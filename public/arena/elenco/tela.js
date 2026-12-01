@@ -14,17 +14,22 @@ export async function instalar(arena, pecas) {
   const reg = document.createElement('ol'); reg.className = 'registro'; reg.setAttribute('aria-live', 'polite'); document.body.appendChild(reg);
   const linhas = [];
 
-  const nomeDe = (id) => {
-    const H = pecas.herois?.herois.get(id);
-    const r = arena.retrato()?.herois.find((h) => h.id === id);
-    const C = classeDe(H?.classe || r?.classe);
-    return `<b style="color:${C.cor}">${C.titulo}</b>`;
-  };
+  // o herói no registro: o nome de exibição e o título da classe (texto.js), na cor da classe; nunca o código
+  const corDe = (id) => { const H = pecas.herois?.herois.get(id); const r = arena.retrato()?.herois.find((h) => h.id === id); return classeDe(H?.classe || r?.classe).cor; };
+  const NOME_ITEM = { 'estandarte-da-travessia': 'Estandarte da travessia', 'escudo-da-linha': 'Escudo da linha', 'selo-da-mescla': 'Selo da mescla', 'pedra-da-torre': 'Pedra da torre', 'lanterna-do-rio': 'Lanterna do rio', 'fogo-do-mensageiro': 'Fogo do mensageiro' };
   function escrever(l) {
     if (FORA.has(l.tipo)) return;
     let txt = arena.frase(l) || '';
     txt = txt.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    if (l.heroi) txt = txt.split(l.heroi).join(nomeDe(l.heroi)).replace(/ \[<b[^\]]*<\/b>\]$/, '');
+    if (l.item) txt = txt.split(l.item).join(NOME_ITEM[l.item] || l.item.replace(/-/g, ' '));
+    if (l.heroi) {
+      const esc = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      const cor = corDe(l.heroi), cheio = esc(arena.nomeDoHeroi?.(l.heroi) ?? ''), curto = esc(arena.nomeDoHeroi?.(l.heroi, false) ?? '');
+      // " [Ana (Baluarte)]" no fim da frase vira " · Ana (Baluarte)"
+      txt = txt.replace(/ \[([^\]]+)\]$/, ' · $1');
+      for (const n of [cheio, curto]) if (n && txt.includes(n)) { txt = txt.split(n).join(`<b style="color:${cor}">${n}</b>`); break; }
+      txt = txt.split(l.heroi).join(`<b style="color:${cor}">${curto || classeDe().titulo}</b>`); // por garantia: o código nunca aparece
+    }
     const forte = ['torre_cai', 'nucleo_cai', 'guardiao_surge', 'guardiao_vencido', 'suprema', 'partida_fim', 'mensageiro'].includes(l.tipo);
     const d = arena.retrato()?.relogio; const hora = d ? `${String(d.hora).padStart(2, '0')}:${String(d.minuto).padStart(2, '0')}` : '';
     linhas.push({ html: `<time>${hora}</time>${txt}`, forte });
@@ -40,7 +45,7 @@ export async function instalar(arena, pecas) {
   desliga.push(arena.aoQuadro((dt) => {
     acum += dt; if (acum < 0.3) return; acum = 0;
     const hs = arena.retrato()?.herois.filter((h) => h.estado !== 'fora') || [];
-    const html = hs.map((h) => { const C = classeDe(h.classe); return `<span class="disco${h.estado === 'descansa' ? ' dorme' : ''}" style="--cor:${C.cor}" title="${C.titulo}, nível ${h.nivel}"><b>${h.nivel}</b><small>${C.titulo}</small></span>`; }).join('');
+    const html = hs.map((h) => { const C = classeDe(h.classe); return `<span class="disco${h.estado === 'descansa' ? ' dorme' : ''}" style="--cor:${C.cor}" title="${arena.nomeDoHeroi?.(h.id) ?? C.titulo}, nível ${h.nivel}"><b>${h.nivel}</b><small>${arena.nomeDoHeroi?.(h.id, false) && arena.nomeDoHeroi(h.id, false) !== h.id ? arena.nomeDoHeroi(h.id, false) : C.titulo}</small></span>`; }).join('');
     if (discos.innerHTML !== html) discos.innerHTML = html;
   }));
 

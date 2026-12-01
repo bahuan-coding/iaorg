@@ -12,12 +12,13 @@ import * as THREE from 'three';
 import { assar } from '../assar.js';
 import { ROTAS } from '../planta.js';
 import { naRota, TROPA, COR_ADV, semente, ROTA_IDX } from './comum.js';
+import { CORPOS, assarCorpo } from './corpos.js';
 
 const VEL_VIS = 0.02;        // fração da rota por segundo de tela (≈ 4 a 6 por segundo: um passo de marcha)
 const PERTO = 80, PERTO_MAX = 30, MAXI = 220;
 const ESC_TROPA = 1.95;      // altura da tropa (o herói tem ~2,6)
 const FRENTE = 0.0135;       // no choque, quanto cada frente anda além do ponto em que a partida a segura (a folga é 0,03)
-const Q_ANDA = 6, Q_LUTA = 6;
+const Q_ANDA = 6, Q_LUTA = 8; // (rodada 2: golpe em oito quadros, com a antecipação que os seis comiam)
 const ESQ_POR_MOTIVO = { teste: 'Skeleton_Minion.glb', ci: 'Skeleton_Warrior.glb', trava: 'Skeleton_Rogue.glb' };
 
 function boneco() {
@@ -100,10 +101,10 @@ export async function instalar(arena) {
   // ---------- poses assadas ----------
   const ocultar = ['Cape', 'HelmetVisor'];
   const esqArquivos = [...new Set(Object.values(ESQ_POR_MOTIVO))];
-  const [nAnda, nLuta, nEspera, ...esq] = await Promise.all([
-    assar('Knight.glb', { clipe: 'Walking_A', n: Q_ANDA, ocultar }),
-    assar('Knight.glb', { clipe: 'Chop', n: Q_LUTA, ocultar }),
-    assar('Knight.glb', { clipe: 'Idle_A', n: 1, ocultar }),
+  // rodada 2: um corpo por tipo de onda (corpos.js): o que carrega, a postura e o passo
+  const tipos = Object.keys(CORPOS);
+  const assados = await Promise.all(tipos.flatMap((tp) => [assarCorpo(tp, 'anda', Q_ANDA), assarCorpo(tp, 'luta', Q_LUTA), assarCorpo(tp, 'espera', 1)]));
+  const esq = await Promise.all([
     ...esqArquivos.flatMap((f) => [assar(f, { clipe: 'Walking_A', n: Q_ANDA }), assar(f, { clipe: 'Chop', n: Q_LUTA }), assar(f, { clipe: 'Death_A', n: 1, inicio: 0.62, fim: 0.63 })]),
   ]);
   const malhas = [];
@@ -114,7 +115,9 @@ export async function instalar(arena) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 3).fill(1), 3);
     g.add(m); const q = { m, escala: escala / a.altura, n: 0 }; malhas.push(q); return q;
   });
-  const corpo = { nos: { anda: quadros(nAnda, ESC_TROPA), luta: quadros(nLuta, ESC_TROPA), espera: quadros(nEspera, ESC_TROPA) } };
+  const corpo = {};
+  tipos.forEach((tp, k) => { const e = ESC_TROPA * CORPOS[tp].escala; corpo[tp] = { anda: quadros(assados[k * 3], e), luta: quadros(assados[k * 3 + 1], e), espera: quadros(assados[k * 3 + 2], e) }; });
+  void ocultar;
   // (rodada 1: o esqueleto tingido de lilás virava um borrão roxo; agora fica osso, e o lado vem do disco roxo no chão)
   esqArquivos.forEach((f, k) => { corpo[f] = { anda: quadros(esq[k * 3], ESC_TROPA * 1.05), luta: quadros(esq[k * 3 + 1], ESC_TROPA * 1.05), morre: quadros(esq[k * 3 + 2], ESC_TROPA * 1.05) }; });
   const longe = new THREE.InstancedMesh(boneco(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, flatShading: true }), MAXI * 2);
@@ -144,6 +147,17 @@ export async function instalar(arena) {
   const particulas = []; // { x, y, z, vx, vy, vz, vida, dur, tam, cor }
   const soltar = (x, y, z, n, cor0, forca = 3, tam = 0.16, dur = 0.6) => { for (let k = 0; k < n && particulas.length < 160; k++) particulas.push({ x, y, z, vx: (rnd() - 0.5) * forca, vy: rnd() * forca * 0.9 + 1, vz: (rnd() - 0.5) * forca, vida: 0, dur: dur * (0.7 + rnd() * 0.6), tam, cor: new THREE.Color(cor0) }); };
   const placas = criarPlacas(48); g.add(placas);
+  // rodada 2: o brilho com significado. Golpe, projétil, batida e habilidade carregam luz: um miolo quase branco e
+  // um halo na cor de quem bate, somados à cena (aditivo), sempre virados para a câmera e curtos (até 0,6 s),
+  // para nada tapar a rota. A medida da rodada 1 deu 0,09% de pixels claros contra 0,30% da referência.
+  const texHalo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.42, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const MAXH = 220;
+  const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texHalo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), MAXH);
+  halos.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXH * 3).fill(1), 3);
+  halos.count = 0; halos.frustumCulled = false; halos.renderOrder = 9; g.add(halos);
+  const BRANCO = new THREE.Color('#ffffff'), brilhos = [], doQuadro = []; // { x, y, z, tam, cor, t, dur }
+  const brilho = (x, y, z, tam, cor0, dur = 0.35) => { if (brilhos.length < 160) brilhos.push({ x, y, z, tam: tam * 1.35, cor: new THREE.Color(cor0).lerp(BRANCO, 0.45), t: 0, dur }); };
+  const brilhoQuadro = (x, y, z, tam, cor0) => { if (doQuadro.length < 120) doQuadro.push({ x, y, z, tam, cor: cor0 }); };
 
   // ---------- as ondas na tela ----------
   const ondas = new Map();   // id → onda nossa
@@ -222,6 +236,7 @@ export async function instalar(arena) {
   let nQ = 0;
   const desenha = { lista: [] };
   function poe(lado, arquivo, pose, fase, x, y, z, rumo, k, corU, dist, inclina = 0) {
+    // nossas tropas: `arquivo` é o tipo da onda (feat, fix…): o corpo e o passo dele
     desenha.lista.push({ lado, arquivo, pose, fase, x, y, z, rumo, k, cor: corU, dist, inclina });
   }
   function atualizar(dt, t) {
@@ -235,6 +250,13 @@ export async function instalar(arena) {
     const frenteNossa = [-1, -1, -1], frenteDeles = [2, 2, 2];
     for (const w of ondas.values()) if (!w.saindo) frenteNossa[w.rota] = Math.max(frenteNossa[w.rota], w.f);
     for (const b of advs.values()) if (!b.morte) frenteDeles[b.rota] = Math.min(frenteDeles[b.rota], b.f);
+    // rodada 2: várias ondas no mesmo choque ficam lado a lado na rota (cada uma com a sua frente e o seu
+    // estandarte), em vez de empilhadas no mesmo ponto: duas ondas contra duas falhas se leem como duas brigas
+    const faixa = (lista) => { const porRota = [[], [], []]; for (const x of lista) porRota[x.rota].push(x); for (const L of porRota) { L.sort((a, b) => String(a.id).localeCompare(String(b.id))); L.forEach((x, k) => { const alvoLat = L.length > 1 ? (k - (L.length - 1) / 2) * Math.min(3.4, 7 / L.length) : 0; x.latOff = x.latOff == null ? alvoLat : x.latOff + (alvoLat - x.latOff) * Math.min(1, dtFaixa * 1.5); x.latK = L.length > 1 ? 0.62 : 1; }); } };
+    const dtFaixa = dt;
+    faixa([...ondas.values()].filter((w) => w.estado === 'choque' && !w.saindo));
+    faixa([...advs.values()].filter((b) => b.estado === 'choque' && !b.morte));
+    for (const w of ondas.values()) if (!(w.estado === 'choque' && !w.saindo)) { w.latOff = (w.latOff || 0) * Math.max(0, 1 - dt * 1.5); w.latK = 1; }
 
     // nossas ondas
     for (const w of [...ondas.values()]) {
@@ -261,15 +283,16 @@ export async function instalar(arena) {
           if (d > 0.3) { u.x += dx / d * Math.min(d, passo); u.z += dz / d * Math.min(d, passo); u.rumo = Math.atan2(dx, dz); } else chegaram++;
           p = { x: u.x, z: u.z };
         } else {
-          const q = naRota(w.rota, w.f - (w.saindo === 'recua' ? -1 : 1) * u.atras / comp, u.lat);
+          const q = naRota(w.rota, w.f - (w.saindo === 'recua' ? -1 : 1) * u.atras / comp, u.lat * (w.latK || 1) + (w.latOff || 0));
           p = q; u.x = q.x; u.z = q.z; u.rumo = Math.atan2(q.dx, q.dz) + (w.saindo === 'recua' ? Math.PI : 0);
         }
         const y = alturaEm(p.x, p.z);
         u.golpe = Math.max(0, u.golpe - dt * 3);
         const pose = lutando && i < 6 ? 'luta' : parado && !lutando ? 'espera' : 'anda';
-        if (pose === 'luta' && ((t * 1.3 + u.fase) % 1) < dt * 1.3 + 0.001) { const fx = p.x + Math.sin(u.rumo) * 1.0, fz = p.z + Math.cos(u.rumo) * 1.0; soltar(fx, y + 1.0, fz, 3, '#fff0b0', 3.2, 0.13, 0.35); }
-        const corU = cor.set(TROPA[w.tropa]?.cor || '#ffffff');
-        poe('nos', null, pose, (t * (pose === 'luta' ? 1.3 : 1.5) + u.fase) % 1, p.x, y, p.z, u.rumo, (1 - (w.fade || 0)) * w.alfa, corU.clone(), cp.distanceTo(v.set(p.x, y + 1, p.z)));
+        if (pose === 'luta' && ((t * 1.3 + u.fase) % 1) < dt * 1.3 + 0.001) { const fx = p.x + Math.sin(u.rumo) * 1.0, fz = p.z + Math.cos(u.rumo) * 1.0; soltar(fx, y + 1.0, fz, 3, '#fff0b0', 3.2, 0.13, 0.35); brilho(fx, y + 1.1, fz, 1.5, TROPA[w.tropa]?.cor || '#fff0b0', 0.3); }
+        const corU = cor.set(TROPA[w.tropa]?.cor || '#ffffff'), D = CORPOS[w.tropa] || CORPOS.feat;
+        if (w.tropa === 'docs' && (w.fade || 0) < 0.5) brilhoQuadro(p.x, y + 2.7, p.z, 1.1, '#ffd890'); // a lanterna dos escribas acesa
+        poe('nos', w.tropa, pose, (t * (pose === 'luta' ? D.golpe : D.passo) + u.fase) % 1, p.x, y, p.z, u.rumo, (1 - (w.fade || 0)) * w.alfa, corU.clone(), cp.distanceTo(v.set(p.x, y + 1, p.z)));
       });
       if (ac && chegaram >= w.unidades.length) {
         // juntou-se ao cerco
@@ -282,6 +305,7 @@ export async function instalar(arena) {
     }
 
     // cerco: as tropas que chegaram batem na torre da rota; a torre treme a cada golpe
+    const imediatoCerco = false;
     cercos.forEach((c, r) => {
       // o cerco recua (PR fechado sem mesclar) ou encolhe: as tropas a mais voltam e somem
       while (c.tropas.length > Math.max(c.alvo, 0) && c.tropas.length) { const u = c.tropas.pop(); u.recua = 0; (c.recuando ||= []).push(u); }
@@ -298,18 +322,29 @@ export async function instalar(arena) {
         c.faltaDesde = null;
       }
       c.imediato = false;
+      // rodada 2: a torre caiu e o alvo mudou: o cerco avança passando por cima do entulho dela (cada tropa vai
+      // primeiro ao monte, um pouco espalhada, sobe nele e desce do outro lado, a caminho da torre seguinte)
+      if (c.alvoId && c.alvoId !== ac.id && !imediatoCerco) { const T0 = arena.construcoes.torres.find((x) => x.id === c.alvoId); if (T0) { c.entulho = { x: T0.pos[0], z: T0.pos[1] }; c.tropas.forEach((u, i) => { u.via = { x: T0.pos[0] + ((i % 5) - 2) * 0.9, z: T0.pos[1] + (Math.floor(i / 5) - 1) * 0.9, espera: 2.1 + i * 0.07 }; }); } }
+      c.alvoId = ac.id;
       c.tropas.forEach((u, i) => {
-        const a = (i * 2.39996) % (Math.PI * 2), rr = ac.raio + 0.8 + (i % 3) * 0.9, ax = ac.x + Math.cos(a) * rr, az = ac.z + Math.sin(a) * rr;
-        const dx = ax - u.x, dz = az - u.z, d = Math.hypot(dx, dz), passo = VEL_VIS * 260 * dt;
+        const a = (i * 2.39996) % (Math.PI * 2), rr = ac.raio + 0.8 + (i % 3) * 0.9;
+        let ax = ac.x + Math.cos(a) * rr, az = ac.z + Math.sin(a) * rr;
+        // a torre ainda está tombando (2,1 s): a tropa recua um passo e espera; depois vai ao entulho
+        if (u.via) { u.via.espera -= dt; if (u.via.espera > 0) { ax = u.x; az = u.z; } else { ax = u.via.x; az = u.via.z; if (Math.hypot(ax - u.x, az - u.z) < 0.6) u.via = null; } }
+        const dx = ax - u.x, dz = az - u.z, d = Math.hypot(dx, dz), passo = VEL_VIS * (u.via ? 200 : 260) * dt;
         let pose = 'luta';
         if (d > 0.3) { u.x += dx / d * Math.min(d, passo); u.z += dz / d * Math.min(d, passo); pose = 'anda'; u.rumo = Math.atan2(dx, dz); }
+        else if (u.via) pose = 'espera';
         else u.rumo = Math.atan2(ac.x - u.x, ac.z - u.z);
-        const y = alturaEm(u.x, u.z);
+        let y = alturaEm(u.x, u.z);
+        // em cima do monte de entulho, o passo sobe (o monte não está no relevo)
+        if (c.entulho) { const de = Math.hypot(u.x - c.entulho.x, u.z - c.entulho.z); if (de < 4.5) y += 1.1 * (1 - de / 4.5) ** 0.7; }
         if (pose === 'luta' && ((t * 1.1 + u.fase) % 1) < dt * 1.1 + 0.001) {
           if (tr) tr.golpe = Math.min(1, (tr.golpe || 0) + 0.25);
           soltar(u.x + Math.sin(u.rumo) * 1.1, y + 1.2, u.z + Math.cos(u.rumo) * 1.1, 2, '#ffe2a0', 2.6, 0.12, 0.3);
+          brilho(u.x + Math.sin(u.rumo) * 1.1, y + 1.3, u.z + Math.cos(u.rumo) * 1.1, 1.3, '#ffd88a', 0.28);
         }
-        poe('nos', null, pose, (t * 1.1 + u.fase) % 1, u.x, y, u.z, u.rumo, 1, cor.set(TROPA[u.tropa]?.cor || '#ffffff').clone(), cp.distanceTo(v.set(u.x, y + 1, u.z)));
+        poe('nos', u.tropa, pose, (t * (pose === 'luta' ? CORPOS[u.tropa]?.golpe || 1.1 : CORPOS[u.tropa]?.passo || 1.5) + u.fase) % 1, u.x, y, u.z, u.rumo, 1, cor.set(TROPA[u.tropa]?.cor || '#ffffff').clone(), cp.distanceTo(v.set(u.x, y + 1, u.z)));
       });
       if (c.tropas.length) api._estandartes.push({ tipo: c.tropas[0].tropa, x: c.tropas[0].x, z: c.tropas[0].z, rumo: c.tropas[0].rumo || 0, n: c.tropas.length, rota: r, cerco: true });
       if (c.recuando) c.recuando = c.recuando.filter((u) => {
@@ -317,7 +352,7 @@ export async function instalar(arena) {
         const p = naRota(r, 0.3, 0), dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz) || 1;
         u.x += dx / d * 5 * dt; u.z += dz / d * 5 * dt; u.rumo = Math.atan2(dx, dz);
         const y = alturaEm(u.x, u.z);
-        poe('nos', null, 'anda', (t * 1.5 + u.fase) % 1, u.x, y, u.z, u.rumo, 1 - u.recua, cor.set(TROPA[u.tropa]?.cor || '#fff').clone(), cp.distanceTo(v.set(u.x, y + 1, u.z)));
+        poe('nos', u.tropa, 'anda', (t * 1.5 + u.fase) % 1, u.x, y, u.z, u.rumo, 1 - u.recua, cor.set(TROPA[u.tropa]?.cor || '#fff').clone(), cp.distanceTo(v.set(u.x, y + 1, u.z)));
         return true;
       });
     });
@@ -343,28 +378,31 @@ export async function instalar(arena) {
         // cada tropa cai um pouco depois da outra (o golpe passa pela fila): 0,18 s entre uma e outra
         const km = b.morte ? Math.min(1, Math.max(0, (b.morte.t - i * 0.18 - 0.25) / 0.9)) : 0;
         if (km >= 1) { mortos++; return; }
-        const q = naRota(b.rota, b.f + u.atras / comp, -u.lat);
+        const q = naRota(b.rota, b.f + u.atras / comp, -u.lat * (b.latK || 1) + (b.latOff || 0));
         if (!b.morte || km === 0) { u.x = q.x; u.z = q.z; u.rumo = Math.atan2(-q.dx, -q.dz); }
         const y = alturaEm(u.x, u.z);
-        if (km > 0 && !u.caiu) { u.caiu = true; soltar(u.x, y + 1.0, u.z, 7, '#f2ead8', 4.5, 0.15, 0.8); soltar(u.x, y + 1.2, u.z, 4, '#c58bff', 3, 0.12, 0.5); }
+        if (km > 0 && !u.caiu) { u.caiu = true; soltar(u.x, y + 1.0, u.z, 7, '#f2ead8', 4.5, 0.15, 0.8); soltar(u.x, y + 1.2, u.z, 4, '#c58bff', 3, 0.12, 0.5); brilho(u.x, y + 1.1, u.z, 2.6, '#d9a8ff', 0.5); }
         const pose = km > 0 ? 'morre' : (lutando && i < 6) || pressiona ? 'luta' : 'anda';
-        if (pose === 'luta' && ((t * 1.2 + u.fase) % 1) < dt * 1.2 + 0.001) soltar(u.x + Math.sin(u.rumo), y + 1.0, u.z + Math.cos(u.rumo), 2, '#d9b0ff', 2.8, 0.12, 0.3);
+        if (pose === 'luta' && ((t * 1.2 + u.fase) % 1) < dt * 1.2 + 0.001) { soltar(u.x + Math.sin(u.rumo), y + 1.0, u.z + Math.cos(u.rumo), 2, '#d9b0ff', 2.8, 0.12, 0.3); brilho(u.x + Math.sin(u.rumo), y + 1.1, u.z + Math.cos(u.rumo), 1.2, '#c07cff', 0.25); }
         poe('eles', b.arquivo, pose, (t * 1.3 + u.fase) % 1, u.x, y - km * km * 0.8, u.z, u.rumo, (1 - km * km) * b.alfa, cor.set(COR_ADV).clone(), cp.distanceTo(v.set(u.x, y + 1, u.z)), 0);
       });
       if (b.morte && mortos >= b.unidades.length) advs.delete(b.id);
     }
 
+    // vitrine (laboratório, ?lab=): unidades postas à mão para as fotos de prova; não vem da partida
+    for (const u of api.vitrine) { const y = alturaEm(u.x, u.z); poe(u.lado || 'nos', u.tipo, u.pose || 'anda', u.fase ?? ((t * (u.pose === 'luta' ? CORPOS[u.tipo]?.golpe || 1.2 : CORPOS[u.tipo]?.passo || 1.5) + (u.f0 || 0)) % 1), u.x, y, u.z, u.rumo || 0, 1, cor.set(u.lado === 'eles' ? '#ffffff' : TROPA[u.tipo]?.cor || '#fff').clone(), cp.distanceTo(v.set(u.x, y + 1, u.z))); if (u.estandarte) api._estandartes.push({ tipo: u.tipo, x: u.x, z: u.z, rumo: u.rumo || 0, n: u.n || 1 }); }
+
     // ---------- desenhar: as mais perto assadas, as outras o boneco ----------
     for (const q of malhas) q.n = 0;
     let nl = 0, nd = 0;
     const L = desenha.lista;
-    const perto = L.filter((d) => d.dist < PERTO && fr.containsPoint(v.set(d.x, d.y + 1, d.z))).sort((a, b) => a.dist - b.dist).slice(0, PERTO_MAX);
+    const perto = L.filter((d) => d.dist < PERTO && fr.containsPoint(v.set(d.x, d.y + 1, d.z))).sort((a, b) => a.dist - b.dist).slice(0, api.perto_max);
     const setPerto = new Set(perto);
     for (const d of L) {
       if (d.k <= 0.01) continue;
       if (!fr.containsPoint(v.set(d.x, d.y + 1, d.z)) && !fr.containsPoint(v.set(d.x, d.y, d.z))) continue;
       if (setPerto.has(d)) {
-        const C = d.lado === 'nos' ? corpo.nos : corpo[d.arquivo];
+        const C = d.lado === 'nos' ? corpo[d.arquivo] || corpo.feat : corpo[d.arquivo];
         const lista = C[d.pose] || C.anda;
         const q = lista[Math.floor(d.fase * lista.length) % lista.length];
         if (q.n >= MAXI) continue;
@@ -434,13 +472,23 @@ export async function instalar(arena) {
       faiscas.setMatrixAt(nf, o3.matrix); faiscas.setColorAt(nf, p.cor); nf++;
     }
     faiscas.count = nf; faiscas.visible = nf > 0; faiscas.instanceMatrix.needsUpdate = true; faiscas.instanceColor.needsUpdate = true;
+    // halos: os que duram (golpes) e os de um quadro (projéteis), virados para a câmera
+    let nh2 = 0; o3.quaternion.copy(cam.quaternion);
+    for (let i = brilhos.length - 1; i >= 0; i--) {
+      const b = brilhos[i]; b.t += dt; if (b.t >= b.dur) { brilhos.splice(i, 1); continue; }
+      const k = b.t / b.dur, sc = b.tam * (0.6 + 0.6 * Math.sin(Math.min(1, k * 2.5) * Math.PI / 2)) * (1 - k * 0.3);
+      if (nh2 < MAXH) { o3.position.set(b.x, b.y, b.z); o3.scale.setScalar(sc); o3.updateMatrix(); halos.setMatrixAt(nh2, o3.matrix); halos.setColorAt(nh2, cor.copy(b.cor).multiplyScalar(1 - k * k)); nh2++; }
+    }
+    for (const b of doQuadro) { if (nh2 >= MAXH) break; o3.position.set(b.x, b.y, b.z); o3.scale.setScalar(b.tam); o3.updateMatrix(); halos.setMatrixAt(nh2, o3.matrix); halos.setColorAt(nh2, cor.set(b.cor)); nh2++; }
+    doQuadro.length = 0; o3.quaternion.identity();
+    halos.count = nh2; halos.visible = nh2 > 0; halos.instanceMatrix.needsUpdate = true; halos.instanceColor.needsUpdate = true;
     nQ++;
   }
   desliga.push(arena.aoQuadro(atualizar));
 
   const api = {
-    _estandartes: [], ultimoAbate: [null, null, null], abatidas: [],
-    soltar,
+    _estandartes: [], vitrine: [], perto_max: PERTO_MAX, ultimoAbate: [null, null, null], abatidas: [],
+    soltar, novaUnidade, brilho, brilhoQuadro,
     /** Unidades vivas perto de (x, z), para a torre atirar e o herói bater. lado: 'nos' ou 'eles'. */
     perto(x, z, raio, lado) {
       const out = [];
