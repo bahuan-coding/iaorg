@@ -1,6 +1,21 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 16h35 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 17h10 (vale por cima do resto deste arquivo)
+
+- **A partida simulada está na tela** (`/arena.html`). Elenco: rodada 3 gravada em `e0f3655`, pré-voto 7,5 (igual à rodada 2). O André recebeu três vídeos; o último, às 17h08, é `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/partida-simulada-v4-leve.mp4`. O que segura: no choque de ondas não se vê quem ganha (a tropa fica com 25 pixels e as ondas viram um bolo).
+- **Nada rodando.** A janela de 5 horas estava em 65% às 17h06 (o ritmo pedia 49%) e vira às 19h29. `claude-ritmo --esperar iaorg` ficou em segundo plano; quando liberar, seguir a fila, **uma equipe por vez**:
+  1. partida, rodada 5 (Opus, só Node; [`../arena/equipes/partida-rodada-5.md`](../arena/equipes/partida-rodada-5.md)): a versão 3 das regras vira padrão;
+  2. júri da partida (Fable, só Node), sobre o que a rodada 5 deixar;
+  3. júri do elenco (Fable; fotografa, então roda sozinho; régua em `equipes/unidades.md`; provas em `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/`);
+  4. rodada 4 do elenco com as correções do júri (frente única por rota no choque, câmera de 12 a 14 de lado para a rota, marca da linha de contato);
+  5. rodada 8 do mapa, pela metade ([`../arena/equipes/mapa-rodada-8.md`](../arena/equipes/mapa-rodada-8.md));
+  6. interface de espectador; depois dados (o trabalho real ao vivo) e história.
+- **Para gastar menos:** cada aviso de agente acorda este chat e custa caro. Dizer em todo pedido: "não termine a sua vez enquanto espera trabalho em segundo plano; espere com um comando só, em primeiro plano".
+- **Regra de máquina:** capturas uma por vez, por software, sem `--gpu`; só um time que abre navegador por vez.
+- **O servidor da pasta de trabalho cai junto com a sessão.** Subir de novo: `node scripts/mundo-dev.mjs` (porta 4173), em segundo plano.
+- O portão segue fechado. Nada público antes de o André ver.
+
+## Estado em 01/12/2026, 16h35
 
 - **A partida simulada está na tela** (`/arena.html`): a página abre com a partida de demonstração (cinco heróis, 7 min 12 s, Núcleo caindo de dia). Elenco: rodada 2 gravada em `6a582ac`, pré-voto 7,5. O André recebeu dois vídeos (15h40 e 16h32); o último é `/hd/home/obra/iaorg-apoio/fotos/arena/sim2/partida-simulada-v3-leve.mp4`.
 - **Rodando (se a sessão cair, disparar de novo com o mesmo pedido):** elenco, rodada 3 (Opus; [`../arena/equipes/elenco-rodada-3.md`](../arena/equipes/elenco-rodada-3.md)); vídeo esperado em `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/partida-simulada-v4-leve.mp4`: **mandar ao André quando sair**.
