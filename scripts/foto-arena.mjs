@@ -4,7 +4,9 @@
 //        [--largura=1600] [--altura=900] [--espera=3000] [--saida=foto.png] [--porta=4173] [--base=http://...]
 //        [--contar] [--js=código para rodar na página antes da foto] [--gpu (placa de vídeo de verdade, mede quadros/s)]
 //        [--placa=nvidia|intel (com --gpu: escolhe a placa num notebook com duas)] [--semlimite (com --gpu: sem
-//        o teto de 60 quadros/s da tela, para medir a folga de verdade)]
+//        o teto de 60 quadros/s da tela, para medir a folga de verdade)] [--clique=x,y (clica nesse pixel da tela antes
+//        da foto, como um dedo ou o mouse: serve para conferir o clique no minimapa; aceita "mini:u,v", com u e v de
+//        -1 a 1 dentro do minimapa)] [--minimapa (imprime o retângulo do minimapa na tela)]
 // Precisa de um servidor que sirva public/ (node scripts/mundo-dev.mjs 4173 serve). Sem --hora, a foto sai
 // com a hora do relógio (como a página). A conta de chamadas e triângulos inclui tudo o que o quadro
 // desenha: a passada de sombra (quando o quadro a refaz) e o pós-processamento.
@@ -81,6 +83,17 @@ try {
   await dormir(+op.espera || 3000);
   // --js=código: roda na página antes da foto (diagnóstico: desligar uma luz, esconder um grupo…)
   if (op.js) { const j = await s('Runtime.evaluate', { expression: op.js, returnByValue: true }); if (j.exceptionDetails) erros.push(`ERRO --js: ${j.exceptionDetails.text}`); else if (j.result?.value !== undefined) console.log(`--js: ${String(j.result.value).slice(0, 2000)}`); await dormir(+op.esperajs || 800); }
+  if (op.clique) {
+    let [cx, cy] = op.clique.replace('mini:', '').split(',').map(Number);
+    if (op.clique.startsWith('mini:')) {
+      const r = await s('Runtime.evaluate', { returnByValue: true, expression: "JSON.stringify(document.querySelector('.mini canvas').getBoundingClientRect())" });
+      const b = JSON.parse(r.result.value); cx = b.left + b.width * (0.5 + cx / 2); cy = b.top + b.height * (0.5 + cy / 2);
+    }
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, x: cx, y: cy, button: 'left', clickCount: 1 });
+    console.log(`clique em ${cx.toFixed(0)},${cy.toFixed(0)}`);
+    await dormir(+op.esperaclique || 1500);
+  }
+  if (op.minimapa) { const r = await s('Runtime.evaluate', { returnByValue: true, expression: "JSON.stringify(document.querySelector('.mini canvas').getBoundingClientRect())" }); console.log(`minimapa: ${r.result.value}`); }
   const info = await s('Runtime.evaluate', { returnByValue: true, expression: 'JSON.stringify(window.__arena?.info || {})' });
   if (op.contar) {
     const c = await s('Runtime.evaluate', { returnByValue: true, expression: 'window.__arena?.contar?.()' }); console.log(`triângulos por grupo (o que está visível): ${c.result.value}`);

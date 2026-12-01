@@ -135,6 +135,8 @@ export function criarCamera(canvas) {
     get distMax() { return distMax; },
     get distancia() { return distSuave; },
     get alvo() { return alvoSuave; },
+    /** Giro da vista em torno do eixo vertical (0 deitado; -45° no celular em pé): o minimapa gira junto. */
+    get giro() { return GIRO; },
     /** Vai para um ponto (minimapa, foto). zoom opcional: 1 = mapa inteiro. */
     irPara(x, z, zoom, imediato = false) {
       alvo.set(x, 0, z);

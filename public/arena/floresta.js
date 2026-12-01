@@ -37,6 +37,11 @@ const PROPRIAS = {
   tortaB: { geo: () => E.torta({ copa: '#5e5462', casca: '#33292f', sem: 34 }), longe: () => E.longeTorta('#584e5c', '#33292f'), alt: [3.6, 5.2], larg: 1.05, deles: true },
   guarda: { geo: () => E.guardaChuva({ copa: '#5c5258', sem: 37 }), longe: () => E.longeGuardaChuva('#564c54', '#352a30'), alt: [4.0, 5.4], larg: 1.0, deles: true },
   guardaB: { geo: () => E.guardaChuva({ copa: '#635d50', casca: '#3a3028', sem: 39 }), longe: () => E.longeGuardaChuva('#5d574a', '#3a3028'), alt: [3.4, 4.6], larg: 0.95, deles: true },
+  // Rodada 4: árvores meio-vivas nas duas margens do rio (copa verde-oliva gasta, galho à vista): a mata passa
+  // de um lado para o outro aos poucos, como o chão, em vez de trocar de uma vez na margem
+  meia: { geo: () => E.torta({ copa: '#6d7a48', casca: '#4a3a30', sem: 51 }), longe: () => E.longeTorta('#67734a', '#4a3a30'), alt: [4.4, 6.2], larg: 1.1 },
+  meiaB: { geo: () => E.guardaChuva({ copa: '#727d50', casca: '#45382e', sem: 53 }), longe: () => E.longeGuardaChuva('#6c7650', '#45382e'), alt: [3.8, 5.0], larg: 1.05 },
+  meiaC: { geo: () => E.copaRedonda({ copa: '#6b7c4a', casca: '#5a4636', bolas: 3, sem: 55 }), longe: () => E.longeRedonda('#667648'), alt: [4.6, 6.4], larg: 1.0 },
 };
 const TINTA_NOS = ['#ffffff', '#f2f5e8', '#e6ecd6', '#fff4e0', '#e2eadc', '#f6f0d8'];
 const TINTA_ELES = ['#ffffff', '#ece6ee', '#ddd4e0', '#f2e6e0'];
@@ -63,10 +68,14 @@ export async function criarFloresta({ campos, altura, pesado }) {
     const fora = Math.max(Math.abs(px), Math.abs(pz)) > R + 4;
     const dRota = amostrar(campos.dRota, px, pz), bRio = amostrar(campos.bordaRio, px, pz), dTr = amostrar(campos.dTrilha, px, pz), pl = amostrar(campos.mascPlato, px, pz);
     const bordaRasgada = (ruido(px * 0.35, pz * 0.35) - 0.5) * 2.2;
+    const ld = ladoDe(px, pz);
     if (dRota < LARG_ROTA / 2 + 3.6 + bordaRasgada) continue;
     if (bRio < 2.6 + bordaRasgada * 0.5) continue;
-    // a árvore começa no alto do barranco da trilha (não na encosta): a faixa de rocha do degrau fica à vista
-    if (dTr < 3.0 + bordaRasgada * 0.4) continue;
+    // a árvore começa no alto do barranco da trilha (não na encosta): a faixa de rocha do degrau fica à vista.
+    // Do lado deles a trilha é mais estreita (terreno.js) e a mata chega mais perto: as árvores fazem a parede
+    if (dTr < (ld > 4 ? 2.25 : 3.0) + bordaRasgada * 0.4) continue;
+    // miolo de um bloco de selva (longe de rota, trilha e rio): ali a mata deles fecha como a nossa
+    const miolo = !fora && dRota > LARG_ROTA / 2 + 8 && dTr > 4.2 && bRio > 10;
     const pav = amostrar(campos.pavimento, px, pz);
     if (pav > 0.08 || (pl > 0.2 && pl < 0.97)) continue; // nada na calçada nem na encosta do barranco
     if (pl >= 0.97 && r() < 0.6) continue;          // jardim da base: árvores esparsas
@@ -75,29 +84,35 @@ export async function criarFloresta({ campos, altura, pesado }) {
     if (!fora && amostrar(campos.inclinacao, px, pz) > 0.8) continue;
     const h = altura(px, pz);
     if (fora && (h > 16 || r() < 0.4)) continue; // moldura: mata subindo a encosta, rala no alto
-    if (!fora && fbm(px / 11 + 50, pz / 11) > 0.76 && dRota > 12) continue; // clareirinhas naturais
+    if (!fora && fbm(px / 11 + 50, pz / 11) > (ld > 0 && miolo ? 0.86 : 0.76) && dRota > 12) continue; // clareirinhas naturais
     const lado = ladoDe(px, pz) + (fbm(px / 10, pz / 10) - 0.5) * 14;
     // manchas de bosque: m1 escolhe entre pinheiral e mata de copas; m2 entre as duas copas redondas
     const m1 = fbm(px / 19 + 11, pz / 19 - 4), m2 = fbm(px / 9 - 30, pz / 9 + 8), t = r();
-    let esp;
-    if (lado < 0) {
+    let esp, lw = 1;
+    // faixa das margens: perto da água, dos dois lados, entram as árvores meio-vivas (mais perto, mais delas)
+    const margemViva = !fora && bRio < 14 && Math.abs(ld) < 24 ? (1 - bRio / 14) * (1 - Math.abs(ld) / 24) : 0;
+    if (margemViva > 0 && r() < 0.15 + 0.75 * margemViva) esp = lado < 0 ? (t < 0.4 ? 'meiaC' : t < 0.75 ? 'meia' : 'meiaB') : (t < 0.55 ? 'meia' : t < 0.85 ? 'meiaB' : 'meiaC');
+    else if (lado < 0) {
       const pinhal = m1 > 0.56 || (fora && h > 7);
       if (pinhal) esp = t < 0.82 ? 'pinheiro' : t < 0.92 ? 'carvalhoE' : 'alamo';
       else if (bRio < 9 && t < 0.45) esp = 'alamo';                     // álamos na beira da água
       else esp = t < 0.07 ? 'grande' : t < 0.15 ? 'alamo' : t < 0.2 ? 'pinheiro' : m2 > 0.5 ? 'carvalhoE' : 'carvalho';
     } else {
       // a mata deles é mais rala: no buraco fica um tronco caído ou um toco (terra gasta, não mata viva)
-      if (r() < 0.14) { if (!fora) (r() < 0.45 ? caidos : tocos).push({ x: px, z: pz, y: h, ry: r() * 6.3 }); continue; }
-      const morto = m1 > 0.6;
+      // Rodada 4: no miolo dos blocos a mata deles é parede (copa torta e guarda-chuva, larga, quase sem buraco);
+      // a terra gasta, as árvores mortas e os troncos caídos ficam na orla, junto das rotas e das trilhas
+      if (r() < (miolo ? 0.03 : 0.12)) { if (!fora) (r() < 0.45 ? caidos : tocos).push({ x: px, z: pz, y: h, ry: r() * 6.3 }); continue; }
+      const morto = m1 > (miolo ? 0.7 : 0.6);
       const torcida = m2 > 0.5 ? 'torta' : 'tortaB', chuva = m2 > 0.45 ? 'guarda' : 'guardaB';
       if (morto) esp = t < 0.28 ? 'seca' : t < 0.5 ? 'secaM' : t < 0.65 ? 'secaP' : t < 0.86 ? torcida : t < 0.97 ? chuva : 'pinhoM';
+      else if (miolo) { esp = t < 0.5 ? torcida : t < 0.82 ? chuva : t < 0.9 ? 'secaM' : t < 0.96 ? 'pinhoM' : 'seca'; lw = 1.3 + r() * 0.2; }
       else esp = t < 0.41 ? torcida : t < 0.61 ? chuva : t < 0.75 ? 'secaM' : t < 0.85 ? 'secaP' : t < 0.94 ? 'seca' : t < 0.985 ? 'pinhoM' : 'pinho';
     }
     // a primeira fileira de cada rota é mais baixa (não tapa as tropas quando a câmera inclina)
     const beira = dRota < LARG_ROTA / 2 + 6.5 ? 0.8 : 1;
     const def = MODELOS[esp] || PROPRIAS[esp], [a0, a1] = def.alt;
     const tintas = def.tinta || (def.deles ? TINTA_ELES : TINTA_NOS);
-    lista[esp].push({ x: px, z: pz, h: (a0 + (a1 - a0) * r()) * beira, ry: r() * Math.PI * 2, y: h, fora, cor: fora ? (lado < 0 ? '#9aa690' : '#8a8090') : tintas[Math.floor(r() * tintas.length)] });
+    lista[esp].push({ x: px, z: pz, h: (a0 + (a1 - a0) * r()) * beira, lw, ry: r() * Math.PI * 2, y: h, fora, cor: fora ? (lado < 0 ? '#9aa690' : '#8a8090') : tintas[Math.floor(r() * tintas.length)] });
     arvores.push([px, pz, lado < 0 ? 0 : 1]);
   }
 
@@ -110,7 +125,7 @@ export async function criarFloresta({ campos, altura, pesado }) {
       const ps = await pecas(def.arq);
       const caixa = medir(ps), H = caixa.max.y - caixa.min.y;
       const recolor = (m) => (def.mat === 'brasa' ? materialBrasa(m) : def.mat === 'seca' ? materialSeca(m) : m);
-      const inst = itens.map((it) => { const s = it.h / H; return { x: it.x, y: it.y - 0.2 * s, z: it.z, ry: it.ry, s, sx: s * sx, sz: s * sx, sy: s * (0.9 + ((it.x * 7.3 + it.z * 3.1) % 1 + 1) % 1 * 0.2), cor: it.cor }; });
+      const inst = itens.map((it) => { const s = it.h / H; return { x: it.x, y: it.y - 0.2 * s, z: it.z, ry: it.ry, s, sx: s * sx * it.lw, sz: s * sx * it.lw, sy: s * (0.9 + ((it.x * 7.3 + it.z * 3.1) % 1 + 1) % 1 * 0.2), cor: it.cor }; });
       // silhueta de longe com a cor média do próprio modelo (sem salto de cor ao afastar)
       const cm = coresDoModelo(ps, recolor);
       const seca = k.startsWith('seca'), cone = k.startsWith('pinh');
@@ -120,7 +135,7 @@ export async function criarFloresta({ campos, altura, pesado }) {
       g.add(instanciar(ps, inst, { nome: k, blocos: pesado ? 0 : BLOCO, material: (m) => comVento(recolor(m), H, def.deles ? 0.5 : 1), longe: [{ geo: geoL, mat: matLonge }], itensLonge: instL, sombraLonge: true }));
     } else {
       const geo = def.geo(), geoL = def.longe();
-      const inst = itens.map((it) => ({ x: it.x, y: it.y - 0.15, z: it.z, ry: it.ry, s: it.h, sx: it.h * sx * (0.92 + r() * 0.16), sz: it.h * sx * (0.92 + r() * 0.16), sy: it.h, cor: it.cor }));
+      const inst = itens.map((it) => ({ x: it.x, y: it.y - 0.15, z: it.z, ry: it.ry, s: it.h, sx: it.h * sx * it.lw * (0.92 + r() * 0.16), sz: it.h * sx * it.lw * (0.92 + r() * 0.16), sy: it.h, cor: it.cor }));
       const grp = instanciar([{ geo, mat: matPerto }], inst, { nome: k, blocos: pesado ? 0 : BLOCO, material: (m) => comVento(m, 1, def.deles ? 0.5 : 1), longe: [{ geo: geoL, mat: matLonge }], sombraLonge: true });
       g.add(grp);
     }

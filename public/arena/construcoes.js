@@ -6,7 +6,7 @@
 // atlas recolorido (gastas, roxo e brasa). O que é nosso de verdade (fonte, cristal do Núcleo, anel de
 // runas) é feito por código, porque é onde mora o brilho com significado.
 import * as THREE from 'three';
-import { R, ALTO, AGUA, LARG_ROTA, TORRES, QUARTEIS, NUCLEO, FONTE, COVAS, ACAMPAMENTOS, RUINAS, PONTES, PEDRAS, VAUS, ROTAS, naCurva, plato, S1, ladoDe } from './planta.js';
+import { ESCALA_QUARTEL, R, ALTO, AGUA, LARG_ROTA, TORRES, QUARTEIS, NUCLEO, FONTE, COVAS, ACAMPAMENTOS, RUINAS, PONTES, PEDRAS, VAUS, ROTAS, naCurva, plato, S1, ladoDe } from './planta.js';
 import { amostrar } from './terreno.js';
 import { semente } from './ruido.js';
 import { pecas, instanciar, materialDeles, medir } from './modelos.js';
@@ -55,6 +55,124 @@ function lajesDaCova() {
   return texCova;
 }
 
+// ---------- geometria por código: caixas e telhados com cor por vértice (quartel, pavilhão, canteiros) ----------
+// Rodada 4: o quartel pronto (castelinho de telhado verde) se confundia com o Núcleo. O quartel agora é feito
+// aqui: um salão baixo e comprido, de telhado de duas águas, com um pátio murado e o portão virado para a rota.
+function pintar(g, cor) {
+  const n = g.attributes.position.count, c = new THREE.Color(cor), a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+function caixa(w, h, d, x, y, z, cor, ry = 0) {
+  const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+  if (ry) g.rotateY(ry);
+  g.translate(x, y, z);
+  return pintar(g, cor);
+}
+function cilindro(rt, rb, h, lados, x, y, z, cor, rx = 0) {
+  const g = new THREE.CylinderGeometry(rt, rb, h, lados).toNonIndexed();
+  if (rx) g.rotateX(rx);
+  g.translate(x, y, z);
+  return pintar(g, cor);
+}
+/** Telhado de duas águas: cumeeira ao longo de x, beirais em ±(D/2 + beiral). Cada água em quatro faixas de
+ * tom alternado (fiadas de telha ou palha), para o telhado não ler como chapa lisa de cima. */
+function telhado(L, D, H, y0, beiral, cor, corOitao) {
+  const x0 = -L / 2 - beiral, x1 = L / 2 + beiral, z0 = D / 2 + beiral, y1 = y0 + H, ye = y0 - beiral * H / (D / 2);
+  const v = [], cs = [], base = new THREE.Color(cor), cc = new THREE.Color();
+  for (const sz of [1, -1]) for (let k = 0; k < 4; k++) {
+    const a = k / 4, b = (k + 1) / 4, za = z0 * (1 - a) * sz, zb = z0 * (1 - b) * sz, ya = ye + (y1 - ye) * a, yb = ye + (y1 - ye) * b;
+    const q = sz > 0 ? [x0, ya, za, x1, ya, za, x1, yb, zb, x0, ya, za, x1, yb, zb, x0, yb, zb] : [x1, ya, za, x0, ya, za, x0, yb, zb, x1, ya, za, x0, yb, zb, x1, yb, zb];
+    v.push(...q);
+    cc.copy(base).multiplyScalar(k % 2 ? 0.86 : 1.02);
+    for (let i = 0; i < 6; i++) cs.push(cc.r, cc.g, cc.b);
+  }
+  const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); t.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3));
+  const xo = L / 2 + 0.02, o = [xo, y0, D / 2, xo, y0, -D / 2, xo, y1, 0, -xo, y0, -D / 2, -xo, y0, D / 2, -xo, y1, 0];
+  const og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); pintar(og, corOitao);
+  return [t, og];
+}
+function juntarGeo(partes) {
+  let n = 0; for (const p of partes) n += p.attributes.position.count;
+  const pos = new Float32Array(n * 3), cor = new Float32Array(n * 3); let k = 0;
+  for (const p of partes) { pos.set(p.attributes.position.array, k * 3); cor.set(p.attributes.color.array, k * 3); k += p.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  g.computeVertexNormals(); g.computeBoundingSphere();
+  return g;
+}
+const CORES_QUARTEL = {
+  nos: { pedra: '#e4dccb', pedraE: '#b5ab95', madeira: '#7a5a3c', telhado: '#c8923a', oitao: '#9a6a34', porta: '#4a3424', destaque: '#ffd27a', palha: '#d9c48a' },
+  eles: { pedra: '#5f5768', pedraE: '#3e3846', madeira: '#2e252b', telhado: '#46384f', oitao: '#33283a', porta: '#1b1418', destaque: '#ff6a3d', palha: '#6a5a50' },
+};
+/** Quartel de espada: salão comprido e pátio murado na frente, portão virado para a rota (+z local). */
+function geoQuartel(c) {
+  const L = 7.2, D = 3.6, P = [];
+  P.push(caixa(L + 0.7, 0.45, D + 0.7, 0, 0.22, 0, c.pedraE));             // embasamento
+  P.push(caixa(L, 2.3, D, 0, 0.45 + 1.15, 0, c.pedra));                    // paredes
+  P.push(caixa(L + 0.06, 0.22, D + 0.06, 0, 2.72, 0, c.madeira));          // viga de cinta
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(caixa(0.32, 2.3, 0.32, sx * L / 2, 1.6, sz * D / 2, c.madeira));
+  for (const x of [-1.9, 1.9]) P.push(caixa(0.26, 2.3, 0.1, x, 1.6, D / 2 + 0.03, c.madeira)); // esteios da fachada
+  P.push(...telhado(L, D, 1.85, 2.83, 0.45, c.telhado, c.oitao));
+  P.push(caixa(L + 1.1, 0.2, 0.22, 0, 2.83 + 1.85, 0, c.madeira));          // cumeeira
+  P.push(caixa(1.6, 1.75, 0.12, 0, 0.45 + 0.88, D / 2 + 0.05, c.porta));   // porta larga
+  for (const x of [-2.75, 2.75]) P.push(caixa(0.6, 0.6, 0.1, x, 1.95, D / 2 + 0.05, c.porta));
+  // pátio: mureta baixa dos lados e na frente, com o portão de pedra no meio (é por ele que a onda sai)
+  const zF = D / 2 + 2.8;
+  for (const sx of [-1, 1]) {
+    P.push(caixa(0.45, 1.0, 2.8, sx * (L / 2 - 0.3), 0.5, D / 2 + 1.4, c.pedraE));
+    P.push(caixa(L / 2 - 2.0, 1.0, 0.45, sx * (L / 4 + 0.85), 0.5, zF, c.pedraE));
+    P.push(caixa(0.75, 2.7, 0.75, sx * 1.55, 1.35, zF, c.pedra));          // pilares do portão
+    P.push(caixa(0.9, 0.25, 0.9, sx * 1.55, 2.8, zF, c.pedraE));
+  }
+  P.push(caixa(3.9, 0.45, 0.85, 0, 2.6, zF, c.pedraE));                    // verga do portão
+  // mastro com flâmula na ponta do telhado
+  P.push(caixa(0.12, 2.4, 0.12, L / 2 - 0.4, 4.7, 0, c.madeira));
+  P.push(caixa(0.06, 0.7, 1.3, L / 2 - 0.4, 5.55, 0.66, c.destaque));
+  return juntarGeo(P);
+}
+/** Quartel de arco: telheiro aberto com uma sala na ponta, alvos de palha no pátio e cerca baixa. */
+function geoArqueiros(c) {
+  const L = 6.4, D = 3.2, P = [];
+  P.push(caixa(L + 0.6, 0.35, D + 0.6, 0, 0.17, 0, c.pedraE));
+  P.push(caixa(2.6, 2.2, D, -L / 2 + 1.3, 0.35 + 1.1, 0, c.pedra));        // sala fechada na ponta
+  P.push(caixa(1.0, 1.5, 0.12, -L / 2 + 1.3, 1.1, D / 2 + 0.05, c.porta));
+  for (const x of [-0.4, 1.3, 2.95]) for (const sz of [-1, 1]) P.push(caixa(0.28, 2.2, 0.28, x, 1.45, sz * (D / 2 - 0.1), c.madeira));
+  P.push(caixa(L - 2.6, 0.2, D + 0.05, 1.3, 2.62, 0, c.madeira));
+  P.push(...telhado(L, D, 1.5, 2.72, 0.4, c.telhado, c.oitao));
+  P.push(caixa(L + 0.9, 0.18, 0.2, 0, 2.72 + 1.5, 0, c.madeira));
+  // feixes de flechas encostados na sala
+  for (const x of [0.2, 0.8]) P.push(cilindro(0.22, 0.22, 1.1, 6, x, 0.9, -D / 2 + 0.5, c.palha));
+  // alvos de palha no pátio, virados para o telheiro
+  for (const x of [-1.9, 0.5, 2.6]) {
+    P.push(caixa(0.12, 1.5, 0.12, x - 0.45, 0.75, D / 2 + 2.3, c.madeira), caixa(0.12, 1.5, 0.12, x + 0.45, 0.75, D / 2 + 2.3, c.madeira));
+    P.push(cilindro(0.62, 0.62, 0.22, 10, x, 1.45, D / 2 + 2.3, c.palha, Math.PI / 2));
+    P.push(cilindro(0.3, 0.3, 0.06, 8, x, 1.45, D / 2 + 2.44, c.destaque, Math.PI / 2));
+  }
+  // cerca baixa do pátio, aberta no meio para a rota
+  for (const sx of [-1, 1]) {
+    P.push(caixa(0.18, 0.8, 3.4, sx * (L / 2 + 0.2), 0.4, D / 2 + 1.7, c.madeira));
+    P.push(caixa(L / 2 - 1.4, 0.18, 0.14, sx * (L / 4 + 0.75), 0.75, D / 2 + 3.4, c.madeira));
+    P.push(caixa(0.22, 1.4, 0.22, sx * 1.4, 0.7, D / 2 + 3.4, c.madeira));
+  }
+  P.push(caixa(0.12, 2.1, 0.12, L / 2 - 0.3, 4.1, 0, c.madeira));
+  P.push(caixa(0.06, 0.6, 1.1, L / 2 - 0.3, 4.85, 0.56, c.destaque));
+  return juntarGeo(P);
+}
+/** Pavilhão de pedra da nossa cova: degraus, quatro colunas e um teto de laje (no lugar da cripta assombrada). */
+function geoPavilhao() {
+  const P = [], claro = '#e8e1cf', medio = '#cfc6b0', ouro = '#d9b25a';
+  P.push(caixa(6.6, 0.3, 6.6, 0, 0.15, 0, medio), caixa(5.8, 0.3, 5.8, 0, 0.45, 0, claro));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    P.push(cilindro(0.38, 0.45, 3.2, 8, sx * 2.25, 0.6 + 1.6, sz * 2.25, claro));
+    P.push(caixa(0.95, 0.25, 0.95, sx * 2.25, 3.9, sz * 2.25, medio));
+  }
+  P.push(caixa(6.2, 0.45, 6.2, 0, 4.25, 0, claro), caixa(5.2, 0.4, 5.2, 0, 4.67, 0, medio), caixa(3.6, 0.35, 3.6, 0, 5.04, 0, claro));
+  P.push(caixa(6.25, 0.12, 6.25, 0, 4.06, 0, ouro));
+  P.push(caixa(1.4, 1.0, 0.9, 0, 1.1, 0, medio), caixa(1.6, 0.14, 1.1, 0, 1.66, 0, ouro)); // altar
+  return juntarGeo(P);
+}
+
 const o3rTmp = new THREE.Object3D();
 export async function criarConstrucoes({ campos, altura, pesado }) {
   const g = new THREE.Group(); g.name = 'construcoes';
@@ -63,6 +181,8 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   const S = ESCALA_PREDIO;
   const animados = []; // coisas que giram ou pulsam (cristais, anéis, chamas)
   const luzes = [];   // pontos de luz noturna: { pos: Vector3, cor, tam }
+  const ceu = { noite: 0 }; // atualizado a cada quadro (main.js): o brilho de alguns objetos muda com a noite
+  let apagarLuz = () => {}; // main.js liga isto aos brilhos (luz.js): a torre que cai apaga o seu farol
 
   // ---------- torres ----------
   const [baseV, torreAV, torreBV, catV, baseR, torreAR, torreBR, catR] = await Promise.all([
@@ -88,8 +208,43 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   for (const lado of ['nos', 'eles']) {
     const m = lado === 'eles' ? materialDeles : undefined, L = itensTorre[lado];
     const pc = lado === 'nos' ? { base: baseV, A: torreAV, B: torreBV, cat: catV } : { base: baseR, A: torreAR, B: torreBR, cat: catR };
-    for (const k of ['base', 'A', 'B', 'cat']) { const grp = instanciar(pc[k], L[k], { material: m, nome: `torre-${lado}-${k}` }); g.add(grp); malhasTorre[`${lado}-${k}`] = { grupo: grp, itens: L[k] }; }
+    // Rodada 4: blocos de 30 (antes 66): de perto a câmera desenhava torres que nem estavam na tela
+    for (const k of ['base', 'A', 'B', 'cat']) { const grp = instanciar(pc[k], L[k], { material: m, nome: `torre-${lado}-${k}`, blocos: 30 }); g.add(grp); malhasTorre[`${lado}-${k}`] = { grupo: grp, itens: L[k] }; }
   }
+
+  // ---------- disco do time e farol no topo de cada torre ----------
+  // Rodada 4: a ¼ do mapa as nossas torres (verde sobre verde) sumiam e as deles viravam um pixel; à noite
+  // sumiam as duas. Cada torre ganha um disco no chão na cor do time (anel claro com contorno escuro) e um
+  // cristal aceso no topo, com um brilho que de dia é discreto e à noite marca onde cada torre está.
+  const COR_TIME = { nos: '#ffc93c', eles: '#ff3a5c' };
+  const discoTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), m = 64;
+    x.fillStyle = 'rgba(255,255,255,0.30)'; x.beginPath(); x.arc(m, m, 52, 0, 7); x.fill();
+    x.lineWidth = 13; x.strokeStyle = 'rgba(20,14,10,0.55)'; x.beginPath(); x.arc(m, m, 56, 0, 7); x.stroke();
+    x.lineWidth = 8; x.strokeStyle = 'rgba(255,255,255,1)'; x.beginPath(); x.arc(m, m, 52, 0, 7); x.stroke();
+    // quatro marcas na borda (lê como peça do jogo, não como mancha)
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; x.fillStyle = '#fff'; x.beginPath(); x.arc(m + Math.cos(a) * 52, m + Math.sin(a) * 52, 7, 0, 7); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const discoGeo = new THREE.PlaneGeometry(1, 1); discoGeo.rotateX(-Math.PI / 2);
+  const faroGeo = new THREE.OctahedronGeometry(0.5, 0); faroGeo.scale(1, 1.8, 1);
+  const discoTorre = {}, faroTorre = {}, matDisco = {};
+  for (const lado of ['nos', 'eles']) {
+    const ts = torres.filter((t) => t.lado === lado);
+    matDisco[lado] = new THREE.MeshBasicMaterial({ map: discoTex, color: COR_TIME[lado], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, toneMapped: false });
+    const d = new THREE.InstancedMesh(discoGeo, matDisco[lado], ts.length), f = new THREE.InstancedMesh(faroGeo, new THREE.MeshBasicMaterial({ color: COR_TIME[lado], toneMapped: false }), ts.length);
+    ts.forEach((t, i) => {
+      o3rTmp.position.set(t.pos[0], t.y + 0.06, t.pos[1]); o3rTmp.rotation.set(0, 0, 0); o3rTmp.scale.setScalar(t.tier === 4 ? 8.0 : 8.4); o3rTmp.updateMatrix(); d.setMatrixAt(i, o3rTmp.matrix);
+      o3rTmp.position.set(t.topo.x, t.topo.y + 1.1, t.topo.z); o3rTmp.scale.setScalar(1); o3rTmp.updateMatrix(); f.setMatrixAt(i, o3rTmp.matrix);
+      t.iTime = i;
+      t.iLuz = luzes.length;
+      luzes.push({ pos: new THREE.Vector3(t.topo.x, t.topo.y + 1.1, t.topo.z), cor: COR_TIME[lado], tam: 3.0, noite: false, chao: t.y + 0.12, poca: 0.7 });
+    });
+    for (const m of [d, f]) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
+    d.name = `disco-${lado}`; f.name = `farol-${lado}`; d.renderOrder = 1;
+    g.add(d, f); discoTorre[lado] = d; faroTorre[lado] = f;
+  }
+  animados.push((t) => { const k = 1 - 0.3 * ceu.noite; for (const l of ['nos', 'eles']) matDisco[l].color.set(COR_TIME[l]).multiplyScalar(k); });
 
   // ---------- ruínas das torres que caem ----------
   // Cada torre já nasce com a sua ruína pronta e escondida (entulho e chão queimado em instâncias, escala zero).
@@ -98,33 +253,50 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // a ruína é feita por código: o anel de pedra quebrado do pé da torre (topo serrilhado) e blocos caídos em
   // volta, na pedra de cada lado, mais o chão queimado. Cada torre tem a sua, escondida até a queda.
   const ruinaDe = new Map(), itQueimado = [];
-  const pedraRuina = { nos: new THREE.MeshStandardMaterial({ color: '#cfc7b4', roughness: 0.95, flatShading: true }), eles: new THREE.MeshStandardMaterial({ color: '#5f566b', roughness: 0.95, flatShading: true }) };
+  const matBrasaRuina = new THREE.MeshBasicMaterial({ color: '#ff7a2a', toneMapped: false });
+  // (rodada 4: do lado deles o entulho é de cinza clara: pedra escura sobre chão escuro sumia no mapa inteiro)
+  const pedraRuina = { nos: new THREE.MeshStandardMaterial({ color: '#b8ae9a', roughness: 0.95, flatShading: true }), eles: new THREE.MeshStandardMaterial({ color: '#a69aa4', roughness: 0.95, flatShading: true }) };
   for (const t of torres) {
     const grupo = new THREE.Group(); grupo.visible = false; grupo.name = 'ruina';
     const anel = new THREE.CylinderGeometry(2.05, 2.4, 2, 9, 1, true), pa = anel.attributes.position;
-    for (let i = 0; i < pa.count; i++) if (pa.getY(i) > 0) pa.setY(i, -1 + 0.6 + r() * 2.3); // topo quebrado em alturas diferentes
+    for (let i = 0; i < pa.count; i++) if (pa.getY(i) > 0) pa.setY(i, -1 + 0.8 + r() * 3.0); // topo quebrado em alturas diferentes
     anel.computeVertexNormals(); anel.translate(0, 1, 0);
     const m = new THREE.Mesh(anel, pedraRuina[t.lado]); m.material.side = THREE.DoubleSide; m.castShadow = true; m.receiveShadow = true; grupo.add(m);
-    const blocos = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pedraRuina[t.lado], 12);
-    for (let k = 0; k < 12; k++) {
-      const a = r() * 6.3, d = k < 4 ? 0.6 + r() * 0.9 : 2.2 + r() * 2.2, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      const sx = 0.55 + r() * 0.5, sy = 0.4 + r() * 0.35;
+    // Rodada 4: entulho maior e mais espalhado, para a ruína ler no mapa inteiro (o júri não via as 5 caídas)
+    const blocos = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pedraRuina[t.lado], 18);
+    for (let k = 0; k < 18; k++) {
+      const a = r() * 6.3, d = k < 5 ? 0.6 + r() * 0.9 : 2.4 + r() * 3.4, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const sx = 0.8 + r() * 0.75, sy = 0.55 + r() * 0.5;
       o3rTmp.position.set(x, alt(t.pos[0] + x, t.pos[1] + z) - t.y + sy * 0.3 + (k < 4 ? 0.4 : 0), z); o3rTmp.rotation.set(r() * 0.6, r() * 6.3, r() * 0.6); o3rTmp.scale.set(sx, sy, sx * (0.8 + r() * 0.5)); o3rTmp.updateMatrix();
       blocos.setMatrixAt(k, o3rTmp.matrix);
     }
     blocos.instanceMatrix.needsUpdate = true; blocos.castShadow = true; blocos.receiveShadow = true; blocos.computeBoundingSphere(); grupo.add(blocos);
+    // brasas no entulho: pontos acesos que de longe dizem "aqui caiu uma torre"
+    const brasas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.28, 0), matBrasaRuina, 9);
+    for (let k = 0; k < 9; k++) { const a = r() * 6.3, d = 0.8 + r() * 3.2, x = Math.cos(a) * d, z = Math.sin(a) * d; brasas.setMatrixAt(k, new THREE.Matrix4().makeTranslation(x, alt(t.pos[0] + x, t.pos[1] + z) - t.y + 0.25, z)); }
+    brasas.instanceMatrix.needsUpdate = true; brasas.computeBoundingSphere(); grupo.add(brasas);
     grupo.position.set(t.pos[0], t.y - 0.1, t.pos[1]);
     g.add(grupo);
     ruinaDe.set(t.id, { grupo, queimado: itQueimado.length });
-    itQueimado.push({ x: t.pos[0], y: t.y + 0.07, z: t.pos[1], ry: r() * 6.3, s: 9 + r() * 2 });
+    itQueimado.push({ x: t.pos[0], y: t.y + 0.07, z: t.pos[1], ry: r() * 6.3, s: 19 + r() * 3, cor: t.lado === 'nos' ? '#ffffff' : '#ffffff', lado: t.lado });
   }
+  // do lado deles a mancha é um anel de cinza clara em volta do centro queimado (preto sobre chão escuro sumia)
+  const cinzaTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(12,10,10,0.95)'); gr.addColorStop(0.28, 'rgba(30,24,22,0.9)'); gr.addColorStop(0.42, 'rgba(205,195,200,0.92)'); gr.addColorStop(0.7, 'rgba(180,170,176,0.6)'); gr.addColorStop(1, 'rgba(160,150,156,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  })();
   const queimadoTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(20,16,14,0.8)'); gr.addColorStop(0.55, 'rgba(30,24,20,0.5)'); gr.addColorStop(1, 'rgba(30,24,20,0)');
+    gr.addColorStop(0, 'rgba(14,11,10,0.95)'); gr.addColorStop(0.5, 'rgba(22,17,14,0.8)'); gr.addColorStop(0.8, 'rgba(30,24,20,0.35)'); gr.addColorStop(1, 'rgba(30,24,20,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   })();
   const discoG = new THREE.PlaneGeometry(1, 1); discoG.rotateX(-Math.PI / 2);
-  const grpQueimado = instanciar([{ geo: discoG, mat: new THREE.MeshBasicMaterial({ map: queimadoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }) }], itQueimado, { sombra: false, nome: 'queimado' });
+  // um disco por torre, com as duas texturas: cada torre mostra só a do seu lado (a outra fica com escala zero)
+  const itQN = itQueimado.map((q) => (q.lado === 'nos' ? q : { ...q, s: 0 })), itQE = itQueimado.map((q) => (q.lado === 'eles' ? q : { ...q, s: 0 }));
+  const matQ = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const grpQueimado = new THREE.Group(); grpQueimado.name = 'queimado';
+  for (const m of [...instanciar([{ geo: discoG, mat: matQ(queimadoTex) }], itQN, { sombra: false }).children, ...instanciar([{ geo: discoG, mat: matQ(cinzaTex) }], itQE, { sombra: false }).children]) grpQueimado.add(m);
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), mtx = new THREE.Matrix4(), o3r = new THREE.Object3D();
   const guardar = (grp) => grp.children.map((m) => Float32Array.from(m.instanceMatrix.array));
   const origQueimado = guardar(grpQueimado);
@@ -148,6 +320,9 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const rd = ruinaDe.get(id);
     rd.grupo.visible = true;
     restaurar(grpQueimado, origQueimado, rd.queimado);
+    // o disco do time e o farol saem com a torre
+    for (const m of [discoTorre[t.lado], faroTorre[t.lado]]) { m.setMatrixAt(t.iTime, ZERO); m.instanceMatrix.needsUpdate = true; }
+    apagarLuz(t.iLuz);
   }
   animados.push((t, estado) => {
     if (!estado) return;
@@ -160,13 +335,18 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   });
 
   // ---------- quartéis ----------
-  const [quartelV, quartelR, arcoV, arcoR] = await Promise.all(['barracks_green', 'barracks_red', 'archeryrange_green', 'archeryrange_red'].map((n) => pecas(`medieval/building_${n}.gltf`)));
+  // Rodada 4: feitos por código (geoQuartel, geoArqueiros): baixos e compridos, telhado de duas águas em palha
+  // dourada do nosso lado e ardósia do lado deles, pátio murado com o portão virado para a rota
+  const matPredio = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+  const itQuartel = { nos: [], eles: [] }, itArco = { nos: [], eles: [] };
   for (const lado of ['nos', 'eles']) {
-    const qs = QUARTEIS.filter((q) => q.lado === lado), m = lado === 'eles' ? materialDeles : undefined;
-    const it1 = qs.map((q) => ({ x: q.pos[0], y: alt(q.pos[0], q.pos[1]) - 0.15, z: q.pos[1], ry: Math.atan2(q.saida[0] - q.pos[0], q.saida[1] - q.pos[1]), s: S * 1.25 }));
-    const it2 = qs.map((q) => ({ x: q.pos2[0], y: alt(q.pos2[0], q.pos2[1]) - 0.15, z: q.pos2[1], ry: Math.atan2(q.saida[0] - q.pos2[0], q.saida[1] - q.pos2[1]), s: S * 1.15 }));
-    g.add(instanciar(lado === 'nos' ? quartelV : quartelR, it1, { material: m, nome: `quartel-${lado}` }));
-    g.add(instanciar(lado === 'nos' ? arcoV : arcoR, it2, { material: m, nome: `arqueiros-${lado}` }));
+    const qs = QUARTEIS.filter((q) => q.lado === lado);
+    for (const q of qs) {
+      itQuartel[lado].push({ x: q.pos[0], y: alt(q.pos[0], q.pos[1]) - 0.15, z: q.pos[1], ry: Math.atan2((q.frente || q.saida)[0] - q.pos[0], (q.frente || q.saida)[1] - q.pos[1]), s: ESCALA_QUARTEL[q.rota] });
+      itArco[lado].push({ x: q.pos2[0], y: alt(q.pos2[0], q.pos2[1]) - 0.15, z: q.pos2[1], ry: Math.atan2((q.frente2 || q.saida)[0] - q.pos2[0], (q.frente2 || q.saida)[1] - q.pos2[1]), s: ESCALA_QUARTEL[q.rota] });
+    }
+    g.add(instanciar([{ geo: geoQuartel(CORES_QUARTEL[lado]), mat: matPredio }], itQuartel[lado], { nome: `quartel-${lado}` }));
+    g.add(instanciar([{ geo: geoArqueiros(CORES_QUARTEL[lado]), mat: matPredio }], itArco[lado], { nome: `arqueiros-${lado}` }));
   }
 
   // ---------- Núcleos: castelo + cristal + anel de runas ----------
@@ -176,23 +356,31 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const [x, z] = NUCLEO[lado], y = alt(x, z), sc = S * 1.45;
     const ry = lado === 'nos' ? Math.PI * 0.75 : -Math.PI * 0.25;
     g.add(instanciar(lado === 'nos' ? casteloV : casteloR, [{ x, y: y - 0.2, z, ry, s: sc }], { material: lado === 'eles' ? materialDeles : undefined, nome: `nucleo-${lado}` }));
-    const topoY = y + 3.98 * sc;
+    // Rodada 4: o cristal assenta no alto da torre mais alta do castelo (a ponta medida no próprio modelo); antes
+    // flutuava longe do castelo e, de dia, de perto, era um losango pálido e borrado
+    let topo = null;
+    for (const pc of (lado === 'nos' ? casteloV : casteloR)) { const pa = pc.geo.attributes.position; for (let i = 0; i < pa.count; i++) if (!topo || pa.getY(i) > topo.y) topo = new THREE.Vector3(pa.getX(i), pa.getY(i), pa.getZ(i)); }
+    const ponta = topo.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ry).multiplyScalar(sc).add(new THREE.Vector3(x, y - 0.2, z));
+    const topoY = ponta.y - 1.7; // o cristal (centro em topoY + 3.2) fica com a base logo acima da ponta
     const cor = lado === 'nos' ? COR.nos : COR.eles;
     // plataforma de pedra em volta, com degraus
     const pedraMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#d8cfb8' : '#4c4452', roughness: 0.92, flatShading: true });
     for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(9.5 - k * 1.3, 10 - k * 1.3, 0.45, 10), pedraMat); m.position.set(x, y + 0.1 + k * 0.42, z); m.receiveShadow = true; m.castShadow = true; g.add(m); }
-    const cristalMat = new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.75, roughness: 0.3, flatShading: true });
-    const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), cristalMat); cristal.scale.y = 1.9; cristal.position.set(x, topoY + 3.2, z); g.add(cristal);
-    const anelMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.7, toneMapped: false });
+    // cristal saturado e facetado (ouro âmbar do nosso lado, ametista do lado deles), não um losango pálido
+    const cristalMat = new THREE.MeshStandardMaterial({ color: lado === 'nos' ? '#f0a81c' : '#a83cf0', emissive: lado === 'nos' ? '#b86a00' : '#6a14c0', emissiveIntensity: 0.5, roughness: 0.22, metalness: 0.15, flatShading: true });
+    const cx0 = ponta.x, cz0 = ponta.z;
+    const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), cristalMat); cristal.scale.y = 1.75; cristal.position.set(cx0, topoY + 3.2, cz0); g.add(cristal);
+    const anelMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.85, toneMapped: false });
     const anelChaoMat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.32, toneMapped: false, depthWrite: false });
-    const anel = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.12, 6, 48), anelMat); anel.rotation.x = Math.PI / 2; anel.position.set(x, topoY + 3.2, z); g.add(anel);
+    const anel = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.1, 6, 40), anelMat); anel.rotation.x = Math.PI / 2; anel.position.set(cx0, topoY + 2.2, cz0); g.add(anel);
     const anel2 = new THREE.Mesh(new THREE.TorusGeometry(10.4, 0.1, 3, 64), anelChaoMat); anel2.rotation.x = Math.PI / 2; anel2.position.set(x, y + 1.42, z); g.add(anel2);
     // runas no chão: oito pedras acesas na borda da plataforma
     for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const pm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.8), cristalMat); pm.position.set(x + Math.cos(a) * 7.6, y + 1.32, z + Math.sin(a) * 7.6); pm.rotation.y = -a; g.add(pm); }
-    const halo = brilho(cor, 6.5, 0.4); halo.position.set(x, topoY + 3.2, z); g.add(halo);
-    animados.push((t) => { cristal.rotation.y = t * 0.6; cristal.position.y = topoY + 3.2 + Math.sin(t * 1.3) * 0.35; anel.rotation.z = t * 0.4; anel.position.y = cristal.position.y; halo.position.y = cristal.position.y; halo.material.opacity = 0.32 + Math.sin(t * 2) * 0.08; });
-    nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(x, topoY + 3.2, z), cristalMat, anelMat };
-    luzes.push({ pos: new THREE.Vector3(x, topoY + 3.2, z), cor, tam: 7, chao: y + 1.45 });
+    const halo = brilho(cor, 5.2, 0.4); halo.position.set(cx0, topoY + 3.2, cz0); g.add(halo);
+    // o cristal gira devagar sem sair do lugar; o halo é quase nada de dia e acende à noite
+    animados.push((t) => { cristal.rotation.y = t * 0.6; cristal.position.y = topoY + 3.2 + Math.sin(t * 1.3) * 0.12; anel.rotation.z = t * 0.4; anel.position.y = topoY + 2.2 + Math.sin(t * 1.3) * 0.12; halo.position.y = cristal.position.y; halo.material.opacity = (0.06 + 0.3 * ceu.noite) + Math.sin(t * 2) * 0.03; cristalMat.emissiveIntensity = 0.45 + 0.6 * ceu.noite; });
+    nucleos[lado] = { pos: new THREE.Vector3(x, y, z), topo: new THREE.Vector3(cx0, topoY + 3.2, cz0), cristalMat, anelMat };
+    luzes.push({ pos: new THREE.Vector3(cx0, topoY + 3.2, cz0), cor, tam: 6, chao: y + 1.45, noite: true });
   }
 
   // ---------- fontes ----------
@@ -209,15 +397,16 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       transparent: true,
       uniforms: {
         uT: { value: 0 }, uBase: { value: new THREE.Color(lado === 'nos' ? '#1f6f74' : '#2a2434') }, uClaro: { value: new THREE.Color(lado === 'nos' ? '#8fe0d6' : '#7a6a88') },
-        uBrilho: { value: new THREE.Color(cor) }, uForca: { value: lado === 'nos' ? 0.55 : 0.4 },
+        uBrilho: { value: new THREE.Color(cor) }, uForca: { value: lado === 'nos' ? 0.55 : 0.4 }, uLuz: { value: 1 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uT, uForca; uniform vec3 uBase, uClaro, uBrilho; varying vec2 vUv;
+      fragmentShader: `uniform float uT, uForca, uLuz; uniform vec3 uBase, uClaro, uBrilho; varying vec2 vUv;
         void main(){
           vec2 q = vUv - 0.5; float r = length(q) * 2.0, a = atan(q.y, q.x);
           float onda = 0.5 + 0.5 * sin(r * 24.0 - uT * 2.6 + sin(a * 5.0 + uT) * 0.6);
           float anel = smoothstep(0.82, 1.0, onda) * (1.0 - r * 0.55);
-          vec3 c = mix(uBase, uClaro, anel * 0.45 + smoothstep(0.82, 1.0, r) * 0.3);
+          // a água não recebe luz da cena: uLuz escurece à noite (senão a fonte ficava clara como de dia)
+          vec3 c = mix(uBase, uClaro, anel * 0.45 + smoothstep(0.82, 1.0, r) * 0.3) * uLuz;
           c += uBrilho * uForca * pow(1.0 - smoothstep(0.0, 0.5, r), 2.0);
           gl_FragColor = vec4(c, 0.94);
           #include <tonemapping_fragment>
@@ -229,9 +418,12 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const colunaCentro = { x, y: y + 0.4, z, s: 0.75, ry: 0.3 };
     pilaresFonte[lado].push(colunaCentro);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.26; pilaresFonte[lado].push({ x: x + Math.cos(a) * 8.6, y: y - 0.05, z: z + Math.sin(a) * 8.6, s: 0.62, ry: -a, simples: true }); }
-    const jato = brilho(cor, lado === 'nos' ? 9 : 6, 0.6); jato.position.set(x, y + 3.6, z); g.add(jato);
-    animados.push((t) => { aguaMat.uniforms.uT.value = t; jato.material.opacity = (lado === 'nos' ? 0.5 : 0.32) + Math.sin(t * 3) * 0.1; });
-    luzes.push({ pos: new THREE.Vector3(x, y + 2.5, z), cor, tam: 8, chao: y + 0.95 });
+    const jato = brilho(cor, lado === 'nos' ? 7 : 6, 0.6); jato.position.set(x, y + 3.6, z); g.add(jato);
+    // Rodada 4: à noite a fonte nossa era uma mancha ciano estourada (jato, poça de luz e brilho da água somados).
+    // Agora o jato e o brilho da água baixam à noite, e a poça é menor: a fonte acende sem estourar
+    const forca0 = aguaMat.uniforms.uForca.value;
+    animados.push((t) => { aguaMat.uniforms.uT.value = t; jato.material.opacity = ((lado === 'nos' ? 0.42 : 0.3) + Math.sin(t * 3) * 0.08) * (1 - 0.55 * ceu.noite); aguaMat.uniforms.uForca.value = forca0 * (1 - 0.5 * ceu.noite); aguaMat.uniforms.uLuz.value = 1 - 0.62 * ceu.noite; });
+    luzes.push({ pos: new THREE.Vector3(x, y + 2.5, z), cor, tam: lado === 'nos' ? 5.5 : 6, chao: y + 0.95, poca: 0.55 });
   }
   for (const lado of ['nos', 'eles']) {
     const m = lado === 'eles' ? materialDeles : undefined;
@@ -308,12 +500,18 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       const [nx, nz] = NUCLEO[l], f = l === 'nos' ? 1 : -1;
       for (const [dx, dz] of [[-9, -17], [17, 9]]) { const x = nx + dx * f, z = nz + dz * f; itP[l].push({ x, y: alt(x, z) - 0.05, z, ry: r() * 6.3, s: S * 1.15 }); }
     }
-    for (const q of QUARTEIS) for (const pos of [q.pos, q.pos2]) {
-      const l = q.lado;
-      for (let k = 0; k < 5; k++) {
-        const a = r() * 6.3, d = 4.2 + r() * 1.6, x = pos[0] + Math.cos(a) * d, z = pos[1] + Math.sin(a) * d;
+    // Rodada 4: caixotes, barris e sacos em pilhas encostadas no fundo de cada quartel (antes, soltos pela praça)
+    const altCaixote = medir(caixoteB).max.y * 6.5;
+    for (const q of QUARTEIS) for (const [pos, L, fr] of [[q.pos, 7.2 * ESCALA_QUARTEL[q.rota], q.frente || q.saida], [q.pos2, 6.4 * ESCALA_QUARTEL[q.rota], q.frente2 || q.saida]]) {
+      const l = q.lado, ry = Math.atan2(fr[0] - pos[0], fr[1] - pos[1]), cs = Math.cos(ry), sn = Math.sin(ry);
+      // local (x ao longo do salão, z para a rota) -> mundo
+      const mundo = (lx, lz) => [pos[0] + lx * cs + lz * sn, pos[1] - lx * sn + lz * cs];
+      const lado0 = r() < 0.5 ? -1 : 1;
+      const pilha = [[lado0 * (L / 2 + 1.0), -0.9, 'c', 0], [lado0 * (L / 2 + 1.0), -0.9, 'c', 1], [lado0 * (L / 2 + 1.0), 0.45, 'c', 0], [lado0 * (L / 2 + 2.2), -1.0, 'b', 0], [lado0 * (L / 2 + 2.0), 0.2, 'b', 0], [lado0 * (L / 2 + 0.9), 1.6, 's', 0], [-lado0 * 1.5, -2.9, 'b', 0], [-lado0 * 0.5, -3.0, 'b', 0], [-lado0 * 2.5, -3.0, 's', 0]];
+      for (const [lx, lz, tipo, andar] of pilha) {
+        const [x, z] = mundo(lx, lz), y = alt(...mundo(lx, lz)) + andar * altCaixote * 0.98;
         if (amostrar(campos.dRota, x, z) < LARG_ROTA / 2 + 0.5) continue;
-        (k % 3 === 0 ? itC : k % 3 === 1 ? itB : itS)[l].push({ x, y: alt(x, z), z, ry: r() * 6.3, s: k % 3 === 2 ? 6 : 6.5 });
+        (tipo === 'c' ? itC : tipo === 'b' ? itB : itS)[l].push({ x, y, z, ry: ry + (r() - 0.5) * 0.3 + (andar ? 0.35 : 0), s: tipo === 's' ? 6 : 6.5 });
       }
     }
     for (const l of ['nos', 'eles']) {
@@ -326,7 +524,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   const [bandNos, bandEles] = await Promise.all([pecas('masmorra/banner_patternA_yellow.glb'), pecas('masmorra/banner_patternC_red.glb')]);
   const estand = { nos: [], eles: [] };
   for (const q of QUARTEIS) {
-    const lado = q.lado, [x, z] = q.pos, dx = q.saida[0] - x, dz = q.saida[1] - z, l = Math.hypot(dx, dz) || 1;
+    const lado = q.lado, [x, z] = q.pos, fr = q.frente || q.saida, dx = fr[0] - x, dz = fr[1] - z, l = Math.hypot(dx, dz) || 1;
     for (const sgn of [-1, 1]) {
       const px = x + dx / l * 4.5 - dz / l * 3.6 * sgn, pz = z + dz / l * 4.5 + dx / l * 3.6 * sgn;
       estand[lado].push({ x: px, y: alt(px, pz) - 0.6, z: pz, ry: Math.atan2(dx, dz), s: 1.15 });
@@ -366,19 +564,28 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     g.add(instanciar([{ geo: caixaG, mat: madeira }], [...tabuas, ...postes, ...corrimao], { nome: 'pontes' }));
   }
   const pedrasVau = [];
-  for (const p of PEDRAS) for (let k = -6; k <= 6; k++) { const x = p.pos[0] + k * 1.25 * Math.SQRT1_2 + (r() - 0.5) * 0.5, z = p.pos[1] - k * 1.25 * Math.SQRT1_2 + (r() - 0.5) * 0.5; pedrasVau.push({ x, y: AGUA - 0.35, z, s: 4.2 + r() * 1.5, sy: 3 + r() * 2, ry: r() * 6.3 }); }
+  // Rodada 4: as passagens de pedra somiam no mapa inteiro (linha pontilhada). Agora são nove pedras grandes e
+  // claras, quase encostadas, sobre um baixio com espuma (terreno.js): de longe, uma faixa clara atravessando o rio
+  const pedrasPassagem = [];
+  // duas fileiras desencontradas (uma faixa de ~4 de largura), para a passagem ler a ¼ do mapa
+  for (const p of PEDRAS) for (const [f, k0] of [[-0.95, -4], [0.95, -4.5]]) for (let k = k0; k <= -k0; k++) { const x = p.pos[0] + k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4, z = p.pos[1] - k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4; pedrasPassagem.push({ x, y: AGUA - 0.3, z, s: 7.4 + r() * 1.6, sy: 4.4 + r() * 1.6, ry: r() * 6.3 }); }
   for (const v of VAUS) for (let k = 0; k < 16; k++) { const a = r() * 6.3, d = 5 + r() * 6; pedrasVau.push({ x: v[0] + Math.cos(a) * d, y: AGUA - 0.4, z: v[1] + Math.sin(a) * d, s: 3 + r() * 4, sy: 2 + r() * 3, ry: r() * 6.3 }); }
-  g.add(instanciar(await pecas('medieval/rock_single_C.gltf'), pedrasVau, { nome: 'pedras-vau' }));
+  const rochaC = await pecas('medieval/rock_single_C.gltf');
+  g.add(instanciar(rochaC, pedrasVau, { nome: 'pedras-vau' }));
+  g.add(instanciar(rochaC, pedrasPassagem, { nome: 'pedras-passagem', material: (m) => { const c = m.clone(); c.color = new THREE.Color(1.6, 1.57, 1.5); return c; } }));
 
   // ---------- covas do rio: cripta, santuários e pilares ----------
   const [cripta, santuario, pilarH, caveira, osso, velas] = await Promise.all(['crypt', 'shrine', 'pillar', 'skull', 'bone_A', 'shrine_candles'].map((n) => pecas(`assombrado/${n}.gltf`)));
-  const itCripta = [], itSant = [], itPilar = [], itCav = [], itOsso = [], itVelas = [];
+  const itCripta = [], itSant = [], itPilar = [], itCav = [], itOsso = [], itVelas = [], itPavilhao = [];
   for (const cv of COVAS) {
     const [x, z] = cv.pos, rx = cv.rioPos[0] - x, rz = cv.rioPos[1] - z, l = Math.hypot(rx, rz);
     const ux = rx / l, uz = rz / l, fundo = alt(x, z);
     // cripta no fundo da cova, de costas para a mata e de frente para o rio
     const cx = x - ux * (cv.raio + 1.2), cz = z - uz * (cv.raio + 1.2);
-    itCripta.push({ x: cx, y: alt(cx, cz) - 0.3, z: cz, ry: Math.atan2(ux, uz), s: 0.95 });
+    // Rodada 4: a nossa cova usava a cripta de telhado laranja do lado assombrado; agora é um pavilhão de pedra
+    // clara com friso de ouro (a cripta fica só na cova deles)
+    if (cv.lado === 'eles') itCripta.push({ x: cx, y: alt(cx, cz) - 0.3, z: cz, ry: Math.atan2(ux, uz), s: 0.95 });
+    else itPavilhao.push({ x: cx, y: alt(cx, cz) - 0.25, z: cz, ry: Math.atan2(ux, uz), s: 1 });
     for (let k = 0; k < 7; k++) {
       const a = Math.atan2(uz, ux) + Math.PI * 0.32 + (k / 6) * Math.PI * 1.36;
       const px = x + Math.cos(a) * (cv.raio + 1.6), pz = z + Math.sin(a) * (cv.raio + 1.6);
@@ -394,8 +601,9 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
     const runa = new THREE.Mesh(new THREE.RingGeometry(cv.raio * 0.55, cv.raio * 0.6, 40), runaMat); runa.rotation.x = -Math.PI / 2; runa.position.set(x, fundo + 0.08, z); g.add(runa);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.4), runaMat); m.rotation.set(-Math.PI / 2, 0, -a); m.position.set(x + Math.cos(a) * cv.raio * 0.72, fundo + 0.08, z + Math.sin(a) * cv.raio * 0.72); g.add(m); }
     animados.push((t) => { runaMat.opacity = 0.35 + Math.sin(t * 1.2 + x) * 0.15; runa.rotation.z = t * 0.1; });
-    luzes.push({ pos: new THREE.Vector3(x, fundo + 1.5, z), cor: '#8be0ff', tam: 6, noite: false, chao: fundo + 0.12 });
+    luzes.push({ pos: new THREE.Vector3(x, fundo + 1.5, z), cor: '#8be0ff', tam: 4.2, noite: false, chao: fundo + 0.12, poca: 0.6 });
   }
+  g.add(instanciar([{ geo: geoPavilhao(), mat: matPredio }], itPavilhao, { nome: 'pavilhao' }));
   g.add(instanciar(cripta, itCripta, { nome: 'criptas' }), instanciar(santuario, itSant), instanciar(pilarH, itPilar), instanciar(caveira, itCav), instanciar(osso, itOsso), instanciar(velas, itVelas));
 
   // ---------- acampamentos: tendas e caixotes do nosso lado, túmulos e ossos do lado deles ----------
@@ -487,6 +695,8 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
 
   return {
     grupo: g, torres, nucleos, luzes, malhasTorre,
-    atualizar(t, estado) { for (const f of animados) f(t, estado); },
+    /** main.js liga o farol de cada torre aos brilhos (luz.js), para a torre que cai apagar o seu. */
+    set aoApagarLuz(fn) { apagarLuz = fn; },
+    atualizar(t, estado, noite = 0) { ceu.noite = noite; for (const f of animados) f(t, estado); },
   };
 }

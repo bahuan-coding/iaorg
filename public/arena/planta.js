@@ -94,9 +94,18 @@ export const ROTAS = [
 ];
 
 // ---------- rio ----------
-const desvioRio = (d) => 3.2 * Math.sin(d / 17) + 1.3 * Math.sin(d / 6.3);
+// Rodada 4: o júri leu o rio como canal reto de largura quase igual (desvio de 3,2 num mapa de 180). Agora ele
+// serpenteia (desvio de até ~7) e a largura varia de 9,5 a 15, com dois bancos de areia. Tudo com simetria de
+// giro em torno do centro (d -> -d, desvio -> -desvio, largura igual): o que o rio dá a um time na rota de
+// cima ele dá ao outro na rota de baixo, como manda o gênero. (Nas rotas de fora o vau continua na curva de 90°:
+// mudar isso pede mexer nas rotas, e fica para uma rodada da planta.)
+const desvioRio = (d) => 6.0 * Math.sin(d / 21) + 1.8 * Math.sin(d / 7.7);
 export const COVAS_D = [-50, 50];
-export const larguraRio = (d) => 11 + 1.6 * Math.sin(d / 11 + 0.7) + COVAS_D.reduce((s, c) => s + 7 * Math.exp(-(((d - c) / 9) ** 2)), 0);
+/** Bancos de areia no meio do rio: um par espelhado pelo giro (d, o) -> (-d, -o). */
+export const BANCOS = [{ d: -37, o: -1.6, comp: 5.2, larg: 2.0 }, { d: 37, o: 1.6, comp: 5.2, larg: 2.0 }];
+export const larguraRio = (d) => 11 + 1.2 * Math.cos(d / 7) - 1.5 * Math.cos(d / 16)
+  + COVAS_D.reduce((s, c) => s + 7 * Math.exp(-(((d - c) / 9) ** 2)), 0)
+  + BANCOS.reduce((s, b) => s + 5 * Math.exp(-(((d - b.d) / 8) ** 2)), 0);
 const pontoRio = (d) => { const o = desvioRio(d); return [(d + o) * Math.SQRT1_2, (d - o) * Math.SQRT1_2]; };
 export const RIO = (() => { const pts = []; for (let d = -195; d <= 195; d += 3) pts.push(pontoRio(d)); return { ...curva(pts, 1), d0: -195 }; })();
 /** Posição ao longo do rio (d, do canto de cima-esquerda para baixo-direita) de um ponto qualquer. */
@@ -106,6 +115,19 @@ export const dRio = (x, z) => (x + z) * Math.SQRT1_2;
 export const VAUS = ROTAS.map((r) => { let melhor = 1e9, p = null; for (const q of r.pts) { const d = Math.abs(ladoDe(q[0], q[1]) - desvioRio(dRio(q[0], q[1]))); if (d < melhor) { melhor = d; p = q; } } return p; });
 export const PONTES = [-82, 82].map((d) => ({ d, pos: pontoRio(d) }));
 export const PEDRAS = [-24, 24].map((d) => ({ d, pos: pontoRio(d) }));
+/** Centro de cada banco de areia (deslocado `o` da linha do rio para um lado). */
+for (const b of BANCOS) { const c = pontoRio(b.d); b.pos = [c[0] + b.o * Math.SQRT1_2, c[1] - b.o * Math.SQRT1_2]; }
+/** Distância (elíptica, alongada na correnteza) de um ponto ao contorno de um banco: < 0 dentro. */
+export function dBanco(x, z) {
+  let melhor = 99;
+  for (const b of BANCOS) {
+    const dx = x - b.pos[0], dz = z - b.pos[1];
+    const u = (dx + dz) * Math.SQRT1_2, v = (dx - dz) * Math.SQRT1_2; // u ao longo do rio, v de través
+    const e = Math.hypot(u / b.comp, v / b.larg);
+    melhor = Math.min(melhor, (e - 1) * Math.min(b.comp, b.larg) * 1.4);
+  }
+  return melhor;
+}
 /** Covas do rio: uma de cada lado do meio, cada uma metida numa margem (a de cima do lado deles, a de baixo do nosso). */
 export const COVAS = COVAS_D.map((d, i) => {
   const c = pontoRio(d), sgn = i === 0 ? 1 : -1; // +1 empurra para o lado deles
@@ -122,6 +144,11 @@ function bordaDoPlato(rota, deTras) {
 }
 // as torres ficam na beira da rota, do lado da selva de dentro, alternando um pouco para não formar fila
 const TIER_FRAC = { 2: 0.5, 1: 0.76 };
+// lugar de cada quartel do nosso lado, por rota: [avanço ao longo da rota a partir do portão, distância lateral]
+// para o de espada e o de arco (medido contra as torres, o Núcleo, a fonte, as rotas e a borda da base)
+// (na do meio o par é menor, um posto: o espaço entre as torres do Núcleo, a muralha e as rotas é curto)
+const ARRUMO_QUARTEL = [[[6, -9], [-3, -9]], [[-1, -12.5], [-1, 12.5]], [[6, 9], [-3, 9]]];
+export const ESCALA_QUARTEL = [1, 0.8, 1];
 export const TORRES = [], QUARTEIS = [];
 ROTAS.forEach((rota, ir) => {
   const L = rota.comp;
@@ -134,16 +161,27 @@ ROTAS.forEach((rota, ir) => {
     TORRES.push({ id: `${lado}-${rota.id}-3`, lado, rota: ir, tier: 3, s: s(borda - 3), pos: ladoDaRota(rota, s(borda - 3), lat) });
     TORRES.push({ id: `${lado}-${rota.id}-2`, lado, rota: ir, tier: 2, s: s(L / 2 * TIER_FRAC[2]), pos: ladoDaRota(rota, s(L / 2 * TIER_FRAC[2]), alt2) });
     TORRES.push({ id: `${lado}-${rota.id}-1`, lado, rota: ir, tier: 1, s: s(L / 2 * TIER_FRAC[1]), pos: ladoDaRota(rota, s(L / 2 * TIER_FRAC[1]), lat) });
-    // o quartel é um par, um de cada lado da rota: o de espada e o de arco (como manda o gênero)
-    const sq = s(borda - 13), lq = (ir === 1 ? lat : -lat) * 1.55;
-    QUARTEIS.push({ id: `${lado}-${rota.id}`, lado, rota: ir, s: sq, pos: ladoDaRota(rota, sq, lq), pos2: ladoDaRota(rota, sq, -lq), saida: ladoDaRota(rota, sq, 0) });
+    // O quartel é um par: o de espada e o de arco (como manda o gênero). Rodada 4: na rodada 3 os dois ficavam
+    // um de cada lado da rota, 13 antes da borda da base, e quatro dos seis caíam a menos de 4 das torres do
+    // Núcleo e uns sobre os outros (o júri via um "castelinho" grudado no Núcleo). Agora cada par tem lugar
+    // medido: nas rotas de fora, os dois do lado de fora da rota, um atrás do outro; na do meio, um de cada lado,
+    // afastados 12. A onda continua saindo do portão em `s` (o simulador lê só `s`). O lado deles é o espelho.
+    const sq = s(borda - 13);
+    if (lado === 'nos') {
+      const [e, a] = ARRUMO_QUARTEL[ir], sE = s(borda - 13 + e[0]), sA = s(borda - 13 + a[0]);
+      QUARTEIS.push({ id: `${lado}-${rota.id}`, lado, rota: ir, s: sq, pos: ladoDaRota(rota, sE, e[1]), pos2: ladoDaRota(rota, sA, a[1]), saida: ladoDaRota(rota, sq, 0), frente: ladoDaRota(rota, sE, 0), frente2: ladoDaRota(rota, sA, 0) });
+    } else {
+      const q = QUARTEIS.find((o) => o.id === `nos-${rota.id}`);
+      QUARTEIS.push({ id: `${lado}-${rota.id}`, lado, rota: ir, s: sq, pos: S1(q.pos), pos2: S1(q.pos2), saida: S1(q.saida), frente: S1(q.frente), frente2: S1(q.frente2) });
+    }
   }
 });
 // duas torres guardando cada Núcleo, de frente para a rota do meio
 for (const lado of ['nos', 'eles']) {
   const [nx, nz] = NUCLEO[lado], f = lado === 'nos' ? 1 : -1;
-  TORRES.push({ id: `${lado}-nucleo-a`, lado, rota: -1, tier: 4, pos: [nx + f * 12.5, nz - f * 4.5] });
-  TORRES.push({ id: `${lado}-nucleo-b`, lado, rota: -1, tier: 4, pos: [nx + f * 4.5, nz - f * 12.5] });
+  // (rodada 4: um pouco mais junto do Núcleo, 12,4 em vez de 13,3, para os postos do meio caberem ao lado)
+  TORRES.push({ id: `${lado}-nucleo-a`, lado, rota: -1, tier: 4, pos: [nx + f * 11.8, nz - f * 3.8] });
+  TORRES.push({ id: `${lado}-nucleo-b`, lado, rota: -1, tier: 4, pos: [nx + f * 3.8, nz - f * 11.8] });
 }
 
 // ---------- selva ----------

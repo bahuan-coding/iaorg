@@ -6,7 +6,7 @@
 // bases) e as guarda em duas texturas pequenas; o sombreador do chão usa essas distâncias mais ruído
 // procedural para decidir a cor de cada pixel. A mesma grade dá a altura de qualquer ponto (unidades, árvores).
 import * as THREE from 'three';
-import { R, BORDA, ALTO, AGUA, LEITO, LARG_ROTA, ROTAS, RIO, TRILHAS, ACAMPAMENTOS, COVAS, VAUS, PONTES, PEDRAS, TORRES, QUARTEIS, NUCLEO, FONTE, plato, larguraRio, dRio, ladoDe } from './planta.js';
+import { R, BORDA, ALTO, AGUA, LEITO, LARG_ROTA, ROTAS, RIO, TRILHAS, ACAMPAMENTOS, COVAS, VAUS, PONTES, PEDRAS, TORRES, QUARTEIS, NUCLEO, FONTE, plato, larguraRio, dRio, ladoDe, dBanco } from './planta.js';
 import { fbm, ruido, smooth, lerp, clamp, RUIDO_GLSL } from './ruido.js';
 
 const N = 2 * BORDA + 1; // pontos da grade (passo de 1 unidade)
@@ -62,7 +62,12 @@ export function criarCampos() {
     // 2) relevo da selva em degraus (barrancos baixos), sumindo perto das rotas, do rio e das bases
     const dR = dRioC[c];
     const meia = larguraRio(dRio(x, z)) / 2, sd = dR - meia; // distância assinada à margem (negativa dentro da água)
-    bordaRio[c] = sd;
+    // os bancos de areia contam como margem (terra baixa dentro do rio); a selva continua medindo pela margem de fora
+    const sdB = Math.max(sd, -dBanco(x, z));
+    bordaRio[c] = sdB;
+    // Rodada 4: do lado deles as trilhas são mais estreitas (no máximo metade da rota) e a mata chega mais perto
+    // delas; o júri via trilhas da largura das rotas, e a rota só se distinguia por ser reta
+    const eles = smooth(-6, 6, ladoDe(x, z)), tr0 = lerp(2.0, 1.25, eles), tr1 = lerp(4.2, 2.8, eles);
     const fatorSelva = smooth(LARG_ROTA / 2 + 2, LARG_ROTA / 2 + 12, dRota[c]) * smooth(1, 9, sd) * (1 - plato(x, z, 0.8, 1.05)) * smooth(1, 6, dTrilha[c]);
     selva[c] = fatorSelva;
     let rel = (fbm(x / 26 + 3.1, z / 26 - 7.7) - 0.47) * 7 + (fbm(x / 9, z / 9) - 0.5) * 1.6;
@@ -71,7 +76,7 @@ export function criarCampos() {
     h += Math.max(-0.6, rel) * fatorSelva;
     // a mata fica num patamar acima das trilhas e das rotas, com barranco curto na beira: na câmera inclinada
     // cada bloco de selva lê como degrau (o caminho corre embaixo, entre paredes de rocha e raiz)
-    const bloco = smooth(LARG_ROTA / 2 + 4.5, LARG_ROTA / 2 + 7.5, dRota[c]) * smooth(2.0, 4.2, dTrilha[c]) * smooth(2.5, 8, sd) * (1 - plato(x, z, 0.8, 1.05));
+    const bloco = smooth(LARG_ROTA / 2 + 4.5, LARG_ROTA / 2 + 7.5, dRota[c]) * smooth(tr0, tr1, dTrilha[c]) * smooth(2.5, 8, sd) * (1 - plato(x, z, 0.8, 1.05));
     h += 1.7 * bloco;
     // ondulação leve em todo o chão baixo (trilhas e clareiras inclusive), sem os degraus
     h += (fbm(x / 14, z / 14) - 0.5) * 0.6 * (1 - pl);
@@ -85,9 +90,14 @@ export function criarCampos() {
     // 5) o rio: leito fundo no meio, raso nas margens e nos vaus das rotas
     let leito = lerp(LEITO, AGUA - 0.35, clamp((dR / Math.max(1, meia)) ** 2, 0, 1)) + (fbm(x / 3, z / 3) - 0.5) * 0.35;
     for (const v of VAUS) { const d = Math.hypot(x - v[0], z - v[1]); leito = Math.max(leito, lerp(leito, AGUA - 0.38, 1 - smooth(7, 13, d))); }
-    for (const p of PEDRAS) { const d = Math.hypot(x - p.pos[0], z - p.pos[1]); leito = Math.max(leito, lerp(leito, AGUA - 0.55, 1 - smooth(3, 7, d))); }
-    const margem = smooth(-1.5, 3.5, sd);
-    h = lerp(leito, Math.max(h * smooth(0, 10, sd) + (AGUA + 0.55) * (1 - smooth(0, 10, sd)), AGUA + 0.25), margem);
+    for (const p of PEDRAS) {
+      const d = Math.hypot(x - p.pos[0], z - p.pos[1]); leito = Math.max(leito, lerp(leito, AGUA - 0.55, 1 - smooth(3, 7, d)));
+      // a fileira de pedras é um baixio: a água quebra em espuma em volta delas (lê de longe como linha clara)
+      const rx = x - p.pos[0], rz = z - p.pos[1], ao = Math.abs((rx + rz) * Math.SQRT1_2), at = Math.abs((rx - rz) * Math.SQRT1_2);
+      if (at < meia + 2) leito = Math.max(leito, lerp(leito, AGUA - 0.07, (1 - smooth(2.2, 4.4, ao)) * (1 - smooth(meia - 1, meia + 2, at))));
+    }
+    const margem = smooth(-1.5, 3.5, sdB);
+    h = lerp(leito, Math.max(h * smooth(0, 10, sdB) + (AGUA + 0.55) * (1 - smooth(0, 10, sdB)), AGUA + 0.25), margem);
     // 6) covas do rio: fundo seco cercado por uma borda de pedra, aberta para o lado da água
     for (const cv of COVAS) {
       const dx = x - cv.pos[0], dz = z - cv.pos[1], d = Math.hypot(dx, dz);
@@ -102,7 +112,15 @@ export function criarCampos() {
     // 7) moldura: montanhas fora da área jogável (o rio sai por um desfiladeiro)
     const e = Math.max(Math.abs(x), Math.abs(z));
     const mont = smooth(R + 1, R + 24, e) * smooth(4, 16, sd);
-    h += mont * (5 + fbm(x / 16 + 40, z / 16) * 18 + (fbm(x / 5, z / 5) - 0.5) * 3);
+    let hm = mont * (5 + fbm(x / 16 + 40, z / 16) * 18 + (fbm(x / 5, z / 5) - 0.5) * 3);
+    // Rodada 4: do lado deles a encosta de fora vira escarpa (patamar chato e paredão de 4,5), com a borda
+    // entortada por ruído. Antes era colina lisa com faixas finas de rocha, e o júri lia curvas de nível.
+    const ladoM = smooth(-4, 14, ladoDe(x, z));
+    if (ladoM > 0 && mont > 0.02) {
+      const passo = 4.5, k = (hm + (fbm(x / 11 + 5, z / 11 - 3) - 0.5) * 5) / passo, f = k - Math.floor(k);
+      hm += ((Math.floor(k) + smooth(0.72, 0.95, f)) * passo - hm) * ladoM * smooth(0.05, 0.4, mont);
+    }
+    h += hm;
     altura[c] = h;
   }
   // Relevo legível: inclinação e curvatura da altura, calculadas na grade de 1 unidade (mais fina que a malha).
@@ -160,6 +178,20 @@ function texturas(campos) {
     const pl = plato((c % N) - BORDA, Math.floor(c / N) - BORDA, 0.8, 1.45), pertoDaBase = smooth(0.0, 0.06, pl);
     Cc[c * 4 + 3] = naRota * smooth(0.12, 0.3, inclinacao[c]) * pertoDaBase * 255;
   }
+  // Rodada 4: a rampa terminava numa emenda reta onde a pedra virava terra. A máscara da rampa é borrada
+  // (caixa de raio 3, duas passadas) só para baixo do declive: a pedra se desfaz em lajes soltas na terra.
+  {
+    const m = new Float32Array(N * N), t = new Float32Array(N * N), rr = 3;
+    for (let c = 0; c < N * N; c++) m[c] = Cc[c * 4 + 3] / 255;
+    for (let passo = 0; passo < 2; passo++) {
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let a = 0; for (let k = -rr; k <= rr; k++) a += m[j * N + clamp(i + k, 0, N - 1)]; t[j * N + i] = a / (2 * rr + 1); }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let a = 0; for (let k = -rr; k <= rr; k++) a += t[clamp(j + k, 0, N - 1) * N + i]; m[j * N + i] = a / (2 * rr + 1); }
+    }
+    for (let c = 0; c < N * N; c++) {
+      const naRota = 1 - smooth(LARG_ROTA / 2 - 0.5, LARG_ROTA / 2 + 1.5, campos.dRota[c]);
+      Cc[c * 4 + 3] = Math.max(Cc[c * 4 + 3] / 255, Math.min(1, m[c] * 1.6) * naRota) * 255;
+    }
+  }
   const mk = (d) => { const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   return { texA: mk(A), texB: mk(B), texC: mk(Cc) };
 }
@@ -186,7 +218,11 @@ export function criarTerreno({ pesado = false } = {}) {
 
   const u = {
     uCampoA: { value: texA }, uCampoB: { value: texB }, uCampoC: { value: texC }, uBorda: { value: BORDA }, uLargRota: { value: LARG_ROTA },
+    uNoiteT: { value: 0 }, // 0 de dia, 1 de noite (main.js): a brasa das encostas deles acende à noite
     uLonge: { value: 0 }, // 1 no mapa inteiro, 0 de perto: a beirada dos patamares engrossa de longe (main.js)
+    // centros do Núcleo e da fonte de cada lado: a praça da base ganha anéis de pedra em volta deles
+    uP2NucN: { value: new THREE.Vector2(...NUCLEO.nos) }, uP2NucE: { value: new THREE.Vector2(...NUCLEO.eles) },
+    uP2FonN: { value: new THREE.Vector2(...FONTE.nos) }, uP2FonE: { value: new THREE.Vector2(...FONTE.eles) },
   };
   const cor = (k, v) => { u[k] = { value: new THREE.Color(v) }; };
   PALETA.gramaNos.forEach((c, i) => cor(`uGN${i}`, c)); PALETA.gramaEles.forEach((c, i) => cor(`uGE${i}`, c));
@@ -197,15 +233,18 @@ export function criarTerreno({ pesado = false } = {}) {
 
   // Lambert e não Standard: o chão é fosco de qualquer jeito e cobre a tela toda; a luz mais simples pesa menos
   const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  // a força da sombra varia por pixel (luz.js): menor sobre rota e trilha, para a sombra não esconder o caminho
+  mat.defines = { SOMBRA_VARIAVEL: '' };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; varying vec3 vNormalMundo;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz; vNormalMundo = normalize(mat3(modelMatrix) * objectNormal);');
-    const decl = Object.keys(u).map((k) => (k.startsWith('uCampo') ? `uniform sampler2D ${k};` : k === 'uBorda' || k === 'uLargRota' || k === 'uLonge' ? `uniform float ${k};` : `uniform vec3 ${k};`)).join('\n');
+    const decl = Object.keys(u).map((k) => (k.startsWith('uCampo') ? `uniform sampler2D ${k};` : k.startsWith('uP2') ? `uniform vec2 ${k};` : k === 'uBorda' || k === 'uLargRota' || k === 'uLonge' || k === 'uNoiteT' ? `uniform float ${k};` : `uniform vec3 ${k};`)).join('\n');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying vec3 vNormalMundo;\n${decl}\n${RUIDO_GLSL}\n${CHAO_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = corDoChao(vMundo, normalize(vNormalMundo));');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = corDoChao(vMundo, normalize(vNormalMundo));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.32, 0.08) * gBrasaT * mix(0.03, 1.1, uNoiteT);');
   };
   const malha = new THREE.Mesh(geo, mat);
   malha.receiveShadow = true;
@@ -214,12 +253,14 @@ export function criarTerreno({ pesado = false } = {}) {
   // o mundo além da borda (a moldura) fica em moldura.js
 
   const altura = (x, z) => amostrar(campos.altura, x, z);
-  return { malha, campos, altura, texA, texB, texC, uLonge: u.uLonge };
+  return { malha, campos, altura, texA, texB, texC, uLonge: u.uLonge, uNoite: u.uNoiteT };
 }
 
 // O sombreador do chão. Toda a pintura acontece aqui: grama dos dois lados, terra das rotas com borda gasta,
 // lajes das bases, areia e lodo do rio, rocha nas encostas.
 const CHAO_GLSL = /* glsl */`
+float gForcaSombraV = 0.45; // lido pela luz (luz.js); corDoChao baixa sobre rota e trilha
+float gBrasaT = 0.0;        // brasa nas fendas das encostas deles, fora da área jogável
 vec4 campoA(vec2 p){ return texture2D(uCampoA, (p + uBorda + 0.5) / (2.0 * uBorda + 1.0)); }
 vec4 campoB(vec2 p){ return texture2D(uCampoB, (p + uBorda + 0.5) / (2.0 * uBorda + 1.0)); }
 vec4 campoC(vec2 p){ return texture2D(uCampoC, (p + uBorda + 0.5) / (2.0 * uBorda + 1.0)); }
@@ -234,6 +275,19 @@ vec3 lajes(vec2 p, vec3 a, vec3 b, out float rejunte){
   float racha = smoothstep(0.035, 0.0, abs(f.y - 0.3 - 0.4 * f.x * aHash(id + 9.1))) * step(0.82, aHash(id + 5.3));
   rejunte = max(rejunte, racha * 0.7);
   return mix(a, b, h) * (0.88 + 0.22 * aHash(id + 3.7)) * (0.94 + 0.12 * aRuido(p * 1.7));
+}
+// anéis de lajes em volta de um centro (Núcleo, fonte): fiadas circulares, cada uma cortada em lajes do mesmo
+// comprimento, com uma fiada escura a cada quatro. Quebra o plano de ladrilho igual da praça (júri, rodada 3).
+vec3 aneis(vec2 q, vec3 a, vec3 b, out float rejunte){
+  float r = length(q), fi = r / 1.55, id = floor(fi), fr = fract(fi);
+  float n = max(6.0, floor(6.2831 * (id + 0.5) * 1.55 / 2.6));
+  float ang = (atan(q.y, q.x) / 6.2831 + 0.5) * n + aHash(vec2(id, 3.0)) * n;
+  float ia = floor(ang), fa = fract(ang);
+  float e = min(min(fr, 1.0 - fr) * 1.55, min(fa, 1.0 - fa) * 6.2831 * max(r, 0.5) / n);
+  rejunte = 1.0 - smoothstep(0.05, 0.12, e);
+  float escura = step(3.0, mod(id, 4.0));
+  vec3 c = mix(a, b, aHash(vec2(id, ia))) * (0.9 + 0.18 * aHash(vec2(ia, id + 7.0)));
+  return mix(c, c * 0.78, escura) * (0.95 + 0.1 * aRuido(q * 1.7));
 }
 vec3 corDoChao(vec3 w, vec3 n){
   vec2 p = w.xz;
@@ -261,21 +315,39 @@ vec3 corDoChao(vec3 w, vec3 n){
   terra *= 0.9 + 0.18 * aRuido(p * 3.1);
   // sulcos de carroça e pedrinhas: a terra não é chapada
   terra *= 1.0 - 0.12 * smoothstep(0.62, 0.7, aRuido(p * 0.8 + vec2(3.0, 9.0))) ;
-  terra = mix(terra, terra * 1.25, step(0.93, aHash(floor(p * 2.3))));
+  // pedrinhas redondas (rodada 4: eram quadradinhos de pixel, que o júri via de perto na areia da rota)
+  { vec2 cp = p * 1.6, ic = floor(cp), oc = vec2(aHash(ic + 1.3), aHash(ic + 4.1)) * 0.6 + 0.2;
+    float dp = length(fract(cp) - oc), rp = 0.12 + 0.12 * aHash(ic + 8.7);
+    terra = mix(terra, terra * 1.22, (1.0 - smoothstep(rp * 0.6, rp, dp)) * step(0.78, aHash(ic + 2.2))); }
   // trilhas da selva, mais estreitas e com grama no meio
-  float trilha = (1.0 - smoothstep(1.1, 2.2, dTrilha + (aRuido(p * 0.7) - 0.5) * 1.4)) * (1.0 - plato);
+  // do lado deles a trilha é mais estreita (até ~3 de largura, menos da metade da rota) e de cinza de cinzas,
+  // mais escura que a rota: a rota é sempre a faixa mais clara do lado deles (júri, rodada 3)
+  float tA = mix(1.1, 0.55, lado), tB = mix(2.2, 1.35, lado);
+  float trilha = (1.0 - smoothstep(tA, tB, dTrilha + (aRuido(p * 0.7) - 0.5) * mix(1.4, 0.8, lado))) * (1.0 - plato);
   // jardim do terreno alto: grama baixa e mais clara do nosso lado, cinza de cinzas do lado deles
   vec3 jardim = mix(mix(uGN1, vec3(0.40, 0.50, 0.25), 0.3), mix(uGE1, uCinza, 0.4), lado) * (0.92 + 0.16 * aRuido(p * 1.3));
-  jardim = mix(jardim, jardim * vec3(1.25, 1.15, 0.7), step(0.965, aHash(floor(p * 3.0))) * (1.0 - lado)); // florzinhas
+  { vec2 cf = p * 2.2, iff = floor(cf); float df = length(fract(cf) - 0.3 - 0.4 * vec2(aHash(iff + 0.7), aHash(iff + 5.9)));
+    jardim = mix(jardim, jardim * vec3(1.3, 1.18, 0.65), (1.0 - smoothstep(0.08, 0.16, df)) * step(0.9, aHash(iff)) * (1.0 - lado)); } // florzinhas
   col = mix(col, jardim, smoothstep(0.6, 0.95, plato) * (1.0 - selva));
-  col = mix(col, terra * 0.95, max(rota, max(gasto * 0.75, trilha * 0.85)));
+  vec3 terraTrilha = mix(terra, mix(uCinza, terra, 0.35) * 0.82, lado);
+  col = mix(col, terra * 0.95, max(rota, gasto * 0.75));
+  col = mix(col, terraTrilha * 0.95, trilha * 0.85 * (1.0 - rota));
   // lajes das bases (a rota dentro da base vira calçada mais clara)
   float pedra = 0.0;
   if (pav > 0.2) {
     pedra = smoothstep(0.45, 0.75, pav + (aFbm(p * 0.25) - 0.5) * 0.45);
     float rej;
-    vec3 laje = lado < 0.5 ? lajes(p, uPN0, uPN1, rej) : lajes(p, uPE0, uPE1, rej);
+    vec3 la = lado < 0.5 ? uPN0 : uPE0, lb = lado < 0.5 ? uPN1 : uPE1;
+    vec2 nuc = lado < 0.5 ? uP2NucN : uP2NucE, fon = lado < 0.5 ? uP2FonN : uP2FonE;
+    float dn = length(p - nuc), df = length(p - fon);
+    vec3 laje;
+    if (dn < 15.0) laje = aneis(p - nuc, la, lb, rej);
+    else if (df < 11.0) laje = aneis(p - fon, lb, la, rej);
+    else laje = lajes(p, la, lb, rej);
     laje *= 1.0 - rej * 0.45;
+    // meio-fio de pedra escura em volta da praça do Núcleo e da fonte, e na beira da calçada
+    float meioFio = max(1.0 - smoothstep(0.35, 0.7, abs(dn - 15.4)), 1.0 - smoothstep(0.3, 0.6, abs(df - 11.4)));
+    laje = mix(laje, mix(la, lb, 0.5) * 0.62, meioFio * 0.85);
     laje = mix(laje, laje * 1.08, rota);
     // musgo e grama nas juntas perto da borda da calçada
     laje = mix(laje, jardim * 0.8, rej * (1.0 - smoothstep(0.6, 0.95, pav)) * 0.8);
@@ -301,7 +373,11 @@ vec3 corDoChao(vec3 w, vec3 n){
     pedraRampa *= 1.0 - 0.38 * smoothstep(0.78, 0.95, deg) + 0.1 * smoothstep(0.0, 0.12, deg) * (1.0 - smoothstep(0.12, 0.3, deg));
     float bordaR = smoothstep(uLargRota * 0.5 - 1.6, uLargRota * 0.5 - 0.4, dRota);
     pedraRampa *= 1.0 - 0.35 * bordaR;
-    col = mix(col, pedraRampa, rampa * rota);
+    // a pedra se desfaz em lajes soltas no pé da rampa (sem emenda reta): limiar com ruído
+    // (laje a laje: cada laje inteira some num limiar sorteado, sem quadradinhos de pixel nem emenda reta)
+    vec2 qr = p * 1.3 / vec2(3.4, 2.3); qr.x += floor(qr.y) * 0.5;
+    float desfaz = smoothstep(0.3, 0.42, rampa + (aFbm(p * 0.35) - 0.5) * 0.5 + (aHash(floor(qr)) - 0.5) * 0.45);
+    col = mix(col, pedraRampa, desfaz * rota);
   }
   // encostas íngremes viram rocha em camadas (pela malha e pela grade fina, que pega os degraus da selva)
   float inclin = 1.0 - n.y;
@@ -309,22 +385,38 @@ vec3 corDoChao(vec3 w, vec3 n){
   // (de longe a faixa de rocha dos degraus da selva alarga: no mapa inteiro ela é a linha que desenha o patamar)
   rocha = max(rocha, smoothstep(0.62 - 0.3 * uLonge, 1.0 - 0.3 * uLonge, incl + (aRuido(p * 0.9) - 0.5) * 0.25) * (1.0 - rota) * (1.0 - pedra));
   float camada = fract(w.y * 0.9 + aRuido(p * 0.4) * 0.6);
-  vec3 corRocha = mix(mix(uRN0, uRN1, camada), mix(uRE0, uRE1, camada), lado) * (0.85 + 0.25 * aRuido(p * 2.0 + w.y));
+  // do lado deles, fora do mapa, o paredão é rocha escura quase lisa (camadas finas ali liam como curva de nível)
+  float foraE = smoothstep(94.0, 104.0, max(abs(p.x), abs(p.y))) * lado;
+  float camadaE = mix(camada, 0.35 + 0.3 * aRuido(p * 0.15 + w.y * 0.1), foraE);
+  vec3 corRocha = mix(mix(uRN0, uRN1, camada), mix(uRE0, uRE1, camadaE) * (1.0 - 0.25 * foraE), lado) * (0.85 + 0.25 * aRuido(p * 2.0 + w.y));
   col = mix(col, corRocha, rocha);
   // fora da área jogável: chão de mata fechada, mais escuro (o olho fica no mapa)
   // (a moldura é um vale de verdade, não um fundo preto: escurece só um pouco e perde cor, como longe)
   float fora = smoothstep(92.0, 112.0, max(abs(p.x), abs(p.y)) + (aRuido(p * 0.2) - 0.5) * 6.0);
   float cinzaFora = dot(col, vec3(0.3, 0.55, 0.15));
   col = mix(col, mix(col, vec3(cinzaFora), 0.3) * vec3(0.74, 0.78, 0.8), fora);
+  // Rodada 4: a moldura deles tem brasa nas fendas das encostas, como as escarpas de fora (moldura.js): à
+  // noite o júri não via brasa nenhuma na borda do lado deles
+  if (lado > 0.5 && fora > 0.01) {
+    // brasas soltas (covas acesas espalhadas) e trechos curtos de racha, nunca faixas contínuas
+    vec2 cb = p * 0.22, ib = floor(cb);
+    float covaB = (1.0 - smoothstep(0.05, 0.14, length(fract(cb) - 0.25 - 0.5 * vec2(aHash(ib + 2.0), aHash(ib + 6.0))))) * step(0.9, aHash(ib + 11.0));
+    float rachaT = (1.0 - smoothstep(0.0, 0.025, abs(aRuido(p * 0.2) - 0.5))) * smoothstep(0.72, 0.86, aRuido(p * 0.5 + 9.0));
+    gBrasaT = (covaB + rachaT * 0.7) * fora * smoothstep(0.5, 1.0, lado);
+    col = mix(col, vec3(0.2, 0.06, 0.035), gBrasaT * 0.5);
+  }
   // pé de barranco escurecido (oclusão) e beirada do patamar clareada: o relevo aparece de cima
   // de longe (mapa inteiro) os degraus da selva sumiam: a beirada clara e o pé escuro engrossam com uLonge,
   // e a curvatura larga (que pega o patamar inteiro, não só a quina) pesa mais
   float kL = 1.0 + 1.4 * uLonge;
   float pe = clamp((-cl * (0.14 + 0.1 * uLonge) - cf * 0.32) * kL, 0.0, 0.34 + 0.18 * uLonge) * (1.0 - 0.75 * rota) * (1.0 - 0.5 * trilha);
-  float beirada = clamp((cf * 0.45 + cl * (0.08 + 0.08 * uLonge)) * kL, 0.0, 0.28 + 0.2 * uLonge) * (1.0 - areia);
+  float beirada = clamp((cf * 0.45 + cl * (0.08 + 0.08 * uLonge)) * kL, 0.0, 0.28 + 0.2 * uLonge) * (1.0 - areia) * (1.0 - 0.6 * foraE);
   col *= 1.0 - pe;
   col = mix(col, col * 1.22 + vec3(0.025, 0.022, 0.015), beirada);
   col *= 1.0 - 0.12 * smoothstep(0.12, 0.3, inclin) * (1.0 - rocha);
+  // Rodada 4: sombra limitada sobre rota e trilha. As copas lançavam faixas escuras contínuas sobre as rotas
+  // e trilhas deles, de dia e sob a lua; agora a sombra só dá volume ali (tira no máximo 16% da luz do sol).
+  gForcaSombraV = mix(0.45, 0.16, max(rota, trilha * 0.85) * (1.0 - plato * 0.5));
   return col;
 }
 `;

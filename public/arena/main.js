@@ -56,6 +56,7 @@ async function montar() {
   cena.add(floresta.grupo, construcoes.grupo, relevo.grupo);
   const brilhos = criarBrilhos(construcoes.luzes);
   cena.add(brilhos.objeto);
+  construcoes.aoApagarLuz = brilhos.apagar; // a torre que cai apaga o seu farol
 
   etapa('Chamando os heróis');
   const sim = criarSimulador({});
@@ -122,8 +123,9 @@ async function montar() {
     camera.atualizar(dt, terreno.altura);
     luz.ajustarNevoa(camera.distancia);
     terreno.uLonge.value = Math.min(1, Math.max(0, (2.2 - camera.zoom) / 1.2));
+    terreno.uNoite.value = luz.estado.noite;
     agua.atualizar(t, luz.estado);
-    construcoes.atualizar(t, sim.estado);
+    construcoes.atualizar(t, sim.estado, luz.estado.noite);
     unidades.atualizar(dt, t);
     vida.atualizar(dt, t, luz, camera.distancia);
     brilhos.mat.uniforms.uNoite.value = luz.estado.noite; brilhos.pocaMat.opacity = luz.estado.noite * 0.55; brilhos.mat.uniforms.uTempo.value = t; brilhos.mat.uniforms.uEscala.value = innerHeight * 0.9;

@@ -1,6 +1,10 @@
 // Minimapa no canto: o mapa inteiro de cima, com as rotas, o rio, a mata, as torres, os heróis, as tropas
 // e o retângulo do que a câmera mostra. Clicar (ou arrastar) leva a câmera ao lugar.
 // O fundo é pintado uma vez a partir das mesmas grades do terreno; por quadro só se desenham os pontos.
+//
+// Rodada 4: no celular em pé a câmera gira 45° (a nossa base embaixo, a deles em cima) e o minimapa ficava reto,
+// com a nossa base no canto de baixo à esquerda. Agora ele gira junto com a vista: vira um losango com a nossa
+// base embaixo, igual ao que se vê na tela, e o clique desfaz o giro para levar ao lugar certo.
 import { R, LARG_ROTA, NUCLEO, ladoDe } from './planta.js';
 import { amostrar } from './terreno.js';
 
@@ -24,7 +28,7 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
       let c = eles ? [92, 90, 84] : [86, 128, 62];
       const sel = amostrar(campos.selva, x, z);
       if (sel > 0.5) c = eles ? [64, 58, 66] : [48, 86, 44];
-      if (amostrar(campos.dTrilha, x, z) < 1.6) c = eles ? [118, 104, 98] : [170, 146, 104];
+      if (amostrar(campos.dTrilha, x, z) < (eles ? 1.0 : 1.6)) c = eles ? [92, 84, 88] : [170, 146, 104];
       if (amostrar(campos.dRota, x, z) < LARG_ROTA / 2 + 0.3) c = eles ? [150, 130, 120] : [222, 190, 132];
       const pl = amostrar(campos.mascPlato, x, z);
       if (pl > 0.6) c = eles ? [78, 70, 86] : [214, 204, 180];
@@ -49,8 +53,11 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
 
   const irPara = (e) => {
     const r = cv.getBoundingClientRect();
-    const x = -W + ((e.clientX - r.left) / r.width) * 2 * W, z = -W + ((e.clientY - r.top) / r.height) * 2 * W;
-    camera.irPara(x, z, Math.max(camera.zoom, 2.6));
+    let u = ((e.clientX - r.left) / r.width) * 2 - 1, v = ((e.clientY - r.top) / r.height) * 2 - 1;
+    const g = camera.giro || 0;
+    // desfaz o giro do desenho (e a escala 1/√2 do losango) para achar o ponto do mapa
+    if (g) { const k = Math.SQRT2, c = Math.cos(-g), s = Math.sin(-g); [u, v] = [(u * c - v * s) * k, (u * s + v * c) * k]; }
+    camera.irPara(u * W, v * W, Math.max(camera.zoom, 2.6));
   };
   let segurando = false;
   cv.addEventListener('pointerdown', (e) => { segurando = true; cv.setPointerCapture(e.pointerId); irPara(e); e.stopPropagation(); });
@@ -61,6 +68,12 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
   function desenhar() {
     if (!S) return;
     ctx.imageSmoothingEnabled = true;
+    ctx.clearRect(0, 0, S, S);
+    ctx.save();
+    // em pé o desenho gira com a câmera (camera.giro, -45°) e encolhe 1/√2 para o losango caber no quadrado
+    const giro = camera.giro || 0;
+    if (giro) { ctx.translate(S / 2, S / 2); ctx.rotate(giro); ctx.scale(Math.SQRT1_2, Math.SQRT1_2); ctx.translate(-S / 2, -S / 2); }
+    ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.clip(); // o retângulo da câmera não passa da borda do mapa
     ctx.drawImage(fundo, 0, 0, S, S);
     const u = S / 220; // unidade de traço
     const est = sim.estado;
@@ -95,6 +108,7 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
       ctx.beginPath(); c.forEach(([x, z], i) => (i ? ctx.lineTo(px(x), pz(z)) : ctx.moveTo(px(x), pz(z)))); ctx.closePath();
       ctx.lineWidth = 1.5 * u; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
     }
+    ctx.restore();
   }
   return { desenhar, redimensionar };
 }

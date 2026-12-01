@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { BORDA } from './planta.js';
 import { smooth, lerp } from './ruido.js';
 import { ceu } from './moldura.js';
+import { contraluz } from './lod.js';
 
 const C = (h) => new THREE.Color(h);
 const mistura = (a, b, t) => a.clone().lerp(b, t);
@@ -22,10 +23,15 @@ export function horaDoRelogio(param) {
 // A sombra não apaga a luz do sol inteira: o que está à sombra de uma árvore continua legível (na rodada 1 as
 // sombras longas viravam faixas pretas na base adversária). O sombreador de luz padrão multiplica a luz direta
 // pela sombra; aqui ela só tira uma parte (FORCA_SOMBRA).
+// Rodada 4: um material pode definir SOMBRA_VARIAVEL e escrever a força por pixel em gForcaSombraV (o chão faz
+// isso: sobre rota e trilha a sombra só dá volume, não esconde o caminho).
 const FORCA_SOMBRA = 0.45;
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+THREE.ShaderChunk.lights_fragment_begin = `#ifndef SOMBRA_VARIAVEL
+  float gForcaSombraV = ${FORCA_SOMBRA.toFixed(3)};
+#endif
+` + THREE.ShaderChunk.lights_fragment_begin.replace(
   'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]',
-  `directLight.color *= ( directLight.visible && receiveShadow ) ? ${(1 - FORCA_SOMBRA).toFixed(3)} + ${FORCA_SOMBRA.toFixed(3)} * getShadow( directionalShadowMap[ i ]`);
+  'directLight.color *= ( directLight.visible && receiveShadow ) ? ( 1.0 - gForcaSombraV ) + gForcaSombraV * getShadow( directionalShadowMap[ i ]');
 
 export function criarLuz({ cena, renderer, pesado }) {
   const hemi = new THREE.HemisphereLight('#cfe3ff', '#5b4f3a', 1);
@@ -78,6 +84,9 @@ export function criarLuz({ cena, renderer, pesado }) {
     ceu.uCeuSol.value.copy(mistura(mistura(C('#c6d8ea'), C('#ffcf8c'), dourado), C('#1c2644'), estado.noite));
     ceu.uCeuOposto.value.copy(mistura(mistura(C('#adc3dc'), C('#a99ccc'), dourado), C('#0f1630'), estado.noite));
     ceu.uNoiteM.value = estado.noite;
+    // contraluz dourado nas copas (lod.js): só com o sol baixo
+    contraluz.uSolMundo.value.copy(dirSol);
+    contraluz.uContraluz.value.set('#ffb04a').multiplyScalar(dourado * 1.9 * dia);
     renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.36;
     if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
   }
@@ -127,8 +136,16 @@ export function criarBrilhos(lista) {
   const pocaMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const pocas = new THREE.InstancedMesh(discoGeo, pocaMat, n);
   const o3 = new THREE.Object3D();
-  lista.forEach((l, i) => { o3.position.set(l.pos.x, l.chao ?? l.pos.y - 1.5, l.pos.z); o3.scale.setScalar(l.tam * 2.4); o3.updateMatrix(); pocas.setMatrixAt(i, o3.matrix); pocas.setColorAt(i, c.set(l.cor)); });
+  // `poca` encolhe a poça de uma luz (a fonte e a cova pediam menos: somadas ao brilho da água, estouravam)
+  lista.forEach((l, i) => { o3.position.set(l.pos.x, l.chao ?? l.pos.y - 1.5, l.pos.z); o3.scale.setScalar(l.tam * 2.4 * (l.poca ?? 1)); o3.updateMatrix(); pocas.setMatrixAt(i, o3.matrix); pocas.setColorAt(i, c.set(l.cor)); });
   pocas.instanceMatrix.needsUpdate = true; pocas.renderOrder = 4; pocas.frustumCulled = false;
   p.add(pocas);
-  return { objeto: p, mat, pocaMat };
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  /** Apaga uma luz (a torre que cai leva o seu farol e a poça dele). */
+  const apagar = (i) => {
+    if (i == null || i < 0 || i >= n) return;
+    geo.attributes.tam.array[i] = 0; geo.attributes.tam.needsUpdate = true;
+    pocas.setMatrixAt(i, zero); pocas.instanceMatrix.needsUpdate = true;
+  };
+  return { objeto: p, mat, pocaMat, apagar };
 }

@@ -24,6 +24,9 @@ const perto = [], longe = [], longeBlocos = [], pequenos = [];
 const esfera = new THREE.Sphere();
 // faixas de mistura em unidades do mundo: x,y = árvores (perto ↔ longe); z,w = objetos pequenos (somem)
 const uFaixa = { value: new THREE.Vector4(1e6, 1e6 + 1, 1e6, 1e6 + 1) };
+// Rodada 4: contraluz nas copas no fim de tarde. Toda a vegetação passa por comLod, então é aqui que ela ganha
+// uma borda dourada nas faces viradas para o sol baixo (luz.js acende pela hora; de dia e de noite é zero).
+export const contraluz = { uContraluz: { value: new THREE.Color(0, 0, 0) }, uSolMundo: { value: new THREE.Vector3(0, 1, 0) } };
 
 // Distância (unidades do mundo) por pixel de distância focal: d = focal × K. Calibrado em 1600×900 (focal
 // 1569 px, câmera a DIST_MAX do chão no mapa inteiro) para a mata ficar toda de longe no mapa inteiro e toda
@@ -39,6 +42,7 @@ export function comLod(mat, papel) {
   mat.onBeforeCompile = (sh, r) => {
     ant.call(mat, sh, r);
     sh.uniforms.uLodFaixa = uFaixa;
+    sh.uniforms.uContraluz = contraluz.uContraluz; sh.uniforms.uSolMundo = contraluz.uSolMundo;
     const faixa = papel === 'pequeno' ? 'uLodFaixa.zw' : 'uLodFaixa.xy';
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec4 uLodFaixa; varying float vLodF;')
@@ -55,7 +59,14 @@ export function comLod(mat, papel) {
         vLodF = step(mix(${faixa}.x, ${faixa}.y, lodH), distance(cameraPosition, lodP));`);
     // a versão de perto some exatamente onde a de longe aparece (as duas nunca se sobrepõem)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLodF;')
+      .replace('#include <common>', '#include <common>\nvarying float vLodF; uniform vec3 uContraluz; uniform vec3 uSolMundo;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          // borda da copa virada para o sol baixo: acende em ouro (a cor da própria folha, puxada para o sol)
+          vec3 lv = normalize((viewMatrix * vec4(uSolMundo, 0.0)).xyz), vv = normalize(vViewPosition);
+          float borda = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 1.7), virada = smoothstep(0.1, 0.7, dot(normal, lv));
+          totalEmissiveRadiance += uContraluz * (0.35 + diffuseColor.rgb) * borda * virada;
+        }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (${papel === 'longe' ? 'vLodF < 0.5' : 'vLodF > 0.5'}) discard;`);
   };
