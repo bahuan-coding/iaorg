@@ -2,7 +2,7 @@
 
 Cada aspecto do jogo tem um **head**: um especialista com uma definição exata do que domina, do que olha e de como dá nota. O comitê é o conjunto dos heads. A cada rodada, cada head dá uma nota de 0 a 10 ao seu aspecto, com a prova do que viu, e aponta as correções que mais sobem a nota. As equipes corrigem e a rodada se repete.
 
-**Nota incrível:** 9 ou mais em todos os aspectos, com nenhum item abaixo de 8. Enquanto não chega, a rodada seguinte ataca primeiro as menores notas.
+**Nota mínima: 9,5.** Cada head forma uma equipe de quatro, e a equipe vota. A nota é a mediana dos quatro votos; passa com 9,5 ou mais e nenhum voto abaixo de 9. Abaixo disso, refaz. As equipes e a direção atual do jogo estão em [`docs/arena/DIRECAO.md`](../arena/DIRECAO.md).
 
 ## Como uma rodada funciona
 
