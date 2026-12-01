@@ -67,7 +67,7 @@ function htmlVitrine(S) {
       <label class="field"><span>Mundo da vitrine</span>
         <select name="mundo"><option value="">O mesmo do escritório</option>${MUNDOS.map((m) => `<option value="${esc(m.id)}" ${d.mundo === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>
       <fieldset class="mu-nomes"><legend>Como os nomes aparecem</legend>
-        <label class="check"><input type="radio" name="nomes" value="classe" ${d.nomes !== 'primeiro' ? 'checked' : ''}> Só a classe (Guardião, Arquimago…). Recomendado: ninguém é identificado.</label>
+        <label class="check"><input type="radio" name="nomes" value="classe" ${d.nomes !== 'primeiro' ? 'checked' : ''}> Só a classe (Baluarte, Arquimago…). Recomendado: ninguém é identificado.</label>
         <label class="check"><input type="radio" name="nomes" value="primeiro" ${d.nomes === 'primeiro' ? 'checked' : ''}> O primeiro nome de cada pessoa e de cada agente</label>
       </fieldset>
       <label class="field"><span>Objetivo público (opcional)</span><input name="objetivoPublico" value="${esc(d.objetivoPublico || '')}" maxlength="120" placeholder="Ex.: Lançar o novo aplicativo">

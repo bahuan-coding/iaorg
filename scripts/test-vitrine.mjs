@@ -78,7 +78,7 @@ check('funções automáticas ficam de fora', !r1.agentes.some((a) => a.id === V
 check('ids opacos no formato v + 10 hex', r1.agentes.every((a) => /^v[0-9a-f]{10}$/.test(a.id)));
 check('ids opacos estáveis', JSON.stringify(V.retratoPublico(A, ctx).agentes.map((a) => a.id)) === JSON.stringify(r1.agentes.map((a) => a.id)));
 check('ids opacos diferentes dos ids reais e entre empresas', r1.agentes.every((a) => !ID_REAL.includes(a.id)) && V.idOpaco(A.id, 'mariana') !== V.idOpaco(B.id, 'mariana'));
-check('nomes "classe": nome = classe ou "Agente de IA"', r1.agentes.map((a) => a.nome).join('|') === 'Guardião Veterano|Aprendiz|Agente de IA');
+check('nomes "classe": nome = classe ou "Agente de IA"', r1.agentes.map((a) => a.nome).join('|') === 'Baluarte Veterano|Aprendiz|Agente de IA');
 check('estação com rótulo da tabela fixa', r1.agentes[0].estacao?.label === 'escrevendo código' && r1.agentes[0].estacao.kind === 'editando');
 check('estação com tipo desconhecido é descartada', r1.agentes[1].estacao === null);
 check('status fora da lista vira idle', r1.agentes[2].status === 'idle' && r1.agentes[0].status === 'working');

@@ -950,7 +950,7 @@ export class Office {
       const lookKey = JSON.stringify([look, a.color]);
       if (av.lookKey !== lookKey) { av.lookKey = lookKey; this.loadModel(av, { ...a, look }); }
       av.nameEl.textContent = a.role ? `${a.name} — ${a.role}` : a.name;
-      // na vitrine o nome já é a classe ("Guardião"): não repete
+      // na vitrine o nome já é a classe ("Baluarte"): não repete
       const arq = a.arquetipo?.titulo || '';
       av.arqEl.textContent = arq && arq.toLowerCase() !== String(a.name || '').toLowerCase() ? arq : '';
       av.arqEl.title = a.arquetipo?.significado || '';

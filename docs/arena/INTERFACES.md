@@ -36,7 +36,7 @@ Regra de ouro: **a partida não sabe desenhar e o desenho não sabe regra.** A p
 
 ## 2. Eventos de trabalho (o que entra)
 
-São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. **O envelope abaixo é proposta (a confirmar): hoje não existe.** O que a vitrine entrega hoje (`server/vitrine.js`, função `eventoPublico`) é `{ tipo: 'estacao', id, ev }`, `{ tipo: 'agente', id, status }`, `{ tipo: 'evento', id, ev }`, `{ tipo: 'aplauso', total, n }` e `{ tipo: 'atualizar' }`: sem `seq`, sem `em`, sem `projeto`, e com `id` no lugar de `quem`. O envelope proposto:
+São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. **O envelope abaixo foi confirmado pela equipe da partida em 01/12/2026 (rodada 1) e é o que `aplicar` recebe; a fonte ao vivo ainda não o envia (itens da fase 04).** O que a vitrine entrega hoje (`server/vitrine.js`, função `eventoPublico`) é `{ tipo: 'estacao', id, ev }`, `{ tipo: 'agente', id, status }`, `{ tipo: 'evento', id, ev }`, `{ tipo: 'aplauso', total, n }` e `{ tipo: 'atualizar' }`: sem `seq`, sem `em`, sem `projeto`, e com `id` no lugar de `quem`. O envelope proposto:
 
 ```js
 { seq: 412, em: 1764558000000, quem: 'v1a2b3c4d5e', projeto: 'p7f3a', ev: { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm' } } }
@@ -59,7 +59,17 @@ Eventos que a Arena precisa e que **ainda não existem** (cada um tem item no ro
 | `incidente`, `auditoria` | `fase: 'abre' \| 'fecha'` | `AR-DADO-019` |
 | `mana` | `fracao: 0..1` (na pública, só a faixa) | `AR-DADO-020` |
 | `objetivo` | `progresso: 0..1`, `marcos: n`, `cumpridos: n`, `fim?: 'vitoria' \| 'tregua'` | `AR-DADO-033` |
-| `desfeito` | o commit ou a publicação foi desfeita | `AR-PART-024` |
+| `desfeito` | `alvo: 'commit' \| 'publicacao'`, `ref` (código opaco do que foi desfeito) | `AR-PART-024` |
+| `tarefa_destravada` | `id` | `AR-PART-022` |
+| `pausa` | `fase: 'abre' \| 'fecha'` (a empresa parou: feriado, fim de turno geral) | `AR-PART-031` |
+
+Campos acrescentados em 01/12/2026, a pedido da equipe da partida (rodada 1):
+
+- `commit.ref`: código opaco do commit, para o `desfeito` achar a onda. Na fonte pública ele é opaco e sem relação com o hash.
+- `tarefa_concluida.tipo_tarefa`: a opção de lista que decide a torre.
+- `ev.agente: true` quando quem trabalha é um agente de IA.
+- `id` em `objetivo`, `incidente` e `auditoria`, para abrir e fechar o mesmo.
+- `aplauso` e `marca` ficam **fora da ordem de `seq`**: a torcida nunca muda a partida.
 
 Nenhum evento leva texto livre na fonte pública. Na fonte interna, só os campos do nível `detalhe` de [`docs/estacao/CONTRATO.md`](../estacao/CONTRATO.md).
 
@@ -87,16 +97,27 @@ O lance é a única coisa que o elenco, a interface, o narrador, o som e o diret
 | `nivel` | o herói subiu de nível | `heroi`, `nivel` |
 | `dia`, `noite` | hora do dia | |
 | `gesto`, `aplauso`, `marca`, `chamado` | quem trabalha e quem assiste | conforme o caso |
+| `onda_recua` | Pull Request fechado sem mesclar; commit desfeito | `rota` |
+| `reuniao` | vários heróis parados ao mesmo tempo no horário de trabalho | `n` |
+| `classe` | o herói mudou de classe pelo trabalho recente | `heroi`, `classe` |
+| `item` | um feito real, uma vez por partida | `heroi`, `item` |
+| `pressao` | falha aberta há muito tempo | `rota`, `forca` |
+| `pausa` | a empresa parou ou voltou | `fase` |
+| `partida_fim` | objetivo cumprido ou trégua | `fim` |
 
-Funções da partida (**a confirmar** na primeira entrega da equipe):
+Todo lance leva `causa`: o `seq` do evento de trabalho que o gerou (ou `relogio`, para o que nasce só do tempo). Lance sem causa não existe.
+
+Funções da partida (confirmadas na rodada 1 da equipe, em 01/12/2026):
 
 ```js
 // public/arena/partida/index.js — puro: serve no navegador e no Node, sem Three.js
 export function novaPartida(config)       // { planta, projetos, herois, objetivo, semente, inicioEm }
-export function aplicar(partida, evento)  // recebe um envelope da seção 2 e devolve os lances gerados
+export function aplicar(partida, evento)  // recebe um envelope da seção 2, anda o relógio até `em` e devolve os lances; evento que não vira lance volta como `absorvido`, com o motivo
 export function avancar(partida, agora)   // o tempo passou: ondas marcham, encontros acontecem; devolve lances
 export function retrato(partida)          // o estado para desenhar: heróis, ondas, torres, Núcleos, Guardião, mana, relógio
 export const REGRAS                       // a tabela pública das regras (vira docs/arena/PARTIDA.md)
+export function gravar(partida)           // a gravação da seção 7
+export function tocar(gravacao, ate)      // refaz a partida a partir da gravação, com a versão das regras em que foi feita
 ```
 
 **Determinismo:** os mesmos eventos, na mesma ordem, com a mesma semente, dão sempre a mesma partida. Nada de `Math.random()` sem semente nem de relógio escondido na partida e no elenco. É isso que permite a linha do tempo, a reprise e o vídeo idêntico.
@@ -152,7 +173,7 @@ A lista do que pode sair é a única regra: o que não está nela não sai. O sa
 
 ## 7. Gravação
 
-Uma partida guardada é um arquivo com: versão das regras, a planta, os heróis (código, classe), a semente e os envelopes da seção 2 em ordem. Tocar a gravação refaz a partida igual. A gravação pública só tem dados da fonte pública; a interna nunca vai para o site público nem para o repositório.
+Uma partida guardada é um arquivo `{ formato, regras, planta, fonte, simulacao, config: { semente, inicioEm, fuso, publica, projetos, herois, objetivo }, envelopes }`: a versão do formato e das regras, a planta, de onde vieram os dados, a marca de simulação, a configuração (com o fuso gravado) e os envelopes da seção 2 em ordem. Tocar a gravação refaz a partida igual. A gravação pública só tem dados da fonte pública; a interna nunca vai para o site público nem para o repositório.
 
 ## 8. Como conferir
 

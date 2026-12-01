@@ -8,7 +8,7 @@ export const TIPOS = ['feat', 'fix', 'refactor', 'perf', 'test', 'docs', 'chore'
 export const ARQUETIPOS = {
   feat: { id: 'arquimago', titulo: 'Arquimago', personagem: 'mage', cor: '#8f7fd0', glifo: 'feat',
     significado: 'Traz ao mundo o que não existia. A maior parte do que faz são funcionalidades novas.' },
-  fix: { id: 'guardiao', titulo: 'Guardião', personagem: 'knight', cor: '#4fbf8a', glifo: 'fix',
+  fix: { id: 'guardiao', titulo: 'Baluarte', personagem: 'knight', cor: '#4fbf8a', glifo: 'fix',
     significado: 'Segura a linha. A maior parte do que faz é consertar o que quebrou e proteger o que funciona.' },
   refactor: { id: 'lamina', titulo: 'Lâmina', personagem: 'rogue', cor: '#e07a2f', glifo: 'refactor',
     significado: 'Entra, reorganiza por dentro e sai sem mudar o que se vê de fora. A maior parte do que faz é refatoração.' },
