@@ -470,16 +470,21 @@ vec3 corDoChao(vec3 w, vec3 n){
   // trilhas da selva, mais estreitas e com grama no meio
   // do lado deles a trilha é mais estreita (até ~3 de largura, menos da metade da rota) e de cinza de cinzas,
   // mais escura que a rota: a rota é sempre a faixa mais clara do lado deles (júri, rodada 3)
-  float tA = mix(1.1, 0.55, lado), tB = mix(2.2, 1.35, lado);
+  float tA = mix(1.1, 0.8, lado), tB = mix(2.2, 1.65, lado); // (rodada 8: a deles um pouco mais larga, 0,55-1,35 → 0,8-1,65)
   float trilha = (1.0 - smoothstep(tA, tB, dTrilha + (aRuido(p * 0.7) - 0.5) * mix(1.4, 0.8, lado))) * (1.0 - plato);
   // jardim do terreno alto: grama baixa e mais clara do nosso lado, cinza de cinzas do lado deles
   vec3 jardim = mix(mix(uGN1, vec3(0.40, 0.50, 0.25), 0.3), mix(uGE1, uCinza, 0.4), lado) * (0.92 + 0.16 * aRuido(p * 1.3));
   { vec2 cf = p * 2.2, iff = floor(cf); float df = length(fract(cf) - 0.3 - 0.4 * vec2(aHash(iff + 0.7), aHash(iff + 5.9)));
     jardim = mix(jardim, jardim * vec3(1.3, 1.18, 0.65), (1.0 - smoothstep(0.08, 0.16, df)) * step(0.9, aHash(iff)) * (1.0 - lado)); } // florzinhas
   col = mix(col, jardim, smoothstep(0.6, 0.95, plato) * (1.0 - selva));
-  vec3 terraTrilha = mix(terra, mix(uCinza, terra, 0.35) * 0.82, lado);
+  // Rodada 8 (júri: "as trilhas internas se confundem com o chão da mata"): do lado deles a trilha passa a ser
+  // um tom ACIMA do chão da mata (cinza de terra batida, entre a mata e a rota, que segue a faixa mais clara), com
+  // a borda desenhada: um friso escuro estreito onde a terra encontra a mata (pisada contra folha podre).
+  vec3 terraTrilha = mix(terra, mix(uCinza, terra, 0.68) * 0.9, lado);
   col = mix(col, terra * 0.95, max(rota, gasto * 0.75));
-  col = mix(col, terraTrilha * 0.95, trilha * 0.85 * (1.0 - rota));
+  float friso = smoothstep(0.08, 0.35, trilha) * (1.0 - smoothstep(0.35, 0.7, trilha)) * lado * (1.0 - rota) * (1.0 - plato);
+  col *= 1.0 - 0.28 * friso;
+  col = mix(col, terraTrilha * 0.95, mix(trilha * 0.85, smoothstep(0.35, 0.75, trilha) * 0.95, lado) * (1.0 - rota));
   // lajes das bases (a rota dentro da base vira calçada mais clara)
   float pedra = 0.0;
   if (pav > 0.2) {

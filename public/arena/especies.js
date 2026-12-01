@@ -147,41 +147,60 @@ export function espinheiro({ cor = '#4a3a52', sem = 11 } = {}) {
 // duas copas ralas penduradas nas pontas), a copa murcha em guarda-chuva, o tronco caído e o toco. O pinheiro
 // de brasa dos modelos fica como destaque raro.
 
-/** Árvore torta: tronco em três lances que se dobra, dois galhos nus e duas copas ralas e murchas. ~70 triângulos. */
-export function torta({ copa = '#6c6156', casca = '#3b3034', sem = 31 } = {}) {
-  const r = semente(sem), lean = 0.1 + r() * 0.08, a = r() * 6.3;
-  const cx = Math.cos(a), cz = Math.sin(a);
-  const p0 = [0, 0, 0], p1 = [cx * lean, 0.34, cz * lean], p2 = [cx * lean * 0.4 - cz * 0.1, 0.6, cz * lean * 0.4 + cx * 0.1], p3 = [cx * lean * 1.6, 0.8, cz * lean * 1.6];
-  const partes = [
-    { geo: galho(p0, p1, 0.075, 0.055, 5), cor: casca, escuro: 0.7, claro: 0.95, ruido: 0.05 },
-    { geo: galho(p1, p2, 0.055, 0.04, 4), cor: casca, escuro: 0.8, claro: 1.0, ruido: 0.05 },
-    { geo: galho(p1, p3, 0.04, 0.022, 3), cor: casca, escuro: 0.85, claro: 1.05, ruido: 0.05 },
-    // galho nu que sai para o outro lado: a silhueta deles tem pontas, não bolas
-    { geo: galho(p2, [p2[0] - cx * 0.28, 0.86, p2[2] - cz * 0.28], 0.03, 0.012, 3), cor: casca, escuro: 0.85, claro: 1.1, ruido: 0.05 },
-  ];
-  // copas ralas: bolas achatadas e pendidas nas pontas dos lances (murchas: escuras embaixo, pouco brilho em cima)
-  partes.push({ geo: bola(0.15, p3[0], 0.8, p3[2], 1.3, 0.5, 1.1), cor: copa, escuro: 0.5, claro: 0.95, ruido: 0.14, tremor: 0.09 });
-  partes.push({ geo: bola(0.13, p2[0], 0.64, p2[2], 1.25, 0.55, 1.2), cor: copa, escuro: 0.48, claro: 0.9, ruido: 0.14, tremor: 0.08 });
+// Rodada 8 (júri da rodada 7: "de cima as copas leem como pilhas de lajes facetadas, pedra e não árvore"): a
+// copa deles deixa de ser uma ou três chapas chatas e largas e vira uma galhada. Do tronco saem cinco a seis
+// galhos que se abrem e se dobram (claros, de madeira morta: de cima é o desenho de raios que diz "árvore"),
+// e a folha é rala, em tufos pequenos e soltos nas pontas e no meio dos galhos, com vão entre eles. Vista de
+// cima: o garfo do tronco no meio, os galhos riscando para fora e os tufos escuros espalhados, com o chão e os
+// galhos aparecendo entre eles. ~110 a 140 triângulos.
+// tufo: bipirâmide de 6 lados com a borda irregular (de cima o contorno é um tufo recortado, não um losango
+// como o octaedro, que lia como confete); 12 triângulos
+const tufo = (r, x, y, z, rr, sx = 1.25, sy = 0.62) => {
+  const pos = [], R0 = rr * (0.85 + r() * 0.3), top = [0, R0 * sy, 0], fundo = [0, -R0 * sy * 0.8, 0], aro = [];
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + r() * 0.5, d = R0 * sx * (0.7 + r() * 0.45); aro.push([Math.cos(a) * d, (r() - 0.5) * R0 * 0.3, Math.sin(a) * d]); }
+  for (let k = 0; k < 6; k++) { const a = aro[k], b = aro[(k + 1) % 6]; pos.push(...top, ...b, ...a, ...fundo, ...a, ...b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.translate(x, y, z); return g;
+};
+function galhada({ copa, copa2 = copa, casca, sem, ramos = 5, topoY = 0.5, lean = 0.06, alcance = 0.36, sobe = 0.18, tufos = 1, rTufo = 0.1, garfo = false }) {
+  const r = semente(sem), a = r() * 6.3;
+  const topo = [Math.cos(a) * lean, topoY, Math.sin(a) * lean];
+  const partes = [{ geo: galho([0, 0, 0], topo, 0.07, 0.045, 5), cor: casca, escuro: 0.62, claro: 0.95, ruido: 0.05 }];
+  // garfo: o tronco se divide em dois lances antes dos galhos (a árvore torta)
+  const bases = [topo];
+  if (garfo) {
+    const b2 = a + 2.6, t2 = [topo[0] + Math.cos(b2) * 0.14, topoY + 0.16, topo[2] + Math.sin(b2) * 0.14];
+    const t1 = [topo[0] + Math.cos(a) * 0.12, topoY + 0.2, topo[2] + Math.sin(a) * 0.12];
+    partes.push({ geo: galho(topo, t1, 0.045, 0.032, 4), cor: casca, escuro: 0.8, claro: 1.0, ruido: 0.05 }, { geo: galho(topo, t2, 0.04, 0.03, 4), cor: casca, escuro: 0.8, claro: 1.0, ruido: 0.05 });
+    bases.splice(0, 1, t1, t2);
+  }
+  for (let k = 0; k < ramos; k++) {
+    const o = bases[k % bases.length], b = a + (k / ramos) * Math.PI * 2 + (r() - 0.5) * 0.7, l = alcance * (0.75 + r() * 0.45);
+    const cb = Math.cos(b), sb = Math.sin(b);
+    // o galho sobe, se dobra e pende na ponta (dois lances); o segundo lance desvia um pouco de lado
+    const meio = [o[0] + cb * l * 0.5, o[1] + sobe * (0.7 + r() * 0.5), o[2] + sb * l * 0.5];
+    const dv = (r() - 0.5) * 0.5, ponta = [o[0] + Math.cos(b + dv) * l, meio[1] + 0.02 - r() * 0.07, o[2] + Math.sin(b + dv) * l];
+    partes.push({ geo: galho(o, meio, 0.034, 0.022, 3), cor: casca, escuro: 0.85, claro: 1.12, ruido: 0.06 });
+    partes.push({ geo: galho(meio, ponta, 0.022, 0.01, 3), cor: casca, escuro: 0.9, claro: 1.15, ruido: 0.06 });
+    // tufo na ponta (sempre) e, num galho sim outro não, um tufo menor no meio: rala, com vão entre os tufos
+    const c = k % 2 ? copa2 : copa;
+    partes.push({ geo: tufo(r, ponta[0], ponta[1] + 0.03, ponta[2], rTufo), cor: c, escuro: 0.5, claro: 1.0, ruido: 0.16, tremor: rTufo * 0.5 });
+    if (tufos > 1 && k % 2 === 0) {
+      const t = [meio[0] + Math.cos(b + 1.4) * 0.05, meio[1] + 0.04, meio[2] + Math.sin(b + 1.4) * 0.05];
+      partes.push({ geo: tufo(r, t[0], t[1], t[2], rTufo * 0.72), cor: k % 4 ? copa : copa2, escuro: 0.52, claro: 1.0, ruido: 0.16, tremor: rTufo * 0.4 });
+    }
+  }
   return juntar(partes, sem);
 }
 
-/** Copa murcha em guarda-chuva: tronco fino e inclinado que se abre em três galhos, cada um com uma copa chata
- *  e rala de borda caída (entre elas se vê o galho: não é cogumelo nem bola). ~90 triângulos. */
-export function guardaChuva({ copa = '#5c5258', casca = '#352a30', sem = 37 } = {}) {
-  const r = semente(sem), a = r() * 6.3, lean = 0.05 + r() * 0.05, topo = [Math.cos(a) * lean, 0.56, Math.sin(a) * lean];
-  const partes = [{ geo: galho([0, 0, 0], topo, 0.06, 0.04, 5), cor: casca, escuro: 0.7, claro: 0.95, ruido: 0.05 }];
-  for (let k = 0; k < 3; k++) {
-    const b = a + k * 2.1 + (r() - 0.5) * 0.6, l = 0.2 + r() * 0.08;
-    const ponta = [topo[0] + Math.cos(b) * l, 0.7 + r() * 0.06, topo[2] + Math.sin(b) * l];
-    partes.push({ geo: galho(topo, ponta, 0.035, 0.018, 3), cor: casca, escuro: 0.8, claro: 1.0, ruido: 0.05 });
-    const c = new THREE.IcosahedronGeometry(0.17 + r() * 0.04, 0);
-    c.scale(1.6, 0.4, 1.5);
-    const pa = c.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const d = Math.hypot(pa.getX(i), pa.getZ(i)); pa.setY(i, pa.getY(i) - d * d * 0.9); }
-    c.translate(ponta[0], ponta[1] + 0.05, ponta[2]);
-    partes.push({ geo: c, cor: copa, escuro: 0.45, claro: 0.95, ruido: 0.14, tremor: 0.05 });
-  }
-  return juntar(partes, sem);
+/** Árvore torta: tronco que se divide em dois lances, cinco galhos tortos e tufos ralos nas pontas. ~120 triângulos. */
+export function torta({ copa = '#6c6156', copa2, casca = '#3b3034', sem = 31 } = {}) {
+  return galhada({ copa, copa2: copa2 || copa, casca, sem, ramos: 5, topoY: 0.42, lean: 0.12, alcance: 0.34, sobe: 0.16, tufos: 2, rTufo: 0.108, garfo: true });
+}
+
+/** Copa murcha em guarda-chuva: tronco reto e alto que se abre em seis galhos quase deitados, tufos chatos nas
+ *  pontas e no meio (de cima: uma roda de raios com folha nas pontas, não uma chapa). ~130 triângulos. */
+export function guardaChuva({ copa = '#5c5258', copa2, casca = '#352a30', sem = 37 } = {}) {
+  return galhada({ copa, copa2: copa2 || copa, casca, sem, ramos: 6, topoY: 0.58, lean: 0.05, alcance: 0.4, sobe: 0.1, tufos: 2, rTufo: 0.11 });
 }
 
 /** Tronco caído: o comprimento é 1 (deitado em x), com a placa de raízes erguida numa ponta e dois tocos de galho. ~50 triângulos. */
@@ -240,19 +259,22 @@ export function longeSeca(casca) {
   return juntar(partes, 1);
 }
 /** Árvore torta de longe: tronco inclinado e uma copa chata pendida para o lado. ~26 triângulos. */
-export function longeTorta(copa, casca) {
-  return juntar([
-    { geo: galho([0, 0, 0], [0.16, 0.62, 0.04], 0.08, 0.05, 3), cor: casca, escuro: 0.75, claro: 1, ruido: 0 },
-    { geo: bola(0.2, 0.2, 0.74, 0.04, 1.4, 0.55, 1.2), cor: copa, escuro: 0.5, claro: 0.95, ruido: 0.05, centro: [0.2, 0.74, 0.04], achata: [1.4, 0.55, 1.2] },
-  ], 1);
-}
-/** Guarda-chuva de longe: copa larga e chata num tronco fino. ~26 triângulos. */
-export function longeGuardaChuva(copa, casca) {
-  return juntar([
-    { geo: tronco(0.06, 0.04, 0.66, 3), cor: casca, escuro: 0.75, claro: 1, ruido: 0 },
-    { geo: bola(0.27, 0, 0.72, 0, 1.6, 0.36, 1.5), cor: copa, escuro: 0.45, claro: 0.95, ruido: 0.04, centro: [0, 0.62, 0], achata: [1.6, 0.6, 1.5] },
-  ], 1);
-}
+// (rodada 8: de longe também deixa de ser uma chapa só: tronco e três tufos soltos, com vão entre eles, na mesma
+// roda da galhada de perto, para a troca de versão não virar a árvore em laje)
+const tufosLonge = (copa, casca, y, raio, rt) => {
+  const partes = [{ geo: tronco(0.07, 0.045, y, 3), cor: casca, escuro: 0.75, claro: 1, ruido: 0 }];
+  for (let k = 0; k < 3; k++) {
+    const b = k * 2.09 + 0.3, x = Math.cos(b) * raio, z = Math.sin(b) * raio, yy = y + 0.06 + k * 0.03;
+    const g = new THREE.OctahedronGeometry(rt, 0); g.scale(1.3, 0.62, 1.2); g.translate(x, yy, z);
+    partes.push({ geo: g, cor: copa, escuro: 0.5, claro: 1.0, ruido: 0.05, centro: [x, yy - 0.04, z], achata: [1.3, 0.62, 1.2] });
+    partes.push({ geo: galho([0, y, 0], [x * 0.9, yy, z * 0.9], 0.028, 0.014, 3), cor: casca, escuro: 0.9, claro: 1.1, ruido: 0 });
+  }
+  return juntar(partes, 1);
+};
+/** Árvore torta de longe: tronco, três galhos e três tufos soltos. ~42 triângulos. */
+export function longeTorta(copa, casca) { return tufosLonge(copa, casca, 0.55, 0.24, 0.13); }
+/** Guarda-chuva de longe: tronco fino, três galhos abertos e três tufos chatos. ~42 triângulos. */
+export function longeGuardaChuva(copa, casca) { return tufosLonge(copa, casca, 0.62, 0.3, 0.14); }
 /** Octaedro achatado (arbustos de longe): 8 triângulos. */
 export function longeArbusto(cor) {
   const g = new THREE.OctahedronGeometry(0.55, 0); g.scale(1.1, 0.7, 1.1); g.translate(0, 0.36, 0);

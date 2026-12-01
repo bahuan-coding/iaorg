@@ -61,8 +61,16 @@ export function criarLuz({ cena, renderer, pesado }) {
     estado.dourado = dourado;
     const az = Math.PI * Math.min(1, Math.max(0, (h - 6) / 12));
     const dirSol = new THREE.Vector3(Math.cos(az) * 0.85, Math.max(0.3, el) * 1.5, 0.75 + 0.3 * Math.sin(az)).normalize();
-    const dirLua = new THREE.Vector3(-0.35, 1.25, 0.65).normalize();
+    // Rodada 8 (júri da rodada 7: "a noite é um quadro só das 18h15 às 5h45"): a lua anda. Nasce a leste perto
+    // das 18h, passa alta pelo sul à meia-noite e se põe a oeste perto das 6h, como o sol; a sombra das coisas
+    // gira com ela e a força dela sobe e desce com a altura. fN vai de 0 (18h) a 1 (6h).
+    const fN = (((h - 18) % 24) + 24) % 24 / 12, fNc = Math.min(1, fN), azL = Math.PI * fNc, elL = Math.sin(Math.PI * fNc);
+    const dirLua = new THREE.Vector3(Math.cos(azL) * 0.8, 0.45 + elL * 1.0, 0.7 + 0.25 * Math.sin(azL)).normalize();
     const dir = dia > 0.5 ? dirSol : dirLua;
+    // (rodada 8: a troca do sol pela lua era um salto: a lua alta acendia o chão de uma vez e o mapa clareava às
+    // 18h00 e às 6h00. Agora a luz direta se apaga na troca e volta devagar do outro lado: o crepúsculo é só céu)
+    // kSol cai com o dia até a troca; kLua sobe depois dela: as duas chegam perto de zero juntas, sem salto
+    const kSol = smooth(0.45, 1.0, dia), kLua = 1 - smooth(0.0, 0.55, dia);
     estado.solDir.copy(dir);
     sol.position.copy(dir).multiplyScalar(260); sol.target.position.set(0, 0, 0);
     // Rodada 3: o fim de tarde da rodada 2 ficou escuro e marrom. O sol baixo agora é ouro claro (não laranja),
@@ -70,10 +78,18 @@ export function criarLuz({ cena, renderer, pesado }) {
     // frias e legíveis, o lado aceso fica quente, e a cena continua clara.
     const corSol = mistura(mistura(C('#fff3dc'), C('#ffc27a'), dourado), C('#9cb2ff'), estado.noite);
     sol.color.copy(corSol); estado.solCor.copy(corSol);
-    sol.intensity = lerp(1.15, 3.1, dia) * (1 + dourado * 0.62);
-    hemi.color.copy(mistura(mistura(C('#d4e6ff'), C('#e4cfe6'), dourado), C('#5a6cb0'), estado.noite));
-    hemi.groundColor.copy(mistura(mistura(C('#5e5340'), C('#7a6050'), dourado), C('#1e2436'), estado.noite));
-    hemi.intensity = lerp(1.0, 0.86, dia) * (1 + dourado * 0.3);
+    // à noite a lua acende com a altura dela (0,7 a 1,25), não fica num valor só
+    const forcaLua = lerp(0.95, 1.35, elL);
+    sol.intensity = dia > 0.5 ? 3.1 * (1 + dourado * 0.62) * kSol : forcaLua * kLua;
+    // céu da noite: violeta no começo (resto do poente), anil fundo à meia-noite, azul-cinza antes de clarear
+    // (rodada 8: era uma cor só das 18h15 às 5h45)
+    const crepNoite = 1 - smooth(0.0, 0.16, fN), madrugada = smooth(0.8, 1.0, fNc);
+    const ceuNoite = mistura(mistura(C('#5a6cb0'), C('#7466ac'), crepNoite), C('#66749f'), madrugada);
+    const chaoNoite = mistura(mistura(C('#1e2436'), C('#2c2638'), crepNoite), C('#262e3a'), madrugada);
+    hemi.color.copy(mistura(mistura(C('#d4e6ff'), C('#e4cfe6'), dourado), ceuNoite, estado.noite));
+    hemi.groundColor.copy(mistura(mistura(C('#5e5340'), C('#7a6050'), dourado), chaoNoite, estado.noite));
+    // (rodada 8: o céu escurece junto com o dia na virada, sem o "+ dourado" que segurava a luz às 18h00)
+    hemi.intensity = lerp(lerp(0.84, 1.0, Math.max(crepNoite, madrugada * 0.8)), 1.0, dia) * (1 + dourado * 0.3 * dia);
     estado.ambiente = lerp(0.5, 1, dia);
     const nevoa = mistura(mistura(C('#bcd0e2'), C('#f2c9a4'), dourado), C('#141c33'), estado.noite);
     cena.fog.color.copy(nevoa);
@@ -95,7 +111,9 @@ export function criarLuz({ cena, renderer, pesado }) {
     // um pouco, para a mata não sumir sob a lua. Do nosso lado é pouco (a mata verde não fechava, e mais que
     // isso lavava o volume das copas: t1 a t16); do lado deles e na moldura é o que tira a mancha preta
     contraluz.uPreench.value.set(lerp(0.03, 0.08, dia), lerp(0.08, 0.34, dia), 0.9);
-    renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.36;
+    // (rodada 8: a exposição subia ao entardecer, 1,0 → 1,35, enquanto a luz caía, e o mapa clareava às 18h00;
+    // agora ela só sobe depois que a luz direta já se apagou, e a meia-noite é a hora mais funda)
+    renderer.toneMappingExposure = lerp(lerp(1.32, 1.4, Math.max(crepNoite, madrugada)), 1.0 + dourado * 0.36, smooth(0.0, 1.0, dia));
     if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
   }
 

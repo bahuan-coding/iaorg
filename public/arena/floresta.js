@@ -35,10 +35,12 @@ const PROPRIAS = {
   alamo: { geo: () => E.alamo({ copa: '#7a9450', sem: 5 }), longe: () => E.longeRedonda('#748e4c', '#7a6a56', 0.6, 0.26), alt: [6.0, 8.4], larg: 0.95 },
   // lado deles: espécies próprias de terra gasta (especies.js), cada uma com a sua silhueta de longe
   // (rodada 7: casca de madeira morta, cinza clara; o tronco escuro fechava em preto entre as copas)
-  torta: { geo: () => E.torta({ copa: '#6c6156', casca: '#6e6264', sem: 31 }), longe: () => E.longeTorta('#665b52', '#5e5254'), alt: [4.2, 6.0], larg: 1.0, deles: true },
-  tortaB: { geo: () => E.torta({ copa: '#5e5462', casca: '#645a5e', sem: 34 }), longe: () => E.longeTorta('#584e5c', '#564c50'), alt: [3.6, 5.2], larg: 1.05, deles: true },
-  guarda: { geo: () => E.guardaChuva({ copa: '#5c5258', casca: '#685c60', sem: 37 }), longe: () => E.longeGuardaChuva('#564c54', '#584c50'), alt: [4.0, 5.4], larg: 1.0, deles: true },
-  guardaB: { geo: () => E.guardaChuva({ copa: '#635d50', casca: '#6a5e54', sem: 39 }), longe: () => E.longeGuardaChuva('#5d574a', '#5a4e46'), alt: [3.4, 4.6], larg: 0.95, deles: true },
+  // (rodada 8: copa em galhada com tufos ralos, de duas cores alternadas por galho; casca de madeira morta
+  // clara, porque de cima é o risco claro dos galhos entre os tufos escuros que diz "árvore", não "laje")
+  torta: { geo: () => E.torta({ copa: '#6c6156', copa2: '#625662', casca: '#83777a', sem: 31 }), longe: () => E.longeTorta('#635850', '#7a6e6c'), alt: [4.2, 6.0], larg: 1.0, deles: true },
+  tortaB: { geo: () => E.torta({ copa: '#5e5462', copa2: '#5a5058', casca: '#807678', sem: 34 }), longe: () => E.longeTorta('#5a5058', '#706668'), alt: [3.6, 5.2], larg: 1.05, deles: true },
+  guarda: { geo: () => E.guardaChuva({ copa: '#5c5258', copa2: '#54485a', casca: '#807476', sem: 37 }), longe: () => E.longeGuardaChuva('#544a56', '#766a68'), alt: [4.0, 5.4], larg: 1.0, deles: true },
+  guardaB: { geo: () => E.guardaChuva({ copa: '#635d50', copa2: '#5c5450', casca: '#8a7e72', sem: 39 }), longe: () => E.longeGuardaChuva('#5c5450', '#786c62'), alt: [3.4, 4.6], larg: 0.95, deles: true },
   // Rodada 4: árvores meio-vivas nas duas margens do rio (copa verde-oliva gasta, galho à vista): a mata passa
   // de um lado para o outro aos poucos, como o chão, em vez de trocar de uma vez na margem
   meia: { geo: () => E.torta({ copa: '#6d7a48', casca: '#4a3a30', sem: 51 }), longe: () => E.longeTorta('#67734a', '#4a3a30'), alt: [4.4, 6.2], larg: 1.1 },
@@ -77,7 +79,9 @@ export async function criarFloresta({ campos, altura, pesado }) {
     if (bRio < 2.6 + bordaRasgada * 0.5) continue;
     // a árvore começa no alto do barranco da trilha (não na encosta): a faixa de rocha do degrau fica à vista.
     // Do lado deles a trilha é mais estreita (terreno.js) e a mata chega mais perto: as árvores fazem a parede
-    if (dTr < (ld > 4 ? 2.25 : 3.0) + bordaRasgada * 0.4) continue;
+    // (rodada 8: do lado deles a mata recua um pouco da trilha, 2,25 → 3,1: a copa rala pende sobre a beira, mas o
+    // chão claro da trilha se acha de relance entre os tufos)
+    if (dTr < (ld > 4 ? 3.1 : 3.0) + bordaRasgada * 0.4) continue;
     // miolo de um bloco de selva (longe de rota, trilha e rio): ali a mata deles fecha como a nossa
     const miolo = !fora && dRota > LARG_ROTA / 2 + 8 && dTr > 4.2 && bRio > 10;
     const pav = amostrar(campos.pavimento, px, pz);
@@ -110,7 +114,7 @@ export async function criarFloresta({ campos, altura, pesado }) {
       const morto = m1 > (miolo ? 0.7 : 0.6);
       const torcida = m2 > 0.5 ? 'torta' : 'tortaB', chuva = m2 > 0.45 ? 'guarda' : 'guardaB';
       if (morto) esp = t < 0.28 ? 'seca' : t < 0.5 ? 'secaM' : t < 0.65 ? 'secaP' : t < 0.86 ? torcida : t < 0.97 ? chuva : 'pinhoM';
-      else if (miolo) { esp = t < 0.5 ? torcida : t < 0.82 ? chuva : t < 0.9 ? 'secaM' : t < 0.96 ? 'pinhoM' : 'seca'; lw = 1.3 + r() * 0.2; }
+      else if (miolo) { esp = t < 0.5 ? torcida : t < 0.82 ? chuva : t < 0.9 ? 'secaM' : t < 0.96 ? 'pinhoM' : 'seca'; lw = 1.08 + r() * 0.14; } // (rodada 8: 1,3 → 1,1: menos copa empilhada)
       else esp = t < 0.41 ? torcida : t < 0.61 ? chuva : t < 0.75 ? 'secaM' : t < 0.85 ? 'secaP' : t < 0.94 ? 'seca' : t < 0.985 ? 'pinhoM' : 'pinho';
     }
     // a primeira fileira de cada rota é mais baixa (não tapa as tropas quando a câmera inclina)

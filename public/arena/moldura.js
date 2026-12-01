@@ -241,13 +241,21 @@ vec3 corDaMoldura(vec3 w, vec3 n, float cv){
     // Rodada 5: a 1600 px as fendas acesas eram riscos finos e soltos, liam como faísca. Brasa de verdade é um
     // leito: um veio quente no meio (laranja), um halo largo e escuro em volta (vermelho fundo, a rocha aquecida),
     // e os veios se juntam em grupos ao longo do pé do paredão, com trechos apagados entre um grupo e outro.
-    float dv = abs(camada - 0.5);
-    float veio = 1.0 - smoothstep(0.0, 0.05, dv), halo = 1.0 - smoothstep(0.03, 0.24, dv);
-    float grupo = (0.12 + 0.88 * smoothstep(0.4, 0.6, aRuido(p * 0.03 + 3.0))) * smoothstep(0.38, 0.58, aRuido(p * 0.1 + 1.0));
-    float fenda = halo * parede * grupo;
-    // (rodada 6: as fendas verticais também têm brasa no fundo, em trechos)
-    float brasaRacha = rachaV * smoothstep(0.45, 0.65, aRuido(p * 0.07 + 11.0));
-    gBrasaM = (veio * 0.9 + halo * 0.4) * parede * grupo * lado * (1.0 - smoothstep(260.0, 420.0, length(p))) + brasaRacha * 0.7 * lado;
+    // Rodada 8 (júri da rodada 7: "à noite a brasa das fendas vira um reticulado de linhas e pontos laranja na
+    // escarpa"): o veio aceso seguia a camada da rocha (fract da altura), uma linha por camada, e as fendas
+    // verticais cruzavam por cima: de longe, uma grade de riscos paralelos serrilhados. Agora a brasa não segue
+    // camada nenhuma: são leitos no pé do paredão (manchas macias, com um miolo quente pequeno), em grupos, e
+    // umas poucas fendas acesas soltas, curtas e largas o bastante para não serrilhar. Nada de linha repetida.
+    float grupo = (0.12 + 0.88 * smoothstep(0.4, 0.6, aRuido(p * 0.03 + 3.0)));
+    float pePar = smoothstep(0.5, 3.5, -cv) * smoothstep(0.2, 0.5, incl);
+    float leitoN = aFbm(p * 0.09 + 3.0);
+    float halo = smoothstep(0.56, 0.74, leitoN) * pePar;
+    float veio = smoothstep(0.7, 0.8, leitoN) * pePar;
+    float fenda = halo * grupo;
+    // fendas acesas: só uma em cada trecho, curta (some ao longo da parede e na altura)
+    float soltas = smoothstep(0.72, 0.82, aRuido(p * 0.05 + 11.0)) * smoothstep(0.55, 0.75, aRuido(vec2(ao * 0.09, w.y * 0.12) + 4.0));
+    float brasaRacha = rachaV * soltas;
+    gBrasaM = (veio * 0.9 + halo * 0.35) * grupo * lado * (1.0 - smoothstep(260.0, 420.0, length(p))) + brasaRacha * 0.6 * lado;
     gBrasaCorM = mix(vec3(0.55, 0.08, 0.02), vec3(1.0, 0.42, 0.1), veio);
     e = mix(e, mix(vec3(0.15, 0.045, 0.03), vec3(0.3, 0.1, 0.03), veio * uNoiteM), fenda * mix(0.4, 0.75, uNoiteM));
     col = lado >= 0.999 ? e : mix(col, e, lado);
