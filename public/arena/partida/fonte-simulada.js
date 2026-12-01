@@ -9,6 +9,7 @@
 //   agente:   um agente de IA que conclui tarefas o dia inteiro, sete dias por semana.
 import { ganhar, novaFicha, nivelDe, xpInicial } from '../../rpg.js';
 import { tamanhoCommit } from '../../arquetipos.js';
+import { VERSAO_REGRAS } from './regras.js';
 
 const SEG = 1000, MIN = 60 * SEG, H = 60 * MIN, DIA = 24 * H;
 
@@ -143,7 +144,7 @@ export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 
   brutos = comNiveis(brutos.sort((a, b) => a[0] - b[0]), historicos);
   const envelopes = envelopar(brutos);
   return {
-    formato: 'iaorg-arena-gravacao', regras: 1, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    formato: 'iaorg-arena-gravacao', regras: VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
     config: { semente, inicioEm, fuso, simulacao: true, projetos: [...new Set(time.map((m) => m.projeto))], herois: time.map((m) => ({ quem: m.quem, agente: m.perfil === 'agente', historico: HISTORICO[m.perfil], nivel: nivelDe(xpInicial(HISTORICO[m.perfil] || {})).nivel })),
       objetivo: { id: objetivoId, tarefas: tarefas ?? Math.max(3, Math.round(totalTarefas * 0.95)), marcos } },
     envelopes,
@@ -258,7 +259,9 @@ export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 
   ev(20, B, 'p-api', { tipo: 'pedido', assinatura: { intencao: 'criar', escala: 'epica', energia: 0.95 } });
   ev(26, B, 'p-api', { tipo: 'agente', paralelo: 5 });
   ev(40, B, 'p-api', { tipo: 'pensando' }); ev(80, B, 'p-api', { tipo: 'buscando' }); ev(130, B, 'p-api', { tipo: 'editando' });
-  ev(170, B, 'p-api', { tipo: 'ocioso' });
+  // o pedido épico de B segue em andamento: o turno só acaba às 6:50 (o trabalho longo)
+  ev(400, B, 'p-api', { tipo: 'editando' });
+  ev(410, B, 'p-api', { tipo: 'ocioso' });
   ev(175, B, 'p-api', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'g', mais: 640, menos: 80, ref: 'b0' } });
   ev(190, B, 'p-api', { tipo: 'teste', ok: true });
   ev(260, B, 'p-api', { tipo: 'push' });
@@ -306,7 +309,7 @@ export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 
   // o servidor avisa uma subida de nível no meio (a pessoa A já vinha de longe)
   niv.push([em(130), A, null, { tipo: 'nivel', nivel: 7 }]);
   return {
-    formato: 'iaorg-arena-gravacao', regras: 1, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    formato: 'iaorg-arena-gravacao', regras: VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
     config: { semente, inicioEm, fuso, simulacao: true, projetos: ['p-app', 'p-api', 'p-dados'],
       herois: [{ quem: A, historico: { fix: 20, test: 6 }, nivel: 6 }, { quem: B, historico: { feat: 12, refactor: 3 }, nivel: 9 }, { quem: C, agente: true }],
       objetivo: { id: 'objetivo-dez-minutos', tarefas: 6, marcos: 3 } },

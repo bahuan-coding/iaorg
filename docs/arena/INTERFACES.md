@@ -79,13 +79,15 @@ O lance é a única coisa que o elenco, a interface, o narrador, o som e o diret
 
 | Lance | Nasce de | Campos principais |
 |---|---|---|
-| `heroi_entra`, `heroi_sai`, `heroi_descansa` | estação liga, desliga, fica ociosa | `heroi` |
+| `heroi_entra`, `heroi_sai`, `heroi_descansa` | estação liga, desliga, fica ociosa | `heroi`; no descanso, `rota` e `onde` (`rota` com 3 minutos parado, `fonte` com 15) |
 | `heroi_trabalha` | ler, buscar, escrever, terminal, web, pensar | `heroi`, `rota`, `modo` |
 | `onda_sai` | commit | `rota`, `tropa` (um dos sete tipos), `tamanho` (`p`, `m`, `g`), `heroi` |
 | `onda_cruza` | push | `rota` |
-| `cerco` | Pull Request aberto, em revisão, aprovado, mesclado | `rota`, `fase` |
+| `cerco` | Pull Request aberto, em revisão, aprovado, mesclado | `rota`, `fase`, `commits` |
+| `onda_chega` | a onda entra no cerco, num compasso de 30 s; o cerco mostra no máximo 5 ondas e as seguintes o engrossam | `rota`, `ondas`, `n`, `commits`, `cerco`, `tropas`, `engrossa` |
+| `trabalho_longo` | pedido em andamento há mais de 5 minutos (uma vez por pedido, no máximo um a cada 5 minutos por herói) | `heroi`, `rota` |
 | `adversarias_surgem` | teste que falha, tarefa travada, CI vermelho | `rota`, `motivo`, `forca` |
-| `adversarias_abatidas` | teste que passa, correção, CI verde | `rota`, `por` (`heroi` ou `torre`) |
+| `adversarias_abatidas` | teste que passa, correção, CI verde | `rota`, `por` (`heroi` ou `torre`), `pressao` (a pressão que some junto) |
 | `habilidade`, `suprema` | pedido ao Claude; pedido épico | `heroi`, `familia` (a intenção), `escala`, `energia` |
 | `invocacao` | subagentes | `heroi`, `n` |
 | `sequencia` | vários commits ou pedidos seguidos | `heroi`, `n` |

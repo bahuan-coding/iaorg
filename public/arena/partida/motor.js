@@ -43,10 +43,10 @@ export function novaPartida(config = {}) {
     rotaDe: {}, projetosPorRota: [0, 0, 0], ordemProjetos: 0,
     herois: {}, ordemHerois: [],
     ondas: [], formando: {}, ultimaOnda: {},
-    cerco: ROTAS.map(() => ({ ondas: 0, tropas: 0, fase: null, refs: [] })),
+    cerco: ROTAS.map(() => ({ ondas: 0, chegadas: 0, commits: 0, tropas: 0, fase: null, refs: [] })),
     entreguesPorRota: [0, 0, 0],
     falhas: [],
-    torres: torresIniciais(),
+    torres: torresIniciais(), quedas: [], ultimaQueda: null, vitoriaPendente: false,
     nucleo: { nos: { caido: false }, eles: { caido: false } },
     pressao: [0, 0, 0],
     guardiao: [null, null], filaGuardiao: [],
@@ -81,7 +81,7 @@ function heroiNovo(p, quem, info = {}) {
     janela: [], janelaTarefas: [], pedidos: [], conjunto: [],
     nivel: limita(Math.floor(num(info.nivel, 1)), 1, 60),
     estado: 'fora', modo: null, rota: 1, ultimo: null, ultimoTrabalha: null,
-    invocacoes: 0, itens: [],
+    invocacoes: 0, itens: [], pedidoAberto: null, ultimoLongo: null,
     seq: { n: 0, ultimo: null, aberta: false, causa: null },
     rajada: { n: 0, ultimo: null, aberta: false, causa: null },
     guardiao: false, causaUltimo: null,
@@ -154,6 +154,7 @@ export function avancar(p, agora) {
     p.agora = t;
     if (movendo) mover(p, dt, out);
     prazos(p, out);
+    if (p.fim) break; // o Núcleo caiu na contagem: o relógio para
   }
   return out;
 }
@@ -170,9 +171,10 @@ export function retrato(p) {
       ondas: p.ondas.filter((o) => o.rota === ir).map((o) => ({ id: o.id, heroi: o.heroi, tropa: o.tropa, tamanho: o.tamanho, n: o.n, commits: o.commits, pos: r4(o.pos), cruzou: o.cruzou, estado: o.estado })),
       formando: Object.values(p.formando).filter((f) => f.rota === ir).length,
       adversarias: p.falhas.filter((f) => f.rota === ir).map((f) => ({ id: f.id, motivo: f.motivo, forca: f.forca, pos: r4(f.pos), estado: f.estado })),
-      cerco: { ondas: p.cerco[ir].ondas, tropas: p.cerco[ir].tropas, fase: p.cerco[ir].fase },
+      cerco: { ondas: p.cerco[ir].ondas, tropas: p.cerco[ir].tropas, commits: p.cerco[ir].commits, fase: p.cerco[ir].fase },
       pressao: p.pressao[ir],
     })),
+    quedasNaFila: p.quedas.filter((q) => !q.nucleo).length,
     torres: p.torres.map((t) => ({ id: t.id, lado: t.lado, rota: t.rota >= 0 ? ROTAS[t.rota] : 'nucleo', tier: t.tier, vida: r4(t.vida), caida: t.caida, proxima: proximaACair(p)?.id === t.id })),
     nucleos: { nos: { caido: p.nucleo.nos.caido }, eles: { caido: p.nucleo.eles.caido } }, // o nosso nunca cai: o teste de propriedade confere
     herois: p.ordemHerois.map((q) => {
@@ -257,6 +259,7 @@ function traduzir(p, seq, em, env, ev, tipo, out) {
     case 'ativo':
       return trabalhar(p, h, 'presenca', r, seq, em, out);
     case 'ocioso':
+      h.pedidoAberto = null; // o turno acabou: o pedido terminou
       if (h.invocacoes > 0) { h.invocacoes = 0; L({ tipo: 'invocacao', heroi: h.id, n: 0 }); return null; }
       return 'ocioso sem invocações';
     case 'reuniao':
@@ -272,7 +275,7 @@ function traduzir(p, seq, em, env, ev, tipo, out) {
       if (ev.ok === false) { abrirFalha(p, { rota: r, motivo: 'teste', chave: `teste:${h.id}:${r}`, heroi: h.id, seq, em }, out); return null; }
       if (ev.ok === true) {
         if (fecharFalhas(p, (f) => f.rota === r && f.motivo === 'teste' && f.heroi === h.id, 'heroi', h, seq, em, out)) return null;
-        return trabalhar(p, h, 'teste', r, seq, em, out, true);
+        return longo(p, h, 'teste', r, seq, em, out, true) || trabalhar(p, h, 'teste', r, seq, em, out, true);
       }
       return 'teste sem resultado';
     case 'commit': return commit(p, h, ev, r, seq, em, out);
@@ -291,7 +294,7 @@ function traduzir(p, seq, em, env, ev, tipo, out) {
     }
     case 'tarefa_concluida': return tarefa(p, h, ev, r, seq, em, out);
     default:
-      if (FREQUENTES.includes(tipo)) return trabalhar(p, h, tipo, r, seq, em, out);
+      if (FREQUENTES.includes(tipo)) return longo(p, h, tipo, r, seq, em, out) || trabalhar(p, h, tipo, r, seq, em, out);
       return 'tipo desconhecido';
   }
 }
@@ -309,8 +312,26 @@ function trabalhar(p, h, modo, r, seq, em, out, forcar = false) {
   return null;
 }
 
+/**
+ * O trabalho longo: o pedido do herói segue em andamento (o turno não acabou) e chega mais trabalho dele. Um
+ * lance por pedido, no mínimo `depois` depois do pedido e no máximo um a cada `cada` por herói. É fato de
+ * trabalho: há um pedido aberto e o herói continua nele.
+ */
+function longo(p, h, modo, r, seq, em, out, forcar = false) {
+  const P = VERSOES[p.versao], L = P.LONGO;
+  const a = h.pedidoAberto;
+  if (!L || !a || a.longo || p.pausa || em - a.em < L.depois) return null;
+  if (h.ultimoLongo != null && em - h.ultimoLongo < L.cada) return null;
+  // ele toma o lugar do lance de trabalho que sairia agora (nunca soma um lance ao herói)
+  if (!forcar && h.estado === 'trabalha' && h.ultimoTrabalha != null && em - h.ultimoTrabalha < P.TRABALHA_CADA) return null;
+  volta(h);
+  a.longo = true; h.ultimoLongo = em; h.modo = modo; h.ultimoTrabalha = em;
+  out.push({ tipo: 'trabalho_longo', em, causa: seq, heroi: h.id, rota: ROTAS[r], familia: a.familia, pedido: a.seq, minutos: Math.floor((em - a.em) / 60_000) });
+  return 'trabalho longo'; // (há lance: o texto não é motivo de absorção)
+}
+
 function sair(p, h, seq, em, out) {
-  h.estado = 'fora'; h.modo = null;
+  h.estado = 'fora'; h.modo = null; h.pedidoAberto = null;
   if (h.invocacoes > 0) { h.invocacoes = 0; out.push({ tipo: 'invocacao', em, causa: seq, heroi: h.id, n: 0 }); }
   if (h.rajada.aberta) { h.rajada.aberta = false; out.push({ tipo: 'sequencia', em, causa: seq, heroi: h.id, de: 'pedidos', n: h.rajada.n, fase: 'fecha' }); h.rajada.n = 0; }
   out.push({ tipo: 'heroi_sai', em, causa: seq, heroi: h.id });
@@ -327,6 +348,7 @@ function pedido(p, h, ev, r, seq, em, out) {
   const energia = a ? r4(limita(num(a.energia, 0.5), 0, 1)) : 0.5;
   out.push({ tipo: escala === 'epica' ? 'suprema' : 'habilidade', em, causa: seq, heroi: h.id, familia, escala, energia });
   h.modo = 'pedido'; h.ultimoTrabalha = em;
+  h.pedidoAberto = { seq, em, familia, longo: false };
   // conjunto: as quatro intenções mais usadas nos últimos 40 pedidos, com folga para não trocar à toa
   if (familia !== 'simples') {
     h.pedidos.push(familia); if (h.pedidos.length > P.JANELA_CONJUNTO) h.pedidos.shift();
@@ -444,11 +466,12 @@ function pr(p, h, ev, r, seq, em, out) {
   volta(h);
   const fase = ESTADOS_PR.includes(ev.estado) ? ev.estado : 'aberto';
   const c = p.cerco[r];
-  const ondas = c.ondas;
-  if (fase === 'mesclado') { p.placar.entregues += ondas; p.entreguesPorRota[r] += ondas; c.ondas = 0; c.tropas = 0; c.fase = null; c.refs = []; }
-  else if (fase === 'fechado') { p.placar.recuaram += ondas; c.ondas = 0; c.tropas = 0; c.fase = null; c.refs = []; }
+  const ondas = c.ondas, commits = c.commits;
+  const esvazia = () => { c.ondas = 0; c.chegadas = 0; c.commits = 0; c.tropas = 0; c.fase = null; c.refs = []; };
+  if (fase === 'mesclado') { p.placar.entregues += c.chegadas; p.entreguesPorRota[r] += c.chegadas; esvazia(); }
+  else if (fase === 'fechado') { p.placar.recuaram += c.chegadas; esvazia(); }
   else c.fase = fase;
-  out.push({ tipo: 'cerco', em, causa: seq, heroi: h.id, rota: ROTAS[r], fase, ondas });
+  out.push({ tipo: 'cerco', em, causa: seq, heroi: h.id, rota: ROTAS[r], fase, ondas, commits });
   if (fase === 'mesclado') darItem(p, h, 'selo-da-mescla', seq, em, out);
   return null;
 }
@@ -460,10 +483,11 @@ function desfazer(p, h, ev, r, seq, em, out) {
   if (!alvo && !ref) alvo = [...p.ondas].reverse().find((o) => o.heroi === h.id && o.rota === r) || null;
   if (!alvo) {
     // a onda já chegou ao cerco: o cerco daquela rota perde a onda (sem ref, o cerco da rota do herói)
-    const rc = ref ? p.cerco.findIndex((c) => c.refs.includes(ref)) : (p.cerco[r].ondas > 0 ? r : -1);
-    if (rc < 0 || p.cerco[rc].ondas <= 0) return 'desfeito sem onda nesta partida';
+    const rc = ref ? p.cerco.findIndex((c) => c.refs.includes(ref)) : (p.cerco[r].chegadas > 0 ? r : -1);
+    if (rc < 0 || p.cerco[rc].chegadas <= 0) return 'desfeito sem onda nesta partida';
     const c = p.cerco[rc];
-    c.ondas--; if (ref) c.refs = c.refs.filter((x) => x !== ref);
+    c.chegadas--; c.commits = Math.max(0, c.commits - 1); if (c.ondas > c.chegadas) c.ondas = c.chegadas;
+    if (ref) c.refs = c.refs.filter((x) => x !== ref);
     p.placar.recuaram++;
     out.push({ tipo: 'onda_recua', em, causa: seq, heroi: h.id, rota: ROTAS[rc], onda: null, commits: 1, de: 'cerco' });
   } else {
@@ -504,15 +528,29 @@ function abrirFalha(p, f, out) {
 function fecharFalhas(p, filtro, por, h, seq, em, out) {
   const fechar = p.falhas.filter((f) => filtro(f) || f.chaves.some((k) => filtro({ ...f, chave: k })));
   if (!fechar.length) return false;
+  const ultimo = {};
   for (const f of fechar) {
     p.falhas.splice(p.falhas.indexOf(f), 1);
     p.placar.falhasFechadas++;
-    out.push({ tipo: 'adversarias_abatidas', em, causa: seq, rota: ROTAS[f.rota], motivo: f.motivo, por, n: f.forca, falha: f.id, ...(h ? { heroi: h.id } : {}) });
+    const l = { tipo: 'adversarias_abatidas', em, causa: seq, rota: ROTAS[f.rota], motivo: f.motivo, por, n: f.forca, falha: f.id, ...(h ? { heroi: h.id } : {}) };
+    out.push(l); ultimo[f.rota] = l;
   }
   p.placar.falhasAbertas = p.falhas.length;
+  // a pressão que cai com o abate é parte do abate (um lance só); a de outras rotas segue a regra do tempo
+  if (VERSOES[p.versao].PRESSAO_NO_ABATE) for (const [r, l] of Object.entries(ultimo)) {
+    const nivel = nivelDePressao(p, +r, em);
+    if (nivel < p.pressao[r]) { p.pressao[r] = nivel; l.pressao = nivel; }
+  }
   recalcularPressao(p, em, seq, out);
   if (h) darItem(p, h, 'escudo-da-linha', seq, em, out);
   return true;
+}
+
+function nivelDePressao(p, r, em) {
+  const P = VERSOES[p.versao];
+  let nivel = 0;
+  for (const f of p.falhas) if (f.rota === r) nivel = Math.max(nivel, P.PRESSAO.filter((x) => em - f.abertaEm >= x).length);
+  return nivel;
 }
 
 function recalcularPressao(p, em, causa, out) {
@@ -597,28 +635,52 @@ function proximaACair(p) {
 
 function derrubar(p, seq, em, out, h) {
   const alvoN = torresQueCaem(p);
-  while (p.torres.filter((t) => t.caida).length < alvoN) {
-    const t = proximaACair(p);
-    if (!t) break;
-    t.caida = true; t.vida = 0; p.placar.torres++;
-    out.push({ tipo: 'torre_cai', em, causa: seq, torre: t.id, rota: rotaDaTorre(t), lado: 'eles' });
-    if (h) darItem(p, h, 'pedra-da-torre', seq, em, out);
+  // as que já caíram mais as que esperam a vez
+  const conta = () => p.torres.filter((t) => t.caida).length + p.quedas.filter((q) => !q.nucleo).length;
+  while (conta() < Math.min(alvoN, p.torres.length)) agendar(p, { causa: seq, heroi: h ? h.id : null }, em, out);
+}
+
+/**
+ * O que cai no mesmo marco cai uma coisa por vez, com `INTERVALO_QUEDA` entre uma e outra (o Núcleo por último).
+ * A primeira cai na hora; as outras esperam a vez. Qual torre cai só se decide na hora da queda (a regra de
+ * `proximaACair`): uma tarefa que racha uma torre no intervalo muda qual cai, como quem assiste espera.
+ */
+function agendar(p, q, em, out) {
+  const P = VERSOES[p.versao];
+  const quando = P.INTERVALO_QUEDA > 0 && p.ultimaQueda != null ? Math.max(em, p.ultimaQueda + P.INTERVALO_QUEDA) : em;
+  p.ultimaQueda = quando;
+  if (quando <= p.agora && !p.quedas.length) { cair(p, q, quando, out); return; }
+  p.quedas.push({ ...q, em: quando });
+}
+
+function cair(p, q, em, out) {
+  if (q.nucleo) {
+    p.nucleo.eles.caido = true;
+    out.push({ tipo: 'nucleo_cai', em, causa: q.causa, lado: 'eles', fim: 'vitoria' });
+    p.fim = 'vitoria';
+    out.push({ tipo: 'partida_fim', em, causa: q.causa, resultado: 'vitoria' });
+    return;
   }
+  const t = proximaACair(p);
+  if (!t) return;
+  t.caida = true; t.vida = 0; p.placar.torres++;
+  out.push({ tipo: 'torre_cai', em, causa: q.causa, torre: t.id, rota: rotaDaTorre(t), lado: 'eles' });
+  const h = q.heroi ? p.herois[q.heroi] : null;
+  if (h) darItem(p, h, 'pedra-da-torre', q.causa, em, out);
 }
 
 function vitoria(p, seq, em, out) {
-  if (p.fim) return;
+  if (p.fim || p.vitoriaPendente) return;
+  p.vitoriaPendente = true;
   p.objetivo.progresso = 1;
   derrubar(p, seq, em, out, null);
-  p.nucleo.eles.caido = true;
-  out.push({ tipo: 'nucleo_cai', em, causa: seq, lado: 'eles', fim: 'vitoria' });
-  p.fim = 'vitoria';
-  out.push({ tipo: 'partida_fim', em, causa: seq, resultado: 'vitoria' });
+  agendar(p, { nucleo: true, causa: seq }, em, out);
 }
 
 function objetivo(p, ev, seq, em, out, quem) {
   const O = p.objetivo;
   const id = curto(ev.id);
+  if (p.vitoriaPendente) return 'vitória a caminho: as torres já caem';
   if (id && id !== O.id) {
     if (ev.fim) return 'fim de outro objetivo';
     if (!p.fila.includes(id)) p.fila.push(id);
@@ -634,9 +696,11 @@ function objetivo(p, ev, seq, em, out, quem) {
   if (ev.cumpridos != null) O.cumpridos = limita(Math.floor(num(ev.cumpridos, O.cumpridos)), O.cumpridos, O.marcos || 99);
   if (ev.progresso != null) O.progresso = limita(num(ev.progresso, O.progresso), O.progresso, 1);
   const h = quem && p.herois[quem] ? p.herois[quem] : null;
-  if (ev.fim === 'vitoria' || O.progresso >= 1) { vitoria(p, seq, em, out); return null; }
-  derrubar(p, seq, em, out, h);
-  return out.length === antes ? 'objetivo sem mudança' : null;
+  const fila = p.quedas.length;
+  if (ev.fim === 'vitoria' || O.progresso >= 1) vitoria(p, seq, em, out);
+  else derrubar(p, seq, em, out, h);
+  if (out.length > antes) return null;
+  return p.quedas.length > fila ? 'a queda entra na contagem do marco' : 'objetivo sem mudança';
 }
 
 // ---- Guardião, mana, pausa ----
@@ -740,6 +804,7 @@ function mover(p, dt, out) {
       f.estado = f.pos <= P.PARADA_ADV + 1e-9 ? 'pressiona' : f.pos <= nossa + P.FOLGA + 1e-9 ? 'choque' : 'marcha';
     }
     const adv = falhas.reduce((m, f) => Math.min(m, f.pos), Infinity);
+    let chegou = null; // as ondas que chegam ao cerco neste passo (um lance só, na versão 2)
     for (const o of ondas) {
       const alvo = alvoDaOnda(p, o);
       const lim = Math.min(alvo, adv - P.FOLGA);
@@ -749,9 +814,21 @@ function mover(p, dt, out) {
       else o.estado = 'marcha';
       if (o.cruzou && o.pos >= alvo - 1e-9) {
         // chegou à torre: a onda se junta ao cerco da rota (vira contagem: a memória não cresce)
+        // acima do teto, a onda engrossa o cerco em vez de somar mais uma onda
         const c = p.cerco[r];
-        c.ondas++; c.tropas += o.n; c.refs = c.refs.concat(o.refs).slice(-50);
+        // o cerco recebe no compasso (a cada 30 s, como o quartel solta): quem chega espera ao pé da torre
+        if (P.COMPASSO_CERCO) {
+          if (o.entraEm == null) o.entraEm = Math.ceil(p.agora / P.COMPASSO_CERCO) * P.COMPASSO_CERCO;
+          if (p.agora < o.entraEm) { o.estado = 'chega'; continue; }
+        }
+        const engrossa = c.ondas >= P.TETO_CERCO;
+        c.chegadas++; c.commits += o.commits; c.refs = c.refs.concat(o.refs).slice(-50);
+        if (engrossa) c.tropas = Math.min(P.TETO_CERCO * 12, c.tropas + o.n); else { c.ondas++; c.tropas += o.n; }
         p.ondas.splice(p.ondas.indexOf(o), 1);
+        if (P.ONDA_CHEGA) {
+          if (chegou) { chegou.ondas++; chegou.n += o.n; chegou.commits += o.commits; chegou.cerco = c.ondas; chegou.tropas = c.tropas; if (engrossa) chegou.engrossa = true; }
+          else { chegou = { tipo: 'onda_chega', em: p.agora, causa: o.causa, onda: o.id, rota: ROTAS[r], tropa: o.tropa, ondas: 1, n: o.n, commits: o.commits, cerco: c.ondas, tropas: c.tropas, ...(engrossa ? { engrossa: true } : {}) }; out.push(chegou); }
+        }
       }
     }
     // o estado das tropas adversárias depois do passo: pressionam a torre, seguram a nossa onda ou marcham
@@ -783,6 +860,8 @@ function proximoPrazo(p) {
     }
   }
   for (const f of p.falhas) for (const x of P.PRESSAO) if (f.abertaEm + x > p.agora) { m = Math.min(m, f.abertaEm + x); break; }
+  if (p.quedas.length) m = Math.min(m, p.quedas[0].em);
+  for (const o of p.ondas) if (o.entraEm != null && o.entraEm > p.agora) m = Math.min(m, o.entraEm);
   m = Math.min(m, proximaVirada(p, p.agora));
   return m;
 }
@@ -790,6 +869,11 @@ function proximoPrazo(p) {
 function prazos(p, out) {
   const P = VERSOES[p.versao];
   const t = p.agora;
+  while (p.quedas.length && p.quedas[0].em <= t) {
+    const q = p.quedas.shift();
+    cair(p, q, q.em, out);
+    if (p.fim) return;
+  }
   for (const k of Object.keys(p.formando).sort()) {
     const f = p.formando[k];
     if (f.saiEm <= t) {
@@ -805,8 +889,9 @@ function prazos(p, out) {
     if (h.estado !== 'fora' && h.ultimo != null) {
       if (t > h.ultimo + P.SAIDA) sair(p, h, h.causaUltimo, t, out);
       else if (h.estado !== 'descansa' && t > h.ultimo + P.OCIO) {
+        const onde = h.estado === 'reuniao' ? 'praca' : P.DESCANSO;
         h.estado = 'descansa'; h.modo = null;
-        out.push({ tipo: 'heroi_descansa', em: t, causa: h.causaUltimo, heroi: h.id });
+        out.push({ tipo: 'heroi_descansa', em: t, causa: h.causaUltimo, heroi: h.id, rota: ROTAS[h.rota], onde });
       }
     }
   }

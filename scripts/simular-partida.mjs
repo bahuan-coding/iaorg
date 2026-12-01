@@ -28,51 +28,7 @@ const RPG = await import('../public/rpg.js');
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : process.argv.includes(`--${k}`) ? true : d; };
 const MIN = 60_000, H = 60 * MIN, DIA = 24 * H;
 
-// ---------------- a frase de cada lance (descritiva; a voz do narrador é da equipe de história) ----------------
-const ROTA = { cima: 'rota de cima', meio: 'rota do meio', baixo: 'rota de baixo', nucleo: 'Núcleo' };
-const TAM = { p: 'pequena', m: 'média', g: 'grande' };
-const MOTIVO = { teste: 'teste que falhou', ci: 'CI vermelho', trava: 'tarefa travada' };
-const FASE_PR = { aberto: 'o cerco começa (PR aberto)', revisao: 'as escadas sobem (PR em revisão)', aprovado: 'a muralha cede (PR aprovado)', mesclado: 'o cerco entra: ondas entregues (PR mesclado)', fechado: 'o cerco recua sem dano (PR fechado sem mesclar)' };
-export function frase(l) {
-  const h = l.heroi ? ` [${l.heroi}]` : '';
-  switch (l.tipo) {
-    case 'heroi_entra': return `${l.heroi} entra na arena: ${l.classe}, nível ${l.nivel}${l.agente ? ', agente de IA' : ''}, na ${ROTA[l.rota]}`;
-    case 'heroi_sai': return `${l.heroi} sai da arena`;
-    case 'heroi_descansa': return `${l.heroi} volta à fonte para descansar`;
-    case 'heroi_trabalha': return `${l.heroi} trabalha na ${ROTA[l.rota]} (${l.modo})`;
-    case 'reuniao': return `${l.heroi} vai à praça da base (reunião)`;
-    case 'classe': return `${l.heroi} agora é ${l.classe}`;
-    case 'nivel': return `${l.heroi} sobe ao nível ${l.nivel}`;
-    case 'item': return `${l.heroi} ganha o item ${l.item}`;
-    case 'onda_sai': return `${M.TROPAS[l.tropa]} (${TAM[l.tamanho]}, ${l.n} tropas${l.commits > 1 ? `, ${l.commits} commits` : ''}) sai do quartel da ${ROTA[l.rota]}${h}`;
-    case 'onda_cruza': return `push: ${l.ondas} onda(s) (${l.commits} commit(s)) cruzam o rio na ${ROTA[l.rota]}${h}`;
-    case 'onda_recua': return `commit desfeito: a onda recua na ${ROTA[l.rota]}${l.de === 'cerco' ? ' (saiu do cerco)' : ''}${h}`;
-    case 'cerco': return `${ROTA[l.rota]}: ${FASE_PR[l.fase]}${l.ondas ? `, ${l.ondas} onda(s) no cerco` : ''}${h}`;
-    case 'adversarias_surgem': return `${l.reforco ? 'reforço' : 'tropas adversárias'} na ${ROTA[l.rota]}: ${MOTIVO[l.motivo]}, força ${l.forca}`;
-    case 'adversarias_abatidas': return `${l.por === 'torre' ? 'a torre abate' : `${l.heroi} abate`} ${l.n} tropas adversárias na ${ROTA[l.rota]} (${MOTIVO[l.motivo]} resolvido)`;
-    case 'pressao': return l.nivel ? `a nossa torre de fora da ${ROTA[l.rota]} sob pressão ${l.nivel} (falha aberta há tempo)` : `a pressão sai da ${ROTA[l.rota]}`;
-    case 'habilidade': return `${l.heroi} usa ${M.FAMILIAS[l.familia]} (${l.escala}, energia ${l.energia})`;
-    case 'suprema': return `${l.heroi} solta a SUPREMA: ${M.FAMILIAS[l.familia]}`;
-    case 'invocacao': return l.n ? `${l.heroi} invoca ${l.n} aliado(s)` : `os aliados de ${l.heroi} se desfazem`;
-    case 'sequencia': return `${l.heroi}: ${l.de === 'pedidos' ? 'a aura' : 'a sequência de commits'} ${l.fase === 'abre' ? 'começa' : l.fase === 'cresce' ? 'cresce' : 'termina'} (${l.n})`;
-    case 'torre_dano': return `a torre ${l.torre} leva dano: vida ${Math.round(l.vida * 100)}%`;
-    case 'torre_cai': return `A TORRE ${l.torre} CAI`;
-    case 'nucleo_cai': return 'O NÚCLEO ADVERSÁRIO CAI';
-    case 'partida_fim': return `fim da partida: ${l.resultado}`;
-    case 'guardiao_surge': return `o Guardião surge na cova ${l.cova === 'nos' ? 'do nosso lado' : 'do lado deles'} (${l.motivo})`;
-    case 'guardiao_vencido': return `o Guardião é vencido (${l.motivo}), ${l.herois} herói(s) na cova`;
-    case 'mensageiro': return l.volta ? 'o mensageiro volta (publicação desfeita)' : l.ok ? 'o mensageiro chega à base: fogos (publicação no ar)' : 'o mensageiro chega sem fogos (publicação falhou)';
-    case 'mana': return `mana do time: ${l.faixa}${l.fracao != null ? ` (${Math.round(l.fracao * 100)}%)` : ''}`;
-    case 'pausa': return l.fase === 'abre' ? 'a empresa pausa: os heróis descansam' : 'a verba volta: a partida segue';
-    case 'dia': return 'amanhece no mapa';
-    case 'noite': return 'anoitece no mapa';
-    case 'gesto': return `${l.heroi} faz o gesto: ${l.gesto}`;
-    case 'aplauso': return `a torcida aplaude (${l.n})`;
-    case 'marca': return 'alguém marca um ponto no mapa';
-    case 'chamado': return `${l.heroi} chama o time`;
-    default: return JSON.stringify(l);
-  }
-}
+const { frase } = await import('../public/arena/partida/texto.js');
 
 const hhmmss = (ms, fuso) => { const t = new Date(ms + fuso * MIN); return t.toISOString().slice(11, 19); };
 const reprise = (ms, ini, escala) => {
@@ -167,6 +123,22 @@ function densidade() {
     m.desertos >= 0.25 ? `${k}: ${(100 * m.desertos).toFixed(1)}% de janelas de trabalho sem lance de jogo` : null,
   ].filter(Boolean));
   linhas.push('', fora.length ? `**Fora da faixa nesta versão:** ${fora.join('; ')}.` : 'Todos os perfis dentro da faixa.');
+  // a mesma medida em oito sementes, com as regras da versão 1 e as de agora, no mesmo mês simulado: a semente 7
+  // da tabela não é escolhida a dedo
+  if (!arg('rapida')) {
+    const S8 = [1, 2, 3, 4, 5, 6, 7, 8], tab = {};
+    for (const perfil of ['pequenos', 'grandes', 'agente', null]) for (const sem of S8) {
+      const g = S.simularTime({ dias: 30, semente: sem, perfis: perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined });
+      for (const v of [1, M.VERSAO_REGRAS]) { const m = medir({ ...g, regras: v }); const k = `${perfil || 'time'}|${v}`; (tab[k] ||= []).push(m); }
+    }
+    linhas.push('', `| Perfil, oito sementes (1 a 8) | Deserto, pior semente (v1 → v${M.VERSAO_REGRAS}) | Máximo num minuto, pior semente (v1 → v${M.VERSAO_REGRAS}) | Sementes em que o máximo sobe / desce |`, '|---|---|---|---|');
+    for (const perfil of ['pequenos', 'grandes', 'agente', 'time']) {
+      const a = tab[`${perfil}|1`], b = tab[`${perfil}|${M.VERSAO_REGRAS}`];
+      const pior = (x, f) => Math.max(...x.map(f));
+      const sobe = S8.filter((_, i) => b[i].maxMin > a[i].maxMin).length, desce = S8.filter((_, i) => b[i].maxMin < a[i].maxMin).length;
+      linhas.push(`| ${perfil === 'time' ? 'o time dos três' : S.PERFIS[perfil].nome} | ${(100 * pior(a, (m) => m.desertos)).toFixed(1)}% → ${(100 * pior(b, (m) => m.desertos)).toFixed(1)}% | ${pior(a, (m) => m.maxMin)} → ${pior(b, (m) => m.maxMin)} | ${sobe} / ${desce} |`);
+    }
+  }
   // cinco semanas do time: a memória não cresce sem limite (AR-DESE-022)
   const cinco = medir(S.simularTime({ dias: 35, semente: 9 }));
   linhas.push('', `Cinco semanas do time: ${cinco.total} lances, estado da partida com ${cinco.bytes} bytes (teto escrito: 64 kB).`);

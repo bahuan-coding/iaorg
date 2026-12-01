@@ -5,15 +5,14 @@
 // Vocabulário: os nomes são descritivos ("onda de correção") até a equipe de história entregar o glossário.
 
 /** Versão das regras. Toda gravação leva a versão com que foi feita e toca com ela (AR-PLAT-022). */
-export const VERSAO_REGRAS = 1;
+export const VERSAO_REGRAS = 2;
 
 const SEG = 1000, MIN = 60 * SEG, H = 60 * MIN;
 
 // Os números de cada versão das regras. Uma versão nova entra aqui sem apagar as antigas: uma gravação da
 // versão 1 sempre toca com os números da versão 1. As posições são frações da rota, de 0 (o nosso Núcleo)
 // a 1 (o deles), medidas em `public/arena/planta.js` (torres de fora em 0,38 e 0,62; o rio em 0,5).
-export const VERSOES = {
-  1: Object.freeze({
+const V1 = Object.freeze({
     VEL: 0.01,                  // fração da rota por segundo: do nosso quartel ao deles em uns 90 s
     QUARTEL: 0.05,              // onde a nossa onda nasce
     ESPERA_RIO: 0.46,           // onde a onda sem push espera, do nosso lado do rio
@@ -38,6 +37,29 @@ export const VERSOES = {
     MANA_PASSO: 0.05,
     MAX_FALHAS_ROTA: 8,         // acima disso, a falha nova reforça a mais antiga da rota (a memória tem teto)
     MAX_REFS: 20,               // commits lembrados por onda, para o desfeito achar a onda certa
+    // o que a versão 2 mudou; na versão 1 fica como era
+    DESCANSO: 'fonte',          // onde o herói descansa com 3 min parado
+    TETO_CERCO: Infinity,       // ondas que o cerco mostra; acima disso as ondas engrossam
+    ONDA_CHEGA: false,          // lance quando a onda entra no cerco
+    INTERVALO_QUEDA: 0,         // entre duas torres que caem no mesmo marco
+    LONGO: null,                // o pedido que segue em andamento vira lance
+    PRESSAO_NO_ABATE: false,    // a pressão que sai com o abate vai no próprio lance do abate
+    COMPASSO_CERCO: 0,          // o cerco recebe as ondas nesse compasso (como o quartel solta); quem chega espera ao pé da torre
+});
+
+export const VERSOES = {
+  1: V1,
+  // versão 2 (01/12/2026, decisões da direção): descanso na rota, onda que chega ao cerco, teto do cerco,
+  // torres que caem uma por vez, o trabalho longo
+  2: Object.freeze({
+    ...V1,
+    DESCANSO: 'rota',
+    TETO_CERCO: 5,
+    ONDA_CHEGA: true,
+    INTERVALO_QUEDA: 8 * SEG,
+    LONGO: Object.freeze({ depois: 5 * MIN, cada: 5 * MIN }),
+    PRESSAO_NO_ABATE: true,
+    COMPASSO_CERCO: 30 * SEG,
   }),
 };
 
@@ -73,7 +95,7 @@ export const ITENS = {
 /** O vocabulário fixo dos lances (INTERFACES.md, seção 3, mais os que a partida propõe). */
 export const LANCES = [
   'heroi_entra', 'heroi_sai', 'heroi_descansa', 'heroi_trabalha', 'reuniao', 'classe', 'nivel', 'item',
-  'onda_sai', 'onda_cruza', 'onda_recua', 'cerco',
+  'onda_sai', 'onda_cruza', 'onda_chega', 'onda_recua', 'cerco', 'trabalho_longo',
   'adversarias_surgem', 'adversarias_abatidas', 'pressao',
   'habilidade', 'suprema', 'invocacao', 'sequencia',
   'torre_dano', 'torre_cai', 'nucleo_cai', 'partida_fim',
@@ -81,7 +103,7 @@ export const LANCES = [
   'gesto', 'aplauso', 'marca', 'chamado',
 ];
 /** Lances que nascem da passagem do tempo depois de um fato (a causa é o fato que abriu a contagem). */
-export const LANCES_DE_TEMPO = ['heroi_descansa', 'heroi_sai', 'sequencia', 'pressao', 'onda_sai'];
+export const LANCES_DE_TEMPO = ['heroi_descansa', 'heroi_sai', 'sequencia', 'pressao', 'onda_sai', 'onda_chega', 'torre_cai', 'nucleo_cai', 'partida_fim'];
 /** Lances que nascem só do relógio da empresa: a direção manda (linha 14). */
 export const LANCES_DO_RELOGIO = ['dia', 'noite'];
 /** Lances de quem assiste ou de gesto: efeito, nunca mudam a partida (AR-INTR-016). */
@@ -94,7 +116,7 @@ export const LANCES_DE_EFEITO = ['gesto', 'aplauso', 'marca', 'chamado'];
 export const REGRAS = [
   { id: 'heroi', linha: 1, item: 'AR-PART-007', trabalho: 'pessoa ou agente', partida: 'herói (`heroi_entra`)',
     regra: 'Cada `quem` novo vira um herói, uma vez só; a classe sai do tipo de commit que mais pesa no histórico (aprendiz abaixo de 3 commits) e o nível é o de carreira.',
-    exemplo: '`sessao_inicio` de v1a2 → `heroi_entra { heroi: v1a2, classe: guardiao, nivel: 4 }`', teste: 'linha 1' },
+    exemplo: '`sessao_inicio` de v1a2 → `heroi_entra { heroi: v1a2, classe: guardiao, nivel: 4 }`: entra um Baluarte de nível 4', teste: 'linha 1' },
   { id: 'rota', linha: 2, item: 'AR-PART-008', trabalho: 'frente de trabalho ou projeto', partida: 'rota',
     regra: 'O 1º projeto que aparece fica com a rota do meio, o 2º com a de cima, o 3º com a de baixo; do 4º em diante, a rota com menos projetos (empate: meio, cima, baixo); a rota do projeto não muda na partida, e sem projeto é a do meio.',
     exemplo: 'projetos p1, p2, p3, p4 → meio, cima, baixo, meio', teste: 'linha 2' },
@@ -113,15 +135,15 @@ export const REGRAS = [
   { id: 'invocacao', linha: 7, item: 'AR-PART-013', trabalho: 'subagentes', partida: 'invocações (`invocacao`)',
     regra: 'Subagentes: o herói invoca `paralelo` aliados (1 a 12); eles se desfazem quando o turno acaba (`ocioso`) ou a estação desliga.',
     exemplo: '`agente { paralelo: 4 }` → `invocacao { n: 4 }`; `ocioso` → `invocacao { n: 0 }`', teste: 'linha 7' },
-  { id: 'torre', linha: 8, item: 'AR-PART-014', trabalho: 'tarefa concluída; marco cumprido', partida: 'torre leva dano; torre cai',
-    regra: 'Tarefa concluída: a torre deles mais de fora na rota da tarefa perde 0,9 × 11 ÷ tarefas do objetivo (sem plano, 25%), nunca abaixo de 10%; marco cumprido: caem round(11 × marcos cumpridos ÷ marcos) das 11 torres, de fora para dentro; sem marcos, a torre n cai com n/12 do objetivo.',
-    exemplo: 'objetivo de 3 marcos: o 1º marco derruba 4 torres (as 3 de fora e uma do meio)', teste: 'linha 8' },
-  { id: 'ordem', linha: 8, item: 'AR-PART-014', trabalho: 'a vez de cada rota', partida: 'qual torre do anel cai primeiro',
-    regra: 'O marco derruba sempre no anel mais de fora com torre de pé (3 de fora, 3 do meio, 3 de dentro, as 2 do Núcleo) e, nele, a torre mais danificada, que é onde as tarefas bateram (empate: meio, cima, baixo).',
-    exemplo: 'tarefas na rota de cima racham a de fora de cima; o marco a derruba antes das outras', teste: 'linha 8' },
+  { id: 'torre', linha: 8, item: 'AR-PART-014', trabalho: 'tarefa concluída', partida: 'a torre racha (`torre_dano`)',
+    regra: 'Tarefa concluída racha a torre deles mais de fora na rota da tarefa; rachar nunca derruba.',
+    exemplo: 'plano de 44 tarefas: cada uma tira 0,9 × 11 ÷ 44 = 22,5% da vida, que para em 10%; sem plano, 25% por tarefa', teste: 'linha 8' },
+  { id: 'marco', linha: 8, item: 'AR-PART-014', trabalho: 'marco cumprido', partida: 'torres caem (`torre_cai`)',
+    regra: 'Marco cumprido derruba a parte dele das 11 torres, uma por vez, de fora para dentro, a mais rachada primeiro.',
+    exemplo: 'objetivo de 3 marcos: o 1º derruba 4 torres (11 ÷ 3, arredondado), as 3 de fora e uma do meio, 8 s entre uma e outra; empate: meio, cima, baixo; sem marcos, uma torre a cada 1/12 do objetivo', teste: 'linha 8' },
   { id: 'nucleo', linha: 9, item: 'AR-PART-015', trabalho: 'objetivo da empresa', partida: 'o Núcleo adversário',
-    regra: 'O Núcleo deles cai só com o objetivo em 100%, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota.',
-    exemplo: '`objetivo { progresso: 1, fim: vitoria }` → `torre_cai` das que faltam, `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }`', teste: 'linha 9' },
+    regra: 'O Núcleo deles cai só com o objetivo em 100%, depois da última torre, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota.',
+    exemplo: '`objetivo { progresso: 1, fim: vitoria }` → `torre_cai` das que faltam, uma por vez, e então `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }`', teste: 'linha 9' },
   { id: 'guardiao', linha: 10, item: 'AR-PART-016', trabalho: 'auditoria, incidente', partida: 'o Guardião do rio',
     regra: 'Incidente ou auditoria aberta: o Guardião surge numa cova do rio (incidente na do nosso lado, auditoria na outra; ocupada, a outra; as duas ocupadas, espera a vez); fechar o vence; quem trabalha com ele aberto vai à cova.',
     exemplo: '`incidente { fase: abre }` → `guardiao_surge { cova: nos }`; `{ fase: fecha }` → `guardiao_vencido`', teste: 'linha 10' },
@@ -155,19 +177,19 @@ export const REGRAS = [
     regra: 'Ler, buscar, escrever, terminal, web e pensar: o herói trabalha na rota, um lance quando ele volta ao trabalho e no máximo um a cada 5 min; nunca dano, abate ou onda.',
     exemplo: '40 eventos de leitura e escrita em 10 min → 2 `heroi_trabalha`', teste: 'frequentes' },
   { id: 'presenca', linha: null, item: 'AR-PART-026', trabalho: 'estação liga, fica ociosa, desliga', partida: 'o herói entra, descansa, sai',
-    regra: 'Estação liga: o herói entra; 3 min sem evento: descansa na fonte; 15 min sem evento ou estação desligada: sai.',
-    exemplo: 'último evento 10:00 → `heroi_descansa` 10:03 → `heroi_sai` 10:15', teste: 'entrar e sair' },
+    regra: 'Estação liga: o herói entra; 3 min parado: descansa onde está, na rota; 15 min parado ou estação desligada: volta à fonte e sai.',
+    exemplo: 'último evento 10:00 → `heroi_descansa { onde: rota }` 10:03 → `heroi_sai` 10:15; um evento às 10:05 o põe de pé na mesma rota', teste: 'entrar e sair' },
   { id: 'reuniao', linha: null, item: 'AR-PART-027', trabalho: 'reunião', partida: 'a praça da base (`reuniao`)',
     regra: 'Reunião: o herói da reunião vai à praça da base e volta à rota no trabalho seguinte; os outros não se movem.',
     exemplo: '`reuniao` de v1a2 → `reuniao { heroi: v1a2 }`', teste: 'reunião' },
   { id: 'pressao', linha: null, item: 'AR-PART-028', trabalho: 'falha que fica aberta', partida: 'pressão na nossa torre (`pressao`)',
-    regra: 'Falha aberta há 1 h, 4 h e 24 h põe pressão 1, 2 e 3 na nossa torre de fora da rota; pressão nunca derruba torre: o nosso Núcleo nunca cai.',
-    exemplo: 'teste falhou às 9:00 e segue aberto → `pressao { rota: meio, nivel: 1 }` às 10:00', teste: 'falha que fica aberta' },
+    regra: 'Falha aberta há 1 h, 4 h e 24 h põe pressão 1, 2 e 3 na nossa torre de fora da rota; o abate leva a pressão embora; pressão nunca derruba torre.',
+    exemplo: 'teste falhou às 9:00 e segue aberto → `pressao { rota: meio, nivel: 1 }` às 10:00; passa às 10:20 → `adversarias_abatidas { pressao: 0 }`', teste: 'falha que fica aberta' },
   { id: 'tregua', linha: null, item: 'AR-PART-029', trabalho: 'objetivo trocado ou abandonado', partida: 'trégua (`partida_fim`)',
     regra: 'Objetivo trocado ou abandonado: a partida acaba em trégua, sem vencedor; a campanha registra e abre a próxima.',
     exemplo: '`objetivo { fim: tregua }` → `partida_fim { resultado: tregua }`', teste: 'objetivo trocado' },
   { id: 'pausa', linha: null, item: 'AR-PART-030', trabalho: 'empresa pausada por falta de verba', partida: 'pausa (`pausa`)',
-    regra: 'Empresa pausada (mana zero ou aviso de pausa): os heróis descansam e pedido não vira habilidade até a verba voltar; o resto segue.',
+    regra: 'Empresa pausada (mana zero ou aviso de pausa): os heróis descansam onde estão e pedido não vira habilidade até a verba voltar; o resto segue.',
     exemplo: '`mana { fracao: 0 }` → `pausa { fase: abre }`; `pedido` → `heroi_trabalha { modo: pedido }`', teste: 'pausa' },
   { id: 'itens', linha: null, item: 'AR-PART-031', trabalho: 'feitos reais', partida: 'itens do herói (`item`)',
     regra: 'Item é a marca de um feito real, uma vez por partida e por herói; são seis, cada um com o seu feito (tabela de itens), e nada mais dá item.',
@@ -177,7 +199,7 @@ export const REGRAS = [
     exemplo: '`retrato().placar` = `{ ondas, commits, cruzaram (commits), entregues (ondas), recuaram, falhasAbertas, falhasFechadas, torres, publicacoes, guardioes }`', teste: 'sem placar' },
   { id: 'agente', linha: null, item: 'AR-PART-033', trabalho: 'agente de IA', partida: 'herói',
     regra: 'Agente de IA é herói: a classe vem do tipo das tarefas que ele conclui (`tarefa.tipo`); sem histórico, aprendiz.',
-    exemplo: 'agente com 5 tarefas `fix` → classe guardiao', teste: 'agentes' },
+    exemplo: 'agente com 5 tarefas `fix` → Baluarte (`classe { classe: guardiao }`)', teste: 'agentes' },
   { id: 'fila', linha: null, item: 'AR-PART-034', trabalho: 'vários objetivos', partida: 'uma partida por vez',
     regra: 'Uma partida por arena: objetivo novo com outro em curso espera na fila, em ordem; as torres nunca se misturam.',
     exemplo: '`objetivo { id: o2 }` com o1 em curso → `retrato().objetivo.fila = 1`', teste: 'vários objetivos' },
@@ -192,10 +214,16 @@ export const REGRAS = [
     exemplo: '`nivel { nivel: 5 }` → `nivel { heroi, nivel: 5 }`', teste: 'nível' },
   { id: 'classe', linha: null, item: 'AR-PART-040', trabalho: 'o que a pessoa mais faz agora', partida: 'troca de classe (`classe`)',
     regra: 'A classe é o tipo mais frequente nos últimos 30 commits do herói; troca só quando outro tipo passa o atual por 3 ou mais.',
-    exemplo: '30 commits: 14 fix, 16 feat, classe guardiao → segue guardiao; 17 feat e 13 fix → arquimago', teste: 'classe' },
+    exemplo: '30 commits: 14 fix e 16 feat, Baluarte → segue Baluarte; 17 feat e 13 fix → Arquimago', teste: 'classe' },
   { id: 'encontro', linha: null, item: 'AR-PART-046', trabalho: 'o encontro na rota', partida: 'quem se segura e quem cai',
     regra: 'A onda e as tropas adversárias se seguram onde se encontram e ninguém cai sem fato: a adversária cai com a falha fechada; a nossa onda sai do mapa entregue (PR mesclado), recuada (PR fechado, commit desfeito) ou no fim da partida.',
     exemplo: 'teste falha → as adversárias seguram as ondas no rio; teste passa → `adversarias_abatidas` e as ondas seguem ao cerco', teste: 'encontro' },
+  { id: 'chegada', linha: null, item: 'AR-PART-046', trabalho: 'a onda que cruzou chega à torre', partida: 'a onda entra no cerco (`onda_chega`)',
+    regra: 'A onda que cruzou entra no cerco da torre deles no compasso de 30 s; o cerco mostra até 5 ondas e as outras o engrossam.',
+    exemplo: '7 ondas chegam uma a uma → `onda_chega { cerco: 1 }` … `{ cerco: 5 }`, e as duas últimas `{ cerco: 5, engrossa: true }`', teste: 'onda chega' },
+  { id: 'longo', linha: null, item: 'AR-PART-042', trabalho: 'pedido que segue em andamento', partida: 'o herói sustenta a habilidade (`trabalho_longo`)',
+    regra: 'Pedido ainda em andamento depois de 5 min, com o herói trabalhando nele: ele sustenta a habilidade, uma vez por pedido e no máximo uma a cada 5 min.',
+    exemplo: 'pedido às 10:00, leitura às 10:06, turno sem fim → `trabalho_longo { familia: criar, minutos: 6 }`; o fim do turno (`ocioso`) fecha o pedido', teste: 'trabalho longo' },
   { id: 'densidade', linha: null, item: 'AR-PART-043', trabalho: 'muitos commits de uma vez', partida: 'onda maior, com contagem',
     regra: 'O quartel solta no máximo uma onda a cada 30 s por herói e rota; os commits do intervalo saem juntos na onda seguinte, que leva a contagem.',
     exemplo: '10 commits em 1 min → 3 ondas, com 1, 5 e 4 commits', teste: 'densidade' },
@@ -231,11 +259,15 @@ export const NAO_VIRA = [
   ['`tarefa_concluida` com um id já contado', 'cada tarefa conta uma vez'],
   ['`reuniao` com o herói já na praça', 'ele já está lá'],
   ['`objetivo` sem mudança, ou de outro objetivo (vai para a fila)', 'nada mudou nesta partida'],
+  ['`objetivo` que derruba torres enquanto as de um marco anterior ainda caem', 'a queda espera a vez: o lance sai na hora dela, com a causa no objetivo'],
+  ['`objetivo` depois que o último marco já foi cumprido', 'a vitória já está a caminho: as torres e o Núcleo caem na contagem'],
   ['envelope com `seq` repetido ou menor', 'repetição ou ataque'],
   ['qualquer evento depois do fim da partida', 'a campanha abre a próxima'],
   ['tipo de evento desconhecido', 'sem tradução boa, não vira nada (e nunca quebra)'],
   ['texto do pedido, arquivos, saídas de comando, nomes de projeto', 'nunca entram na partida'],
 ];
+
+import { ARQUETIPOS } from '../../arquetipos.js';
 
 const esc = (s) => String(s).replace(/\|/g, '\\|');
 
@@ -256,6 +288,11 @@ export function documento() {
   for (const [k, v] of Object.entries(TROPAS)) L.push(`| \`${k}\` | ${v} |`);
   L.push('', '| Intenção do pedido | Família |', '|---|---|');
   for (const [k, v] of Object.entries(FAMILIAS)) L.push(`| \`${k}\` | ${v} |`);
+  L.push('', '## As classes: o lance leva o id, quem assiste lê o título', '');
+  L.push('| Tipo de commit que mais pesa | `id` no lance | Título |', '|---|---|---|');
+  for (const [k, a] of Object.entries(ARQUETIPOS)) L.push(`| \`${k}\` | \`${a.id}\` | ${a.titulo} |`);
+  L.push('| (menos de 3 commits) | `aprendiz` | Aprendiz |');
+  L.push('', '"Guardião" é só o do rio (linha 10); a classe de quem mais conserta é o Baluarte.');
   L.push('', '## Os itens (marcas de feitos reais)', '');
   L.push('| Item | O feito |', '|---|---|');
   for (const [k, v] of Object.entries(ITENS)) L.push(`| \`${k}\` | ${v} |`);
