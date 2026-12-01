@@ -1,6 +1,17 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 11h25 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 14h15 (vale por cima do resto deste arquivo)
+
+- **Ordem do André às 14h06:** "chame o time, quero que você simule tudo: o Roshan, as torres, o time avançando, tudo". Às 14h08: "continue, tá indo no caminho certo". O nosso chefe do rio é o Guardião do rio, criatura original.
+- **Rodando (se a sessão cair, disparar de novo com o mesmo pedido; o que estiver em disco vale):**
+  - o time do elenco e dos encaixes, um agente Opus, pedido [`../arena/equipes/partida-na-tela.md`](../arena/equipes/partida-na-tela.md): a partida simulada inteira na tela, com vídeo em `/hd/home/obra/iaorg-apoio/fotos/arena/sim/partida-simulada.mp4`;
+  - o júri da partida, um agente Fable, sobre o commit `32c7909`; voto em `docs/arena/votos/partida-juri-rodada-2.md`.
+- **Mapa:** o júri reprovou a rodada 7 com 8,5 ([`../arena/votos/mapa-juri-rodada-7.md`](../arena/votos/mapa-juri-rodada-7.md)). A rodada 8 ([`../arena/equipes/mapa-rodada-8.md`](../arena/equipes/mapa-rodada-8.md)) caiu com a sessão às 12h38, só com o começo feito (mata do lado adversário e noite), gravado em `e8f1066`. **Retomar a rodada 8 só depois de o time do elenco entregar**, porque os dois fotografam a mesma página; e, nela, não tocar nos arquivos emprestados ao elenco (`main.js`, `unidades.js`, `simulador.js`, `minimapa.js`, `camera.js`, `construcoes.js`, `arena.html`, `arena.css`).
+- **O servidor da pasta de trabalho cai junto com a sessão.** Subir de novo: `node scripts/mundo-dev.mjs` (porta 4173), em segundo plano.
+- **Depois:** abrir o vídeo e as sequências como diretor de arte; mandar o vídeo ao André (ele pediu para ver a simulação); rodada 3 da partida com as correções do júri; rodada 8 do mapa; júri do elenco; interface.
+- O portão segue fechado. Nada público antes de o André ver.
+
+## Estado em 01/12/2026, 11h25
 
 - **Rodando:** a rodada 7 do mapa (um agente Opus, pedido [`../arena/equipes/mapa-rodada-7.md`](../arena/equipes/mapa-rodada-7.md), fotos em `/hd/home/obra/iaorg-apoio/fotos/arena/r7/`). Se a sessão cair, conferir o que ficou em `public/arena/` e nas fotos, e disparar de novo com o mesmo pedido.
 - **Partida:** rodada 1 gravada como "em obra" (`ecd1ebd`), pré-voto 8,5. Testes passam. Pedido da rodada 2 pronto: [`../arena/equipes/partida-rodada-2.md`](../arena/equipes/partida-rodada-2.md).
