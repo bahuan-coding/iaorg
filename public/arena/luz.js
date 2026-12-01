@@ -1,0 +1,125 @@
+// A luz da Arena: sol (ou lua) com sombra macia, céu, névoa leve no fundo e dia/noite pelo relógio.
+//
+// O sol nasce a leste (+x), passa pelo sul (atrás da câmera) e se põe a oeste: as sombras caem para o
+// norte, para dentro da tela, onde quem assiste as vê. A sombra das coisas paradas (árvores, prédios) é
+// calculada só quando o sol anda; no modo leve, as unidades usam sombra de disco (unidades.js), e o mapa
+// não paga um segundo desenho de tudo a cada quadro. No modo pesado a sombra é refeita a cada quadro.
+import * as THREE from 'three';
+import { BORDA } from './planta.js';
+import { smooth, lerp } from './ruido.js';
+
+const C = (h) => new THREE.Color(h);
+const mistura = (a, b, t) => a.clone().lerp(b, t);
+
+export function horaDoRelogio(param) {
+  if (param != null && param !== '' && !Number.isNaN(+param)) return ((+param % 24) + 24) % 24;
+  // hora de Brasília, para o mapa acompanhar o dia de quem trabalha
+  const agora = new Date(), h = (agora.getUTCHours() - 3 + 24) % 24;
+  return h + agora.getUTCMinutes() / 60;
+}
+
+// A sombra não apaga a luz do sol inteira: o que está à sombra de uma árvore continua legível (na rodada 1 as
+// sombras longas viravam faixas pretas na base adversária). O sombreador de luz padrão multiplica a luz direta
+// pela sombra; aqui ela só tira uma parte (FORCA_SOMBRA).
+const FORCA_SOMBRA = 0.45;
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]',
+  `directLight.color *= ( directLight.visible && receiveShadow ) ? ${(1 - FORCA_SOMBRA).toFixed(3)} + ${FORCA_SOMBRA.toFixed(3)} * getShadow( directionalShadowMap[ i ]`);
+
+export function criarLuz({ cena, renderer, pesado }) {
+  const hemi = new THREE.HemisphereLight('#cfe3ff', '#5b4f3a', 1);
+  const sol = new THREE.DirectionalLight('#fff1d6', 2.6);
+  sol.castShadow = true;
+  const tam = pesado ? 4096 : 2048;
+  sol.shadow.mapSize.set(tam, tam);
+  const cam = sol.shadow.camera;
+  cam.left = -BORDA * 0.82; cam.right = BORDA * 0.82; cam.top = BORDA * 0.82; cam.bottom = -BORDA * 0.82; cam.near = 1; cam.far = 600;
+  sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.35; sol.shadow.radius = 3;
+  cena.add(hemi, sol, sol.target);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = !!pesado;
+  renderer.shadowMap.needsUpdate = true;
+  cena.fog = new THREE.Fog('#b9cde0', 200, 600);
+
+  const estado = { hora: 12, solDir: new THREE.Vector3(), solCor: new THREE.Color(), ceuCor: new THREE.Color(), ambiente: 1, noite: 0 };
+  let ultimaSombra = -99;
+
+  function aplicarHora(h) {
+    estado.hora = h;
+    const el = Math.sin(((h - 6) / 12) * Math.PI);           // >0 de dia
+    // o dia vai até o sol tocar o horizonte; o fim de tarde (sol baixo) é dourado e ainda claro, com sombra longa
+    const dia = smooth(-0.1, 0.12, el), dourado = (1 - smooth(0.04, 0.4, el)) * dia;
+    estado.noite = 1 - dia;
+    estado.dourado = dourado;
+    const az = Math.PI * Math.min(1, Math.max(0, (h - 6) / 12));
+    const dirSol = new THREE.Vector3(Math.cos(az) * 0.85, Math.max(0.3, el) * 1.5, 0.75 + 0.3 * Math.sin(az)).normalize();
+    const dirLua = new THREE.Vector3(-0.35, 1.25, 0.65).normalize();
+    const dir = dia > 0.5 ? dirSol : dirLua;
+    estado.solDir.copy(dir);
+    sol.position.copy(dir).multiplyScalar(260); sol.target.position.set(0, 0, 0);
+    const corSol = mistura(mistura(C('#fff3dc'), C('#ffa45a'), dourado), C('#9cb2ff'), estado.noite);
+    sol.color.copy(corSol); estado.solCor.copy(corSol);
+    sol.intensity = lerp(1.15, 3.1, dia) * (1 + dourado * 0.12);
+    // céu do fim de tarde: luz de ambiente lilás-pêssego (as sombras ficam frias, o sol quente)
+    hemi.color.copy(mistura(mistura(C('#d4e6ff'), C('#d8b8d8'), dourado), C('#5a6cb0'), estado.noite));
+    hemi.groundColor.copy(mistura(mistura(C('#5e5340'), C('#6a4a40'), dourado), C('#1e2436'), estado.noite));
+    hemi.intensity = lerp(1.0, 0.86, dia);
+    estado.ambiente = lerp(0.5, 1, dia);
+    const nevoa = mistura(mistura(C('#bcd0e2'), C('#eab48e'), dourado), C('#141c33'), estado.noite);
+    cena.fog.color.copy(nevoa);
+    cena.background = nevoa;
+    estado.ceuCor.copy(mistura(mistura(C('#a9cff0'), C('#f2c49c'), dourado * 0.7), C('#2c3a66'), estado.noite));
+    renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.32;
+    if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
+  }
+
+  /** A névoa acompanha a distância da câmera: de longe o mapa inteiro fica nítido e só o fundo some. */
+  function ajustarNevoa(distancia) { cena.fog.near = distancia * 1.2; cena.fog.far = distancia * 3.4 + 160; }
+
+  return { hemi, sol, estado, aplicarHora, ajustarNevoa };
+}
+
+/** Pontos de luz noturnos (lampiões, fogueiras, fontes): discos aditivos, uma chamada só. */
+export function criarBrilhos(lista) {
+  const n = lista.length, pos = new Float32Array(n * 3), cor = new Float32Array(n * 3), tam = new Float32Array(n), noite = new Float32Array(n);
+  const c = new THREE.Color();
+  lista.forEach((l, i) => { pos.set([l.pos.x, l.pos.y, l.pos.z], i * 3); c.set(l.cor); cor.set([c.r, c.g, c.b], i * 3); tam[i] = l.tam; noite[i] = l.noite ? 1 : 0; });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('cor', new THREE.BufferAttribute(cor, 3));
+  geo.setAttribute('tam', new THREE.BufferAttribute(tam, 1));
+  geo.setAttribute('soNoite', new THREE.BufferAttribute(noite, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uNoite: { value: 0 }, uEscala: { value: 600 }, uTempo: { value: 0 } },
+    vertexShader: /* glsl */`
+      attribute vec3 cor; attribute float tam, soNoite; uniform float uNoite, uEscala, uTempo; varying vec3 vCor; varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float pisca = 0.85 + 0.15 * sin(uTempo * 7.0 + position.x * 3.1 + position.z);
+        vA = mix(1.0, uNoite, soNoite) * pisca * mix(0.45, 1.0, uNoite);
+        vCor = cor;
+        gl_PointSize = tam * uEscala / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vCor; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 2.2) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vCor * a, a); }`,
+  });
+  const p = new THREE.Points(geo, mat);
+  p.frustumCulled = false; p.renderOrder = 5;
+  // poças de luz no chão em volta de cada lampião e fogueira (só à noite): é o que faz a noite ler
+  const c2 = document.createElement('canvas'); c2.width = c2.height = 64;
+  const x2 = c2.getContext('2d'), gr = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64);
+  const discoGeo = new THREE.PlaneGeometry(1, 1); discoGeo.rotateX(-Math.PI / 2);
+  const pocaMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const pocas = new THREE.InstancedMesh(discoGeo, pocaMat, n);
+  const o3 = new THREE.Object3D();
+  lista.forEach((l, i) => { o3.position.set(l.pos.x, l.chao ?? l.pos.y - 1.5, l.pos.z); o3.scale.setScalar(l.tam * 2.4); o3.updateMatrix(); pocas.setMatrixAt(i, o3.matrix); pocas.setColorAt(i, c.set(l.cor)); });
+  pocas.instanceMatrix.needsUpdate = true; pocas.renderOrder = 4; pocas.frustumCulled = false;
+  p.add(pocas);
+  return { objeto: p, mat, pocaMat };
+}

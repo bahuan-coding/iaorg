@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <title>IAORG Arena</title>
+  <link rel="stylesheet" href="/arena/arena.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="arena" aria-label="Mapa da Arena"></canvas>
+  <header class="topo" aria-label="Placar">
+    <div class="lado nos"><b id="torresNos">11</b><small>torres</small></div>
+    <div class="meio"><b id="relogio">00:00</b><small id="ceu">☀ 12:00</small></div>
+    <div class="lado eles"><small>torres</small><b id="torresEles">11</b></div>
+  </header>
+  <p class="dica">Arraste para mover · role para aproximar · clique no minimapa para ir</p>
+  <pre id="info"></pre>
+  <div id="carregando"><span>Abrindo a Arena</span></div>
+  <script type="module" src="/arena/main.js"></script>
+</body>
+</html>
