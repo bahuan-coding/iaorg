@@ -1,6 +1,13 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 10h45 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 11h25 (vale por cima do resto deste arquivo)
+
+- **Rodando:** a rodada 7 do mapa (um agente Opus, pedido [`../arena/equipes/mapa-rodada-7.md`](../arena/equipes/mapa-rodada-7.md), fotos em `/hd/home/obra/iaorg-apoio/fotos/arena/r7/`). Se a sessão cair, conferir o que ficou em `public/arena/` e nas fotos, e disparar de novo com o mesmo pedido.
+- **Partida:** rodada 1 gravada como "em obra" (`ecd1ebd`), pré-voto 8,5. Testes passam. Pedido da rodada 2 pronto: [`../arena/equipes/partida-rodada-2.md`](../arena/equipes/partida-rodada-2.md).
+- **Fila, uma equipe pesada por vez:** rodada 7 do mapa (rodando) → rodada 2 da partida (Opus) → júri do mapa e júri da partida (Fable, um por vez, com a medida de máquina ao lado no do mapa) → passagem 2 do mapa (os encaixes que a partida pediu, lista no fim do pré-voto dela) → unidades → interface.
+- **Janela de 5 horas:** 51% às 11h24, vira às 14h29. Parar de disparar perto de 85%: os últimos pontos ficam para o André e para o que tem prazo nos outros chats.
+
+## Estado em 01/12/2026, 10h45
 
 - **Ordem do André às 09h55:** "compare nosso jogo com ferramentas, continue tudo… sem pausa". Feito: [`../arena/comparacao/LEIA.md`](../arena/comparacao/LEIA.md) (a planta em números, os 20 elementos da tela e as medidas de máquina contra o Dota 2, com `scripts/medir-quadro.py`). A planta confere; da tela temos 3 de 20 elementos inteiros; falta detalhe fino, foco, brilho, e os escuros fecham.
 - **Mapa:** rodada 6 gravada como "em obra", pré-voto 9,25 ([`../arena/votos/mapa-rodada-6.md`](../arena/votos/mapa-rodada-6.md)). Decisão da direção no diário da fase 01: a rodada 7 junta as três correções com o épico J (`AR-MAPA-044` a `048`) e é ela que vai ao júri (Fable, com a medida de máquina ao lado).
