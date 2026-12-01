@@ -3,7 +3,6 @@
 export const MUNDOS = [
   { id: 'escritorio', nome: 'Escritório', resumo: 'O canteiro de obra na cobertura: o escritório original do IAORG.' },
   { id: 'cidadela-de-gelo', nome: 'Cidadela de Gelo', resumo: 'Uma fortaleza no topo de uma geleira, onde cada entrega acende o farol do norte.' },
-  { id: 'biblioteca-arcana', nome: 'Biblioteca Arcana', resumo: 'A biblioteca de uma escola de magia: cada commit vira uma página do Grande Tomo.' },
   { id: 'catedral-das-cinzas', nome: 'Catedral das Cinzas', resumo: 'Um santuário gótico sobre o abismo, com forja, relíquias e brasas.' },
   { id: 'arena-das-tres-rotas', nome: 'Arena das Três Rotas', resumo: 'Um campo de batalha de três rotas e um rio: o time empurra a onda até o núcleo.' },
   { id: 'ilhas-de-artilharia', nome: 'Ilhas de Artilharia', resumo: 'Ilhas flutuantes, vento e canhões: cada commit é um disparo em arco.' },
