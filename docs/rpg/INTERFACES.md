@@ -52,17 +52,27 @@ A Encenação acrescenta, dentro de `office.evento`:
 
 E mais: `office.aplauso(n)` (chama `world.aplauso(n)` ou os fogos padrão) e o **frenesi** (com `rajada >= 3`, aura acesa no personagem enquanto a rajada durar). O mundo continua recebendo `evento(quem, ev)` para todo o resto.
 
+Também da Encenação:
+- **Modo leve e modo pesado:** `office.qualidade` (`'leve'` por padrão, sempre) e `office.setQualidade('leve' | 'pesado')`, que recria o mundo com `ctx.qualidade`. Leve: sem pós-processamento, sombras baratas, densidade de pixels até 1,25. Pesado: sombras finas, brilho (bloom), densidade até 2, partículas em dobro. `/mundo.html?modo=pesado` liga o pesado.
+- **Objetos interativos:** clique num objeto do mundo com `userData.interativo` chama `world.interagir(nome, ponto)`.
+- **Equipamento por nível:** `equipamentoDe(nivel)` de `public/rpg.js`, se existir, decide capa, elmo e aura do personagem (o agente traz `rpg.nivel` no retrato).
+
 ## 4. Ganchos opcionais de um mundo
 
 No objeto devolvido por `criar()`, todos opcionais. Se o mundo tiver, o motor chama no lugar do padrão.
 
 ```js
-feitico(quem, a)      // a = assinatura do pedido (seção 2). Sem foco e sem runas, encene só com energia, escala e intenção.
-conselho(quem, n)     // n subagentes convocados (2 a 12)
-criatura(quem, fase)  // fase = 'surge' | 'vencida'. A criatura fica na estação de quem.estacao até ser vencida.
-nivel(quem, n)        // subiu para o nível n
-aplauso(n)            // n aplausos da torcida (1 a 50)
+feitico(quem, a)        // a = assinatura do pedido (seção 2). Sem foco e sem runas, encene só com energia, escala e intenção.
+conselho(quem, n)       // n subagentes convocados (2 a 12)
+criatura(quem, fase)    // fase = 'surge' | 'vencida'. A criatura fica na estação de quem.estacao até ser vencida.
+nivel(quem, n)          // subiu para o nível n
+aplauso(n)              // n aplausos da torcida (1 a 50)
+interagir(nome, ponto)  // alguém clicou num objeto com userData.interativo = nome
 ```
+
+Interação com o cenário: marque um objeto do mundo com `userData.interativo = 'sino'` e implemente `interagir(nome, ponto)`. Quando alguém clica no objeto, o motor chama o gancho. O efeito é local, curto e não muda nada no trabalho (tocar o sino, acender a tocha, disparar o canhão de festa).
+
+Modo leve e modo pesado: `criar(ctx)` recebe `ctx.qualidade`, `'leve'` (padrão) ou `'pesado'`. O orçamento do contrato vale para o leve. No pesado o mundo pode dobrar partículas e acrescentar camadas distantes e detalhes, até 900 chamadas de desenho e 700 mil triângulos. Sem `ctx.qualidade`, é leve.
 
 Para testar um gancho com o motor parado (porta 4174), dispare à mão com a câmera:
 
