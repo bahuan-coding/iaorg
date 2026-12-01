@@ -86,7 +86,7 @@ export function criarLuz({ cena, renderer, pesado }) {
     ceu.uNoiteM.value = estado.noite;
     // contraluz dourado nas copas (lod.js): só com o sol baixo
     contraluz.uSolMundo.value.copy(dirSol);
-    contraluz.uContraluz.value.set('#ffb04a').multiplyScalar(dourado * 1.9 * dia);
+    contraluz.uContraluz.value.set('#ffb04a').multiplyScalar(dourado * 1.9 * dia); // (rodada 5: a mesma força, com a borda mais larga e o banho fraco em lod.js)
     renderer.toneMappingExposure = lerp(1.35, 1.0, dia) + dourado * 0.36;
     if (Math.abs(h - ultimaSombra) > 0.05) { renderer.shadowMap.needsUpdate = true; ultimaSombra = h; }
   }

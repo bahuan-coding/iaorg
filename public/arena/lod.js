@@ -64,8 +64,10 @@ export function comLod(mat, papel) {
         {
           // borda da copa virada para o sol baixo: acende em ouro (a cor da própria folha, puxada para o sol)
           vec3 lv = normalize((viewMatrix * vec4(uSolMundo, 0.0)).xyz), vv = normalize(vViewPosition);
-          float borda = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 1.7), virada = smoothstep(0.1, 0.7, dot(normal, lv));
-          totalEmissiveRadiance += uContraluz * (0.35 + diffuseColor.rgb) * borda * virada;
+          float borda = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 1.4), virada = smoothstep(0.1, 0.7, dot(normal, lv));
+          // (rodada 5: a contraluz era só um fio na borda. Agora a borda é mais larga e a face toda virada para o sol
+          // baixo ganha um banho quente fraco: a copa acende do lado do sol, como folha com luz atravessando)
+          totalEmissiveRadiance += uContraluz * (0.35 + diffuseColor.rgb) * (borda * virada + 0.14 * virada * virada);
         }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (${papel === 'longe' ? 'vLodF < 0.5' : 'vLodF > 0.5'}) discard;`);

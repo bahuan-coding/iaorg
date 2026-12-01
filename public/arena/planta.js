@@ -84,7 +84,11 @@ export function plato(x, z, ini = 0.93, fim = 1.0) {
 }
 
 // ---------- rotas ----------
-const metadeCima = [NUCLEO.nos, [-75.5, 57], [-79.5, 40], [-81.5, 20], [-82, 0], [-81.5, -24], [-80.5, -46], [-79, -62], [-77, -71], [-74, -74]];
+// Rodada 5: nas rotas de fora o vau ficava dentro da curva de 90° (o júri via a rota virar no meio do rio).
+// Agora o canto é cortado em dois cotovelos de 45°, um em cada metade, e a rota cruza o rio num trecho reto
+// e perpendicular à água: ±12 de cada lado do vau a rota gira menos de 5°. O vau fica em (-64, -64), sobre a
+// linha do rio, e a rota de baixo é o espelho (S2), então a simetria continua.
+const metadeCima = [NUCLEO.nos, [-75.5, 57], [-79.5, 40], [-81.5, 20], [-82, 0], [-81.6, -20], [-81.1, -33], [-79.8, -42], [-76.5, -51.5], [-72.5, -55.5], [-68.25, -59.75], [-64, -64]];
 const metadeMeio = [NUCLEO.nos, [-58.5, 57.5], [-46.5, 45], [-34.5, 34], [-23, 22.5], [-11.5, 11.2], [0, 0]];
 const inteira = (metade) => metade.concat(metade.slice(0, -1).reverse().map(S1));
 export const ROTAS = [
@@ -97,9 +101,12 @@ export const ROTAS = [
 // Rodada 4: o júri leu o rio como canal reto de largura quase igual (desvio de 3,2 num mapa de 180). Agora ele
 // serpenteia (desvio de até ~7) e a largura varia de 9,5 a 15, com dois bancos de areia. Tudo com simetria de
 // giro em torno do centro (d -> -d, desvio -> -desvio, largura igual): o que o rio dá a um time na rota de
-// cima ele dá ao outro na rota de baixo, como manda o gênero. (Nas rotas de fora o vau continua na curva de 90°:
-// mudar isso pede mexer nas rotas, e fica para uma rodada da planta.)
-const desvioRio = (d) => 6.0 * Math.sin(d / 21) + 1.8 * Math.sin(d / 7.7);
+// cima ele dá ao outro na rota de baixo, como manda o gênero.
+// Rodada 5: as curvas ficam um pouco mais fechadas (6,6 em vez de 6,0), e perto dos vaus de fora o rio se
+// endireita e passa bem no meio da rota (um vau de verdade fica num trecho reto e raso, não na curva).
+const desvio0 = (d) => 6.6 * Math.sin(d / 21) + 2.0 * Math.sin(d / 7.7);
+const D_VAU = 64 * Math.SQRT2; // posição dos vaus de fora ao longo do rio (o canto cortado das rotas)
+const desvioRio = (d) => desvio0(d) - desvio0(-D_VAU) * Math.exp(-(((d + D_VAU) / 12) ** 2)) - desvio0(D_VAU) * Math.exp(-(((d - D_VAU) / 12) ** 2));
 export const COVAS_D = [-50, 50];
 /** Bancos de areia no meio do rio: um par espelhado pelo giro (d, o) -> (-d, -o). */
 export const BANCOS = [{ d: -37, o: -1.6, comp: 5.2, larg: 2.0 }, { d: 37, o: 1.6, comp: 5.2, larg: 2.0 }];
@@ -113,8 +120,13 @@ export const dRio = (x, z) => (x + z) * Math.SQRT1_2;
 
 // travessias: onde cada rota cruza o rio (vau raso) e as travessias de selva (ponte e pedras)
 export const VAUS = ROTAS.map((r) => { let melhor = 1e9, p = null; for (const q of r.pts) { const d = Math.abs(ladoDe(q[0], q[1]) - desvioRio(dRio(q[0], q[1]))); if (d < melhor) { melhor = d; p = q; } } return p; });
-export const PONTES = [-82, 82].map((d) => ({ d, pos: pontoRio(d) }));
+// (rodada 5: as pontes vêm de ±82 para ±72, porque o vau de fora agora fica em ±90,5: 18,5 de rio entre os dois)
+export const PONTES = [-72, 72].map((d) => ({ d, pos: pontoRio(d) }));
 export const PEDRAS = [-24, 24].map((d) => ({ d, pos: pontoRio(d) }));
+// Rodada 5: duas prainhas, uma em cada margem, na parte de dentro da curva entre o vau do meio e as pedras
+// (d = -14 do lado deles, d = 14 do nosso: o mesmo par girado). Chão baixo e plano de areia, a espuma
+// lambendo a beira: o rio ganha margem que varia, não só barranco.
+export const PRAINHAS = [[-14, 1], [14, -1]].map(([d, sgn]) => { const c = pontoRio(d), off = larguraRio(d) / 2 + 2.6; return { d, sgn, pos: [c[0] + sgn * off * Math.SQRT1_2, c[1] - sgn * off * Math.SQRT1_2], raio: 6 }; });
 /** Centro de cada banco de areia (deslocado `o` da linha do rio para um lado). */
 for (const b of BANCOS) { const c = pontoRio(b.d); b.pos = [c[0] + b.o * Math.SQRT1_2, c[1] - b.o * Math.SQRT1_2]; }
 /** Distância (elíptica, alongada na correnteza) de um ponto ao contorno de um banco: < 0 dentro. */

@@ -7,6 +7,7 @@
 //        o teto de 60 quadros/s da tela, para medir a folga de verdade)] [--clique=x,y (clica nesse pixel da tela antes
 //        da foto, como um dedo ou o mouse: serve para conferir o clique no minimapa; aceita "mini:u,v", com u e v de
 //        -1 a 1 dentro do minimapa)] [--minimapa (imprime o retângulo do minimapa na tela)]
+//        [--quadros=N --intervalo=ms (mais N-1 fotos da mesma câmera, para provar o que se move)]
 // Precisa de um servidor que sirva public/ (node scripts/mundo-dev.mjs 4173 serve). Sem --hora, a foto sai
 // com a hora do relógio (como a página). A conta de chamadas e triângulos inclui tudo o que o quadro
 // desenha: a passada de sombra (quando o quadro a refaz) e o pós-processamento.
@@ -101,6 +102,13 @@ try {
   }
   const { data } = await s('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(saida, Buffer.from(data, 'base64'));
+  // --quadros=N --intervalo=ms: mais N-1 fotos da mesma câmera, uma a cada intervalo (prova de movimento:
+  // pássaros, fumaça, vaga-lumes e vento mudam de lugar entre um quadro e o outro). Saem como <saida>-q2.png…
+  for (let k = 2; k <= (+op.quadros || 1); k++) {
+    await dormir(+op.intervalo || 700);
+    const q = await s('Page.captureScreenshot', { format: 'png' });
+    const nome = saida.replace(/\.png$/, '') + `-q${k}.png`; fs.writeFileSync(nome, Buffer.from(q.data, 'base64')); console.log(`quadro ${k}: ${nome}`);
+  }
   const i = JSON.parse(info.result.value || '{}');
   console.log(`foto: ${saida}`);
   console.log(`carregou em ${carga} s · ${W}x${H} · ${url.split('?')[1]}`);

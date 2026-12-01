@@ -54,7 +54,8 @@ export async function criarFloresta({ campos, altura, pesado }) {
   for (const q of QUARTEIS) { ocupado.push([q.pos[0], q.pos[1], 8]); ocupado.push([q.pos2[0], q.pos2[1], 8]); }
   for (const l of ['nos', 'eles']) { ocupado.push([...NUCLEO[l], 16]); ocupado.push([...FONTE[l], 12]); }
   for (const c of COVAS) ocupado.push([c.pos[0], c.pos[1], c.raio + 4]);
-  for (const a of ACAMPAMENTOS) ocupado.push([a.pos[0], a.pos[1], a.raio + 1.5]);
+  // (rodada 5: do lado deles a mata encosta na clareira; do nosso, fica a folga das tendas e da cerca)
+  for (const a of ACAMPAMENTOS) ocupado.push([a.pos[0], a.pos[1], a.lado === 'eles' ? a.raio + 0.5 : a.raio + 1.5]);
   for (const ru of RUINAS) ocupado.push([ru.pos[0], ru.pos[1], 4.5]);
   for (const p of PONTES) ocupado.push([p.pos[0], p.pos[1], 12]);
   const livre = (x, z, folga = 0) => !ocupado.some(([ox, oz, rr]) => (x - ox) ** 2 + (z - oz) ** 2 < (rr + folga) ** 2);
@@ -81,7 +82,8 @@ export async function criarFloresta({ campos, altura, pesado }) {
     if (pl >= 0.97 && r() < 0.6) continue;          // jardim da base: árvores esparsas
     if (!livre(px, pz)) continue;
     // nada de árvore na face dos degraus da selva: a faixa de rocha entre dois patamares fica à vista
-    if (!fora && amostrar(campos.inclinacao, px, pz) > 0.8) continue;
+    // (rodada 5: menos no barranco curto das clareiras deles, onde a mata desce até a beira dos túmulos)
+    if (!fora && amostrar(campos.inclinacao, px, pz) > 0.8 && !(ld > 0 && ACAMPAMENTOS.some((a) => a.lado === 'eles' && Math.hypot(px - a.pos[0], pz - a.pos[1]) < a.raio + 3))) continue;
     const h = altura(px, pz);
     if (fora && (h > 16 || r() < 0.4)) continue; // moldura: mata subindo a encosta, rala no alto
     if (!fora && fbm(px / 11 + 50, pz / 11) > (ld > 0 && miolo ? 0.86 : 0.76) && dRota > 12) continue; // clareirinhas naturais
@@ -160,9 +162,9 @@ export async function criarFloresta({ campos, altura, pesado }) {
       if (amostrar(campos.bordaRio, x, z) < 1.4) return false;
       return livre(x, z, -1.2);
     };
-    const por = (x, z, dist, chanceArb, chanceSam, escala = 1) => {
+    const por = (x, z, dist, chanceArb, chanceSam, escala = 1, minTr = 1.5) => {
       const nosso = ladoDe(x, z) + (fbm(x / 10, z / 10) - 0.5) * 10 < 0;
-      if (r() < chanceArb && amostrar(campos.dRota, x, z) > LARG_ROTA / 2 + 1.4 && amostrar(campos.dTrilha, x, z) > 1.5) {
+      if (r() < chanceArb && amostrar(campos.dRota, x, z) > LARG_ROTA / 2 + 1.4 && amostrar(campos.dTrilha, x, z) > minTr) {
         const s = (1.5 + r() * 0.9) * escala;
         const flor = nosso && r() < 0.14;
         (flor ? arb.flor : nosso ? arb.nos : arb.eles).push({ x, z, y: altura(x, z) - 0.12, ry: r() * 6.3, s, sy: s * (0.8 + r() * 0.4), cor: (nosso ? TINTA_NOS : TINTA_ELES)[Math.floor(r() * 4)] });
@@ -198,9 +200,14 @@ export async function criarFloresta({ campos, altura, pesado }) {
       }
     }
     // borda das clareiras dos acampamentos
-    for (const a of ACAMPAMENTOS) for (let k = 0; k < 10; k++) {
-      const ang = r() * 6.3, d = a.raio + 1.8 + r() * 1.6, x = a.pos[0] + Math.cos(ang) * d, z = a.pos[1] + Math.sin(ang) * d;
-      if (podeOrla(x, z) && amostrar(campos.dTrilha, x, z) > 1.6) por(x, z, { dx: Math.cos(ang), dz: Math.sin(ang) }, 0.6, 0.7, 0.9);
+    // (rodada 5: do lado deles a orla da clareira é um anel cheio de espinheiro e samambaia seca, que cobre o
+    // barranco curto: a coroa de terra aberta em volta dos túmulos some)
+    for (const a of ACAMPAMENTOS) {
+      const eles = a.lado === 'eles', n = eles ? 26 : 10;
+      for (let k = 0; k < n; k++) {
+        const ang = (eles ? (k / n) * 6.283 + r() * 0.3 : r() * 6.3), d = eles ? a.raio - 0.6 + r() * 2.0 : a.raio + 1.8 + r() * 1.6, x = a.pos[0] + Math.cos(ang) * d, z = a.pos[1] + Math.sin(ang) * d;
+        if (podeOrla(x, z) && amostrar(campos.dTrilha, x, z) > (eles ? 0.6 : 1.6)) por(x, z, { dx: Math.cos(ang), dz: Math.sin(ang) }, eles ? 0.85 : 0.6, eles ? 0.9 : 0.7, eles ? 1.05 : 0.9, eles ? 0.6 : 1.5);
+      }
     }
     const mat = E.materialEspecie();
     const matSam = mat.clone(); matSam.side = THREE.DoubleSide;

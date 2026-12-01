@@ -84,12 +84,14 @@ export function criarMoldura(campos) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = corDaMoldura(vMundoM, normalize(vNormalM));')
       // brasa nas fendas das escarpas deles: fraca de dia, acesa à noite
       // (rodada 4: à noite a brasa quase não se via; agora acende de verdade, nas fendas e nas rachaduras)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.32, 0.08) * gBrasaM * mix(0.05, 1.2, uNoiteM);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gBrasaCorM * gBrasaM * mix(0.05, 1.2, uNoiteM);')
       .replace('#include <fog_fragment>', `#ifdef USE_FOG
         // além da névoa da câmera, o mundo some no céu conforme se afasta da borda do mapa (perspectiva aérea):
         // o olho fica no mapa e a borda de cima da tela vira céu em degradê
         float eM = max(abs(vMundoM.x), abs(vMundoM.z));
         float fogFactor = max(smoothstep(fogNear, fogFar, vFogDepth), smoothstep(${(BORDA + 30).toFixed(1)}, ${(BORDA + 430).toFixed(1)}, eM) * 0.9);
+        // (rodada 5: do lado deles a névoa pesa menos perto do mapa: as escarpas escuras não viram ondas cinza)
+        fogFactor *= mix(1.0, 0.62, smoothstep(-30.0, 30.0, (vMundoM.x - vMundoM.z) * 0.7071) * (1.0 - smoothstep(${(BORDA + 60).toFixed(1)}, ${(BORDA + 260).toFixed(1)}, eM)));
         vec2 dirV = normalize(vMundoM.xz - cameraPosition.xz + 1e-4);
         float paraSol = dot(dirV, uSolXZ) * 0.5 + 0.5;
         gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uCeuOposto, uCeuSol, smoothstep(0.1, 1.0, paraSol)), fogFactor);
@@ -102,6 +104,7 @@ export function criarMoldura(campos) {
 
 const MOLDURA_GLSL = /* glsl */`
 float gBrasaM = 0.0;
+vec3 gBrasaCorM = vec3(1.0, 0.32, 0.08);
 // células: o centro de cada copa clareia, a borda escurece (mata vista de longe)
 float copas(vec2 p, out float id){
   vec2 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0; id = 0.0;
@@ -143,6 +146,8 @@ vec3 corDaMoldura(vec3 w, vec3 n){
     float po = aFbm(p * 0.035);
     vec3 cinza = mix(vec3(0.085, 0.078, 0.084), vec3(0.15, 0.135, 0.14), smoothstep(0.35, 0.75, po));
     float racha = 1.0 - smoothstep(0.0, 0.05, abs(aRuido(p * 0.18) - 0.5));
+    // (rodada 5: rachas em trechos curtos; contínuas, de longe liam como curva de nível)
+    racha *= smoothstep(0.52, 0.68, aRuido(p * 0.09 + 7.0));
     cinza *= 1.0 - 0.35 * racha * smoothstep(0.4, 0.7, aRuido(p * 0.04 + 5.0));
     // mata seca nos patamares, em bosques: tronco nu (ponto escuro com galhos ralos) e a sombra curta ao norte
     float id; float c = copas(p / 3.2, id);
@@ -161,15 +166,25 @@ vec3 corDaMoldura(vec3 w, vec3 n){
     vec3 rE = mix(vec3(0.045, 0.04, 0.052), vec3(0.1, 0.085, 0.1), camada) * (0.85 + 0.3 * aRuido(p * 0.3 + w.y));
     // patamares com manchas de cinza mais clara e de terra queimada (não um cinza chapado por anel)
     chao *= 0.8 + 0.45 * smoothstep(0.3, 0.75, aFbm(p * 0.05 + 21.0));
+    // (rodada 5: patamar mais escuro perto do mapa, para o paredão e a quina clara desenharem a escarpa;
+    // claro e liso, de longe ele lia como onda suave)
+    chao *= mix(0.68, 1.0, smoothstep(220.0, 380.0, length(p)));
     vec3 e = mix(chao, rE, parede);
     float quina = smoothstep(0.2, 0.32, incl) * (1.0 - parede) * smoothstep(0.35, 0.65, aRuido(p * 0.09));
     e = mix(e, e * 1.3 + vec3(0.012), quina * 0.5);
     // fendas com brasa no pé dos paredões (emissão em main: fraca de dia, acesa à noite)
-    float fenda = (1.0 - smoothstep(0.0, 0.09, abs(camada - 0.5))) * parede * smoothstep(0.5, 0.7, aRuido(p * 0.05 + 3.0));
     // (as rachaduras acendem só em trechos curtos: contínuas, à noite viravam raios de lava)
     // (só nas fendas dos paredões e em trechos: nas rachaduras dos patamares, de longe, virava um céu de faíscas)
-    gBrasaM = fenda * smoothstep(0.55, 0.75, aRuido(p * 0.12 + 1.0)) * lado * (1.0 - smoothstep(260.0, 420.0, length(p)));
-    e = mix(e, vec3(0.16, 0.05, 0.03), fenda * 0.6);
+    // Rodada 5: a 1600 px as fendas acesas eram riscos finos e soltos, liam como faísca. Brasa de verdade é um
+    // leito: um veio quente no meio (laranja), um halo largo e escuro em volta (vermelho fundo, a rocha aquecida),
+    // e os veios se juntam em grupos ao longo do pé do paredão, com trechos apagados entre um grupo e outro.
+    float dv = abs(camada - 0.5);
+    float veio = 1.0 - smoothstep(0.0, 0.05, dv), halo = 1.0 - smoothstep(0.03, 0.24, dv);
+    float grupo = (0.12 + 0.88 * smoothstep(0.4, 0.6, aRuido(p * 0.03 + 3.0))) * smoothstep(0.38, 0.58, aRuido(p * 0.1 + 1.0));
+    float fenda = halo * parede * grupo;
+    gBrasaM = (veio * 0.9 + halo * 0.4) * parede * grupo * lado * (1.0 - smoothstep(260.0, 420.0, length(p)));
+    gBrasaCorM = mix(vec3(0.55, 0.08, 0.02), vec3(1.0, 0.42, 0.1), veio);
+    e = mix(e, mix(vec3(0.15, 0.045, 0.03), vec3(0.3, 0.1, 0.03), veio * uNoiteM), fenda * mix(0.4, 0.75, uNoiteM));
     col = lado >= 0.999 ? e : mix(col, e, lado);
   }
   // o rio segue pelo vale até a névoa

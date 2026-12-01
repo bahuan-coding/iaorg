@@ -5,7 +5,7 @@
 // Rodada 4: no celular em pé a câmera gira 45° (a nossa base embaixo, a deles em cima) e o minimapa ficava reto,
 // com a nossa base no canto de baixo à esquerda. Agora ele gira junto com a vista: vira um losango com a nossa
 // base embaixo, igual ao que se vê na tela, e o clique desfaz o giro para levar ao lugar certo.
-import { R, LARG_ROTA, NUCLEO, ladoDe } from './planta.js';
+import { R, LARG_ROTA, NUCLEO, VAUS, PONTES, PEDRAS, larguraRio, dRio, ladoDe } from './planta.js';
 import { amostrar } from './terreno.js';
 
 const W = R + 5; // meia largura mostrada
@@ -42,6 +42,20 @@ export function criarMinimapa({ campos, arvores, sim, construcoes, camera }) {
       f.fillStyle = l ? 'rgba(40,32,44,0.55)' : 'rgba(26,60,30,0.55)';
       f.beginPath(); f.arc(((x + W) / (2 * W)) * T, ((z + W) / (2 * W)) * T, 1.6, 0, 6.3); f.fill();
     }
+    // Rodada 5: as 7 travessias ganham marca própria: uma barra atravessando o rio, com contorno escuro
+    // (terra nos três vaus, madeira nas duas pontes, pedra clara tracejada nas duas passagens). Contam-se de relance.
+    const tx = (x) => ((x + W) / (2 * W)) * T;
+    const marca = ([x, z], cor, tracejada) => {
+      const meia = (larguraRio(dRio(x, z)) / 2 + 3.2) * T / (2 * W), ux = Math.SQRT1_2 * meia, uz = -Math.SQRT1_2 * meia;
+      const cx = tx(x), cz = tx(z);
+      f.lineCap = 'butt'; f.setLineDash([]);
+      f.strokeStyle = 'rgba(14,12,10,0.85)'; f.lineWidth = 9; f.beginPath(); f.moveTo(cx - ux, cz - uz); f.lineTo(cx + ux, cz + uz); f.stroke();
+      f.strokeStyle = cor; f.lineWidth = 5.4; if (tracejada) f.setLineDash([3.2, 1.6]);
+      f.beginPath(); f.moveTo(cx - ux, cz - uz); f.lineTo(cx + ux, cz + uz); f.stroke(); f.setLineDash([]);
+    };
+    for (const v of VAUS) marca(v, '#f0d496');
+    for (const p of PONTES) marca(p.pos, '#b07a44');
+    for (const p of PEDRAS) marca(p.pos, '#f4f2ea', true);
   }
   function redimensionar() {
     const lado = caixa.clientWidth, dpr = Math.min(2, devicePixelRatio || 1);

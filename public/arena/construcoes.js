@@ -70,6 +70,24 @@ function caixa(w, h, d, x, y, z, cor, ry = 0) {
   g.translate(x, y, z);
   return pintar(g, cor);
 }
+/** Viga entre dois pontos do plano da fachada (x, y), na profundidade z: as mãos-francesas do enxaimel. */
+function viga(x0, y0, x1, y1, z, esp, prof, cor) {
+  const g = new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0), esp, prof).toNonIndexed();
+  g.rotateZ(Math.atan2(y1 - y0, x1 - x0)); g.translate((x0 + x1) / 2, (y0 + y1) / 2, z);
+  return pintar(g, cor);
+}
+/** Janela na fachada que olha para +z (ou -z com sz = -1): vão escuro, moldura, peitoril e duas folhas abertas. */
+function janela(x, y, z, sz, c, w = 0.62, h = 0.72) {
+  const P = [], e = 0.07 * sz;
+  P.push(caixa(w, h, 0.1, x, y, z + e, c.porta));
+  P.push(caixa(w + 0.2, 0.12, 0.16, x, y + h / 2 + 0.06, z + e * 1.4, c.madeira), caixa(w + 0.32, 0.12, 0.24, x, y - h / 2 - 0.06, z + e * 1.6, c.pedraE));
+  for (const sx of [-1, 1]) P.push(caixa(0.1, h + 0.12, 0.14, x + sx * (w / 2 + 0.05), y, z + e * 1.4, c.madeira), caixa(w * 0.5, h, 0.06, x + sx * (w * 0.75 + 0.12), y, z + e * 1.8, c.folha));
+  return P;
+}
+/** Escudo redondo na cor do time, com aro escuro e bossa clara, pendurado na fachada (+z). */
+function escudo(x, y, z, c, r = 0.44) {
+  return [cilindro(r, r, 0.08, 10, x, y, z + 0.06, c.madeira, Math.PI / 2), cilindro(r * 0.84, r * 0.84, 0.06, 10, x, y, z + 0.11, c.destaque, Math.PI / 2), cilindro(r * 0.24, r * 0.3, 0.12, 6, x, y, z + 0.16, c.pedra, Math.PI / 2)];
+}
 function cilindro(rt, rb, h, lados, x, y, z, cor, rx = 0) {
   const g = new THREE.CylinderGeometry(rt, rb, h, lados).toNonIndexed();
   if (rx) g.rotateX(rx);
@@ -81,8 +99,9 @@ function cilindro(rt, rb, h, lados, x, y, z, cor, rx = 0) {
 function telhado(L, D, H, y0, beiral, cor, corOitao) {
   const x0 = -L / 2 - beiral, x1 = L / 2 + beiral, z0 = D / 2 + beiral, y1 = y0 + H, ye = y0 - beiral * H / (D / 2);
   const v = [], cs = [], base = new THREE.Color(cor), cc = new THREE.Color();
-  for (const sz of [1, -1]) for (let k = 0; k < 4; k++) {
-    const a = k / 4, b = (k + 1) / 4, za = z0 * (1 - a) * sz, zb = z0 * (1 - b) * sz, ya = ye + (y1 - ye) * a, yb = ye + (y1 - ye) * b;
+  // (rodada 5: seis fiadas por água em vez de quatro, como as telhas das peças prontas em volta)
+  for (const sz of [1, -1]) for (let k = 0; k < 6; k++) {
+    const a = k / 6, b = (k + 1) / 6, za = z0 * (1 - a) * sz, zb = z0 * (1 - b) * sz, ya = ye + (y1 - ye) * a, yb = ye + (y1 - ye) * b;
     const q = sz > 0 ? [x0, ya, za, x1, ya, za, x1, yb, zb, x0, ya, za, x1, yb, zb, x0, yb, zb] : [x1, ya, za, x0, ya, za, x0, yb, zb, x1, ya, za, x0, yb, zb, x1, yb, zb];
     v.push(...q);
     cc.copy(base).multiplyScalar(k % 2 ? 0.86 : 1.02);
@@ -102,30 +121,79 @@ function juntarGeo(partes) {
   return g;
 }
 const CORES_QUARTEL = {
-  nos: { pedra: '#e4dccb', pedraE: '#b5ab95', madeira: '#7a5a3c', telhado: '#c8923a', oitao: '#9a6a34', porta: '#4a3424', destaque: '#ffd27a', palha: '#d9c48a' },
-  eles: { pedra: '#5f5768', pedraE: '#3e3846', madeira: '#2e252b', telhado: '#46384f', oitao: '#33283a', porta: '#1b1418', destaque: '#ff6a3d', palha: '#6a5a50' },
+  nos: { pedra: '#e4dccb', pedraE: '#b5ab95', madeira: '#7a5a3c', telhado: '#c8923a', oitao: '#9a6a34', porta: '#4a3424', destaque: '#ffd27a', palha: '#d9c48a', folha: '#4f7a3c', reboco: '#efe6d2', ferro: '#5a5856' },
+  eles: { pedra: '#5f5768', pedraE: '#3e3846', madeira: '#2e252b', telhado: '#46384f', oitao: '#33283a', porta: '#1b1418', destaque: '#ff6a3d', palha: '#6a5a50', folha: '#5a2430', reboco: '#6c6474', ferro: '#2a262c' },
 };
+// Rodada 5: o quartel feito por código era mais simples que as peças prontas em volta (castelo, torres, muralha:
+// ameias, vigas, janelas, telhas). Agora tem o mesmo vocabulário: embasamento com cunhais, enxaimel com
+// mãos-francesas, janelas com folhas abertas, chaminé, escudos do time na fachada, ameias no portão, porta de
+// duas folhas, flâmula sobre o portão, e no pátio um cavalete de lanças, um boneco de treino e um cocho.
 /** Quartel de espada: salão comprido e pátio murado na frente, portão virado para a rota (+z local). */
 function geoQuartel(c) {
-  const L = 7.2, D = 3.6, P = [];
+  const L = 7.2, D = 3.6, P = [], zf = D / 2;
   P.push(caixa(L + 0.7, 0.45, D + 0.7, 0, 0.22, 0, c.pedraE));             // embasamento
-  P.push(caixa(L, 2.3, D, 0, 0.45 + 1.15, 0, c.pedra));                    // paredes
+  P.push(caixa(L, 2.3, D, 0, 0.45 + 1.15, 0, c.reboco));                   // paredes (reboco entre as vigas)
+  P.push(caixa(L + 0.12, 0.6, D + 0.12, 0, 0.75, 0, c.pedra));             // barra de pedra no pé da parede
+  // cunhais: pedras alternadas nos quatro cantos
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) P.push(caixa(k % 2 ? 0.55 : 0.4, 0.36, k % 2 ? 0.4 : 0.55, sx * (L / 2 + 0.02), 0.62 + k * 0.38, sz * (D / 2 + 0.02), c.pedraE));
   P.push(caixa(L + 0.06, 0.22, D + 0.06, 0, 2.72, 0, c.madeira));          // viga de cinta
+  P.push(caixa(L + 0.04, 0.16, D + 0.04, 0, 1.62, 0, c.madeira));          // frechal do meio (enxaimel)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(caixa(0.32, 2.3, 0.32, sx * L / 2, 1.6, sz * D / 2, c.madeira));
-  for (const x of [-1.9, 1.9]) P.push(caixa(0.26, 2.3, 0.1, x, 1.6, D / 2 + 0.03, c.madeira)); // esteios da fachada
+  for (const x of [-1.9, 1.9]) P.push(caixa(0.26, 2.3, 0.1, x, 1.6, zf + 0.03, c.madeira)); // esteios da fachada
+  // mãos-francesas em X nos dois oitões, de cada lado da seteira do meio
+  for (const sx of [1, -1]) for (const [a, b] of [[-1.62, -0.42], [0.42, 1.62]]) for (const [ya, yb] of [[1.7, 2.62], [2.62, 1.7]]) P.push(viga(a, ya, b, yb, 0, 0.12, 0.08, c.madeira).rotateY(Math.PI / 2).translate(sx * (L / 2 + 0.05), 0, 0));
+  for (const x of [-2.6, 0, 2.6]) P.push(caixa(0.22, 2.3, 0.1, x, 1.6, -zf - 0.03, c.madeira));
   P.push(...telhado(L, D, 1.85, 2.83, 0.45, c.telhado, c.oitao));
   P.push(caixa(L + 1.1, 0.2, 0.22, 0, 2.83 + 1.85, 0, c.madeira));          // cumeeira
-  P.push(caixa(1.6, 1.75, 0.12, 0, 0.45 + 0.88, D / 2 + 0.05, c.porta));   // porta larga
-  for (const x of [-2.75, 2.75]) P.push(caixa(0.6, 0.6, 0.1, x, 1.95, D / 2 + 0.05, c.porta));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(viga(sz * (D / 2 + 0.45), 2.83 - 0.45 * 1.85 / (D / 2), 0, 2.83 + 1.85, 0, 0.14, 0.14, c.madeira).rotateY(Math.PI / 2).translate(sx * (L / 2 + 0.47), 0, 0)); // peitoris do oitão
+  // chaminé de pedra atravessando o telhado, com capelo
+  P.push(caixa(0.8, 2.2, 0.8, -2.3, 4.0, -0.75, c.pedra), caixa(1.0, 0.18, 1.0, -2.3, 5.15, -0.75, c.pedraE), caixa(0.5, 0.3, 0.5, -2.3, 5.35, -0.75, c.ferro));
+  // o que se lê de cima (a câmera do gênero vê mais telhado que parede): beirais escuros, duas águas-furtadas na
+  // água da frente e um lanternim no meio da cumeeira, com pináculo na cor do time
+  const ye = 2.83 - 0.45 * 1.85 / (D / 2);
+  for (const sz of [1, -1]) P.push(caixa(L + 0.95, 0.14, 0.14, 0, ye - 0.05, sz * (D / 2 + 0.45), c.oitao));
+  for (const x of [-1.0, 2.2]) {
+    P.push(caixa(0.9, 0.85, 1.1, x, 3.35, 1.1, c.reboco), caixa(0.5, 0.45, 0.08, x, 3.3, 1.67, c.porta), caixa(0.66, 0.08, 0.12, x, 3.56, 1.68, c.madeira));
+    for (const gq of telhado(1.1, 0.9, 0.5, 3.77, 0.1, c.telhado, c.oitao)) P.push(gq.rotateY(Math.PI / 2).translate(x, 0, 1.1));
+  }
+  {
+    const xl = 0.6, yl = 2.83 + 1.85;
+    P.push(caixa(1.0, 0.9, 1.0, xl, yl + 0.35, 0, c.reboco));
+    for (const [dx, dz, w, d] of [[0, 0.51, 0.5, 0.06], [0, -0.51, 0.5, 0.06], [0.51, 0, 0.06, 0.5], [-0.51, 0, 0.06, 0.5]]) P.push(caixa(w, 0.5, d, xl + dx, yl + 0.4, dz, c.porta));
+    const pir = new THREE.ConeGeometry(0.88, 0.9, 4).toNonIndexed(); pir.rotateY(Math.PI / 4); pir.translate(xl, yl + 1.25, 0); P.push(pintar(pir, c.telhado));
+    P.push(caixa(0.12, 0.6, 0.12, xl, yl + 1.9, 0, c.ferro), caixa(0.3, 0.3, 0.3, xl, yl + 2.2, 0, c.destaque));
+  }
+  // porta de duas folhas com moldura e degrau
+  P.push(caixa(1.9, 1.95, 0.12, 0, 0.45 + 0.98, zf + 0.03, c.madeira), caixa(1.6, 1.75, 0.12, 0, 0.45 + 0.88, zf + 0.07, c.porta));
+  P.push(caixa(0.06, 1.7, 0.14, 0, 1.33, zf + 0.1, c.madeira), caixa(1.62, 0.1, 0.14, 0, 1.0, zf + 0.1, c.ferro), caixa(1.62, 0.1, 0.14, 0, 1.7, zf + 0.1, c.ferro));
+  P.push(caixa(2.2, 0.18, 0.6, 0, 0.5, zf + 0.5, c.pedraE));
+  // janelas: duas na frente, três atrás, uma em cada oitão
+  for (const x of [-2.75, 2.75]) P.push(...janela(x, 2.05, zf, 1, c));
+  for (const x of [-1.3, 1.3]) P.push(...janela(x, 2.05, -zf, -1, c));
+  for (const sx of [-1, 1]) P.push(caixa(0.12, 0.62, 0.34, sx * (L / 2 + 0.05), 2.15, 0, c.porta), caixa(0.14, 0.12, 0.6, sx * (L / 2 + 0.08), 1.8, 0, c.pedraE));
+  // escudos do time entre a porta e as janelas
+  for (const x of [-1.45, 1.45]) P.push(...escudo(x, 2.25, zf + 0.04, c, 0.36));
   // pátio: mureta baixa dos lados e na frente, com o portão de pedra no meio (é por ele que a onda sai)
-  const zF = D / 2 + 2.8;
+  const zF = zf + 2.8;
   for (const sx of [-1, 1]) {
-    P.push(caixa(0.45, 1.0, 2.8, sx * (L / 2 - 0.3), 0.5, D / 2 + 1.4, c.pedraE));
-    P.push(caixa(L / 2 - 2.0, 1.0, 0.45, sx * (L / 4 + 0.85), 0.5, zF, c.pedraE));
+    P.push(caixa(0.45, 1.0, 2.8, sx * (L / 2 - 0.3), 0.5, zf + 1.4, c.pedraE), caixa(0.58, 0.14, 2.9, sx * (L / 2 - 0.3), 1.06, zf + 1.4, c.pedra));
+    P.push(caixa(L / 2 - 2.0, 1.0, 0.45, sx * (L / 4 + 0.85), 0.5, zF, c.pedraE), caixa(L / 2 - 1.9, 0.14, 0.58, sx * (L / 4 + 0.85), 1.06, zF, c.pedra));
     P.push(caixa(0.75, 2.7, 0.75, sx * 1.55, 1.35, zF, c.pedra));          // pilares do portão
     P.push(caixa(0.9, 0.25, 0.9, sx * 1.55, 2.8, zF, c.pedraE));
+    for (const [ax, az] of [[-0.25, -0.25], [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25]]) P.push(caixa(0.26, 0.34, 0.26, sx * 1.55 + ax, 3.08, zF + az, c.pedra)); // ameias
+    // folha do portão, aberta para dentro
+    P.push(caixa(0.1, 1.6, 1.15, sx * 1.12, 0.9, zF - 0.62, c.madeira), caixa(0.14, 0.1, 1.15, sx * 1.12, 1.35, zF - 0.62, c.ferro), caixa(0.14, 0.1, 1.15, sx * 1.12, 0.5, zF - 0.62, c.ferro));
+    // lanterna pendurada no pilar, virada para a rota
+    P.push(caixa(0.08, 0.08, 0.5, sx * 1.55, 2.25, zF + 0.6, c.ferro), caixa(0.26, 0.34, 0.26, sx * 1.55, 2.0, zF + 0.82, c.destaque));
   }
   P.push(caixa(3.9, 0.45, 0.85, 0, 2.6, zF, c.pedraE));                    // verga do portão
+  P.push(caixa(1.1, 1.25, 0.06, 0, 1.95, zF + 0.46, c.destaque), caixa(1.3, 0.12, 0.12, 0, 2.6, zF + 0.48, c.madeira)); // flâmula sobre o portão
+  P.push(...escudo(0, 2.6, zF + 0.43, c, 0.42).map((g) => g.translate(0, 0, 0.06)));
+  // pátio: cavalete de lanças, boneco de treino e cocho
+  P.push(caixa(0.12, 1.3, 0.12, -2.4, 0.65, zf + 1.0, c.madeira), caixa(0.12, 1.3, 0.12, -1.5, 0.65, zf + 1.0, c.madeira), caixa(1.1, 0.1, 0.12, -1.95, 1.2, zf + 1.0, c.madeira));
+  for (let k = 0; k < 4; k++) P.push(viga(-2.3 + k * 0.24, 0.05, -2.25 + k * 0.24, 2.1, zf + 0.9, 0.06, 0.06, c.madeira), caixa(0.1, 0.22, 0.1, -2.27 + k * 0.24, 2.15, zf + 0.9, c.ferro));
+  P.push(caixa(0.14, 1.7, 0.14, 2.2, 0.85, zf + 1.6, c.madeira), caixa(1.0, 0.12, 0.12, 2.2, 1.4, zf + 1.6, c.madeira), cilindro(0.3, 0.26, 0.7, 7, 2.2, 1.35, zf + 1.6, c.palha), cilindro(0.2, 0.2, 0.3, 6, 2.2, 1.85, zf + 1.6, c.palha));
+  P.push(caixa(1.4, 0.4, 0.6, 2.2, 0.2, zf + 0.6, c.madeira), caixa(1.2, 0.06, 0.4, 2.2, 0.38, zf + 0.6, '#4a7f93'));
   // mastro com flâmula na ponta do telhado
   P.push(caixa(0.12, 2.4, 0.12, L / 2 - 0.4, 4.7, 0, c.madeira));
   P.push(caixa(0.06, 0.7, 1.3, L / 2 - 0.4, 5.55, 0.66, c.destaque));
@@ -133,27 +201,52 @@ function geoQuartel(c) {
 }
 /** Quartel de arco: telheiro aberto com uma sala na ponta, alvos de palha no pátio e cerca baixa. */
 function geoArqueiros(c) {
-  const L = 6.4, D = 3.2, P = [];
+  const L = 6.4, D = 3.2, P = [], zf = D / 2;
   P.push(caixa(L + 0.6, 0.35, D + 0.6, 0, 0.17, 0, c.pedraE));
-  P.push(caixa(2.6, 2.2, D, -L / 2 + 1.3, 0.35 + 1.1, 0, c.pedra));        // sala fechada na ponta
-  P.push(caixa(1.0, 1.5, 0.12, -L / 2 + 1.3, 1.1, D / 2 + 0.05, c.porta));
-  for (const x of [-0.4, 1.3, 2.95]) for (const sz of [-1, 1]) P.push(caixa(0.28, 2.2, 0.28, x, 1.45, sz * (D / 2 - 0.1), c.madeira));
+  P.push(caixa(2.6, 2.2, D, -L / 2 + 1.3, 0.35 + 1.1, 0, c.reboco));       // sala fechada na ponta
+  P.push(caixa(2.7, 0.5, D + 0.1, -L / 2 + 1.3, 0.6, 0, c.pedra));
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) P.push(caixa(k % 2 ? 0.5 : 0.36, 0.34, k % 2 ? 0.36 : 0.5, -L / 2 + 1.3 + sx * 1.32, 0.55 + k * 0.36, sz * (zf + 0.02), c.pedraE));
+  P.push(caixa(2.64, 0.16, D + 0.04, -L / 2 + 1.3, 1.5, 0, c.madeira), caixa(2.64, 0.2, D + 0.06, -L / 2 + 1.3, 2.5, 0, c.madeira));
+  P.push(caixa(1.15, 1.55, 0.1, -L / 2 + 1.3, 1.12, zf + 0.04, c.madeira), caixa(0.95, 1.4, 0.12, -L / 2 + 1.3, 1.05, zf + 0.07, c.porta), caixa(0.97, 0.08, 0.14, -L / 2 + 1.3, 1.3, zf + 0.1, c.ferro));
+  P.push(...janela(-L / 2 + 1.3, 1.95, -zf, -1, c, 0.6, 0.6));
+  P.push(caixa(0.12, 0.5, 0.5, -L / 2 - 0.02, 1.9, 0, c.porta), caixa(0.14, 0.1, 0.66, -L / 2 - 0.06, 1.62, 0, c.pedraE));
+  for (const x of [-0.4, 1.3, 2.95]) for (const sz of [-1, 1]) {
+    P.push(caixa(0.28, 2.2, 0.28, x, 1.45, sz * (zf - 0.1), c.madeira));
+    P.push(viga(x - 0.55, 2.55, x, 1.95, sz * (zf - 0.1), 0.1, 0.1, c.madeira)); // mão-francesa sob a viga
+    if (x < 2.9) P.push(viga(x + 0.55, 2.55, x, 1.95, sz * (zf - 0.1), 0.1, 0.1, c.madeira));
+  }
   P.push(caixa(L - 2.6, 0.2, D + 0.05, 1.3, 2.62, 0, c.madeira));
   P.push(...telhado(L, D, 1.5, 2.72, 0.4, c.telhado, c.oitao));
   P.push(caixa(L + 0.9, 0.18, 0.2, 0, 2.72 + 1.5, 0, c.madeira));
-  // feixes de flechas encostados na sala
-  for (const x of [0.2, 0.8]) P.push(cilindro(0.22, 0.22, 1.1, 6, x, 0.9, -D / 2 + 0.5, c.palha));
-  // alvos de palha no pátio, virados para o telheiro
-  for (const x of [-1.9, 0.5, 2.6]) {
-    P.push(caixa(0.12, 1.5, 0.12, x - 0.45, 0.75, D / 2 + 2.3, c.madeira), caixa(0.12, 1.5, 0.12, x + 0.45, 0.75, D / 2 + 2.3, c.madeira));
-    P.push(cilindro(0.62, 0.62, 0.22, 10, x, 1.45, D / 2 + 2.3, c.palha, Math.PI / 2));
-    P.push(cilindro(0.3, 0.3, 0.06, 8, x, 1.45, D / 2 + 2.44, c.destaque, Math.PI / 2));
+  // chaminé pequena na sala
+  P.push(caixa(0.6, 1.6, 0.6, -L / 2 + 0.7, 3.7, -0.7, c.pedra), caixa(0.78, 0.16, 0.78, -L / 2 + 0.7, 4.55, -0.7, c.pedraE));
+  // beirais escuros e um respiro de telhado com pináculo (o que se lê de cima)
+  for (const sz of [1, -1]) P.push(caixa(L + 0.85, 0.12, 0.12, 0, 2.72 - 0.4 * 1.5 / (D / 2) - 0.04, sz * (D / 2 + 0.4), c.oitao));
+  {
+    const xr = 1.5, yr = 2.72 + 1.5;
+    P.push(caixa(0.8, 0.5, 0.8, xr, yr + 0.15, 0, c.madeira));
+    const pir = new THREE.ConeGeometry(0.7, 0.7, 4).toNonIndexed(); pir.rotateY(Math.PI / 4); pir.translate(xr, yr + 0.75, 0); P.push(pintar(pir, c.telhado));
+    P.push(caixa(0.22, 0.22, 0.22, xr, yr + 1.2, 0, c.destaque));
+  }
+  // dentro do telheiro: bancada de arcos, cavaletes com arcos pendurados e feixes de flechas
+  P.push(caixa(2.6, 0.12, 0.7, 1.3, 1.0, -zf + 0.6, c.madeira));
+  for (const x of [0.3, 2.3]) P.push(caixa(0.1, 1.0, 0.1, x, 0.5, -zf + 0.4, c.madeira), caixa(0.1, 1.0, 0.1, x, 0.5, -zf + 0.8, c.madeira));
+  // arcos pendurados na parede de trás: a vara curva (dois segmentos) e a corda reta
+  for (const x of [0.5, 1.0, 1.5, 2.0]) P.push(viga(x, 1.15, x - 0.16, 1.7, -zf + 0.2, 0.07, 0.07, c.madeira), viga(x - 0.16, 1.7, x, 2.25, -zf + 0.2, 0.07, 0.07, c.madeira), caixa(0.03, 1.1, 0.03, x + 0.02, 1.7, -zf + 0.22, c.palha));
+  for (const x of [0.2, 0.8, 2.6]) P.push(cilindro(0.22, 0.22, 1.1, 6, x, 0.9, -zf + 1.3, c.palha), cilindro(0.24, 0.24, 0.12, 6, x, 1.48, -zf + 1.3, c.destaque));
+  // fardos de palha empilhados no canto do pátio
+  P.push(caixa(1.2, 0.6, 0.75, -2.3, 0.3, zf + 1.1, c.palha), caixa(1.2, 0.6, 0.75, -2.3, 0.3, zf + 1.9, c.palha), caixa(1.2, 0.6, 0.75, -2.3, 0.9, zf + 1.5, c.palha));
+  // alvos de palha no pátio, virados para o telheiro: palha, aro branco e o centro na cor do time
+  for (const x of [-0.6, 1.2, 2.8]) {
+    P.push(viga(x - 0.5, 0, x - 0.3, 1.6, zf + 2.4, 0.12, 0.12, c.madeira), viga(x + 0.5, 0, x + 0.3, 1.6, zf + 2.4, 0.12, 0.12, c.madeira), viga(x, 0, x, 1.3, zf + 2.75, 0.1, 0.1, c.madeira));
+    P.push(cilindro(0.64, 0.64, 0.24, 12, x, 1.45, zf + 2.3, c.palha, Math.PI / 2));
+    P.push(cilindro(0.46, 0.46, 0.06, 12, x, 1.45, zf + 2.44, '#f2ead8', Math.PI / 2), cilindro(0.3, 0.3, 0.07, 10, x, 1.45, zf + 2.46, c.destaque, Math.PI / 2), cilindro(0.12, 0.12, 0.08, 8, x, 1.45, zf + 2.48, c.porta, Math.PI / 2));
   }
   // cerca baixa do pátio, aberta no meio para a rota
   for (const sx of [-1, 1]) {
-    P.push(caixa(0.18, 0.8, 3.4, sx * (L / 2 + 0.2), 0.4, D / 2 + 1.7, c.madeira));
-    P.push(caixa(L / 2 - 1.4, 0.18, 0.14, sx * (L / 4 + 0.75), 0.75, D / 2 + 3.4, c.madeira));
-    P.push(caixa(0.22, 1.4, 0.22, sx * 1.4, 0.7, D / 2 + 3.4, c.madeira));
+    P.push(caixa(0.18, 0.8, 3.4, sx * (L / 2 + 0.2), 0.4, zf + 1.7, c.madeira), caixa(0.12, 0.12, 3.4, sx * (L / 2 + 0.2), 0.5, zf + 1.7, c.palha));
+    P.push(caixa(L / 2 - 1.4, 0.18, 0.14, sx * (L / 4 + 0.75), 0.75, zf + 3.4, c.madeira), caixa(L / 2 - 1.4, 0.14, 0.12, sx * (L / 4 + 0.75), 0.35, zf + 3.4, c.madeira));
+    P.push(caixa(0.22, 1.4, 0.22, sx * 1.4, 0.7, zf + 3.4, c.madeira), caixa(0.32, 0.18, 0.32, sx * 1.4, 1.45, zf + 3.4, c.destaque));
   }
   P.push(caixa(0.12, 2.1, 0.12, L / 2 - 0.3, 4.1, 0, c.madeira));
   P.push(caixa(0.06, 0.6, 1.1, L / 2 - 0.3, 4.85, 0.56, c.destaque));
@@ -338,7 +431,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // Rodada 4: feitos por código (geoQuartel, geoArqueiros): baixos e compridos, telhado de duas águas em palha
   // dourada do nosso lado e ardósia do lado deles, pátio murado com o portão virado para a rota
   const matPredio = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
-  const itQuartel = { nos: [], eles: [] }, itArco = { nos: [], eles: [] };
+  const itQuartel = { nos: [], eles: [] }, itArco = { nos: [], eles: [] }, chamines = [];
   for (const lado of ['nos', 'eles']) {
     const qs = QUARTEIS.filter((q) => q.lado === lado);
     for (const q of qs) {
@@ -346,6 +439,8 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       itArco[lado].push({ x: q.pos2[0], y: alt(q.pos2[0], q.pos2[1]) - 0.15, z: q.pos2[1], ry: Math.atan2((q.frente2 || q.saida)[0] - q.pos2[0], (q.frente2 || q.saida)[1] - q.pos2[1]), s: ESCALA_QUARTEL[q.rota] });
     }
     g.add(instanciar([{ geo: geoQuartel(CORES_QUARTEL[lado]), mat: matPredio }], itQuartel[lado], { nome: `quartel-${lado}` }));
+    // a boca de cada chaminé no mundo (vida.js solta a fumaça dali)
+    for (const it of itQuartel[lado]) { const cs = Math.cos(it.ry), sn = Math.sin(it.ry), lx = -2.3 * it.s, lz = -0.75 * it.s; chamines.push({ x: it.x + lx * cs + lz * sn, y: it.y + 5.5 * it.s, z: it.z - lx * sn + lz * cs }); }
     g.add(instanciar([{ geo: geoArqueiros(CORES_QUARTEL[lado]), mat: matPredio }], itArco[lado], { nome: `arqueiros-${lado}` }));
   }
 
@@ -568,11 +663,13 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   // claras, quase encostadas, sobre um baixio com espuma (terreno.js): de longe, uma faixa clara atravessando o rio
   const pedrasPassagem = [];
   // duas fileiras desencontradas (uma faixa de ~4 de largura), para a passagem ler a ¼ do mapa
-  for (const p of PEDRAS) for (const [f, k0] of [[-0.95, -4], [0.95, -4.5]]) for (let k = k0; k <= -k0; k++) { const x = p.pos[0] + k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4, z = p.pos[1] - k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4; pedrasPassagem.push({ x, y: AGUA - 0.3, z, s: 7.4 + r() * 1.6, sy: 4.4 + r() * 1.6, ry: r() * 6.3 }); }
+  // Rodada 5: a ¼ as passagens ainda eram riscos curtos (contavam-se as 7 travessias com atenção). Agora são três
+  // fileiras, as de fora com pedras maiores, numa faixa de ~6 de largura que passa da água para as duas margens
+  for (const p of PEDRAS) for (const [f, k0, s0] of [[-1.55, -5, 9.6], [0, -4.5, 7.2], [1.55, -5.5, 9.6]]) for (let k = k0; k <= -k0; k++) { const x = p.pos[0] + k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4, z = p.pos[1] - k * 1.75 * Math.SQRT1_2 + f * Math.SQRT1_2 + (r() - 0.5) * 0.4; pedrasPassagem.push({ x, y: AGUA - 0.3, z, s: s0 + r() * 1.8, sy: 4.6 + r() * 1.6, ry: r() * 6.3 }); }
   for (const v of VAUS) for (let k = 0; k < 16; k++) { const a = r() * 6.3, d = 5 + r() * 6; pedrasVau.push({ x: v[0] + Math.cos(a) * d, y: AGUA - 0.4, z: v[1] + Math.sin(a) * d, s: 3 + r() * 4, sy: 2 + r() * 3, ry: r() * 6.3 }); }
   const rochaC = await pecas('medieval/rock_single_C.gltf');
   g.add(instanciar(rochaC, pedrasVau, { nome: 'pedras-vau' }));
-  g.add(instanciar(rochaC, pedrasPassagem, { nome: 'pedras-passagem', material: (m) => { const c = m.clone(); c.color = new THREE.Color(1.6, 1.57, 1.5); return c; } }));
+  g.add(instanciar(rochaC, pedrasPassagem, { nome: 'pedras-passagem', material: (m) => { const c = m.clone(); c.color = new THREE.Color(1.42, 1.38, 1.3); return c; } }));
 
   // ---------- covas do rio: cripta, santuários e pilares ----------
   const [cripta, santuario, pilarH, caveira, osso, velas] = await Promise.all(['crypt', 'shrine', 'pillar', 'skull', 'bone_A', 'shrine_candles'].map((n) => pecas(`assombrado/${n}.gltf`)));
@@ -624,7 +721,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
       else it.tumulo.push({ x: px, y: alt(px, pz), z: pz, ry, s: 1.25 });
     }
     for (let k = 0; k < n + 3; k++) {
-      const ang = r() * 6.3, d = rr * (0.3 + r() * 0.75), px = x + Math.cos(ang) * d, pz = z + Math.sin(ang) * d, y = alt(px, pz);
+      const ang = r() * 6.3, d = rr * (0.3 + r() * (nosso ? 0.75 : 0.55)), px = x + Math.cos(ang) * d, pz = z + Math.sin(ang) * d, y = alt(px, pz); // (rodada 5: do lado deles os túmulos ficam dentro da clareira, que agora é menor)
       if (Math.hypot(px - x, pz - z) < 2.2) continue;
       if (nosso) { const t = k % 5; (t === 0 ? it.caixote : t === 1 ? it.barril : t === 2 ? it.suporte : t === 3 ? it.saco : it.lenha).push({ x: px, y, z: pz, ry: r() * 6.3, s: t === 2 ? 6 : t === 4 ? 3.2 : 6.5 }); }
       else { const t = k % 6; (t === 0 || t >= 4 ? it.lapide : it.marco).push({ x: px, y, z: pz, ry: r() * 6.3, s: t === 2 ? 1.1 : 1.0 }); }
@@ -694,7 +791,7 @@ export async function criarConstrucoes({ campos, altura, pesado }) {
   } catch (e) { console.warn('estátuas: ' + e.message); }
 
   return {
-    grupo: g, torres, nucleos, luzes, malhasTorre,
+    grupo: g, torres, nucleos, luzes, malhasTorre, chamines,
     /** main.js liga o farol de cada torre aos brilhos (luz.js), para a torre que cai apagar o seu. */
     set aoApagarLuz(fn) { apagarLuz = fn; },
     atualizar(t, estado, noite = 0) { ceu.noite = noite; for (const f of animados) f(t, estado); },
