@@ -18,47 +18,82 @@ const FASE_PR = { aberto: 'o cerco começa (PR aberto)', revisao: 'as escadas so
 const ONDE = { rota: (l) => `descansa onde está, na ${ROTA[l.rota]}`, fonte: () => 'volta à fonte para descansar', praca: () => 'descansa na praça da base' };
 const torre = (id) => { const m = /^eles-(cima|meio|baixo|nucleo)-(\w)$/.exec(id || ''); if (!m) return id; return m[1] === 'nucleo' ? `a torre ${m[2] === 'a' ? 'esquerda' : 'direita'} do Núcleo deles` : `a torre ${{ 1: 'de fora', 2: 'do meio', 3: 'de dentro' }[m[2]]} deles na ${ROTA[m[1]]}`; };
 
-/** A frase de um lance. */
-export function frase(l) {
-  const h = l.heroi ? ` [${l.heroi}]` : '';
+const busca = (fonte, id) => (typeof fonte === 'function' ? fonte(id) : fonte && typeof fonte === 'object' && Object.prototype.hasOwnProperty.call(fonte, id) ? fonte[id] : null);
+const texto = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/**
+ * Como quem assiste chama o herói. `opcoes` = { nome, heroiTitulo }, cada um um mapa { código: texto } ou uma
+ * função (código) → texto. Com o nome: "Ana" (e "Ana (Baluarte)" quando o título também vem); só com o título:
+ * "Baluarte"; sem nenhum dos dois: o código, como antes. Com nome ou título, o código nunca aparece.
+ * `comTitulo: false` deixa só o nome (o lance que já diz a classe).
+ */
+export function nomeDoHeroi(id, opcoes, comTitulo = true) {
+  if (id == null) return '';
+  const nome = texto(busca(opcoes?.nome, id)), titulo = texto(busca(opcoes?.heroiTitulo, id));
+  if (nome) return comTitulo && titulo ? `${nome} (${titulo})` : nome;
+  return titulo || String(id);
+}
+
+/**
+ * As opções de nome de uma gravação: o nome de exibição de `config.herois[].nome` e o título da classe atual,
+ * lido do retrato (um retrato ou uma função que devolve o retrato de agora; a classe muda na partida).
+ */
+export function nomesDaGravacao(g, retratoAgora) {
+  const nome = {};
+  for (const h of Array.isArray(g?.config?.herois) ? g.config.herois : []) if (h && h.quem != null && texto(h.nome)) nome[String(h.quem)] = texto(h.nome);
+  const heroiTitulo = (id) => {
+    const r = typeof retratoAgora === 'function' ? retratoAgora() : retratoAgora;
+    const h = r && Array.isArray(r.herois) ? r.herois.find((x) => x.id === id) : null;
+    return h ? tituloDaClasse(h.classe) : null;
+  };
+  return { nome, heroiTitulo };
+}
+
+/** A frase de um lance. `opcoes` (opcional) dá o nome de exibição e o título da classe de cada herói. */
+export function frase(l, opcoes) {
+  const q = (comTitulo = true) => nomeDoHeroi(l.heroi, opcoes, comTitulo);
+  const h = l.heroi ? ` [${q()}]` : '';
   switch (l.tipo) {
-    case 'heroi_entra': return `${l.heroi} entra na arena: ${tituloDaClasse(l.classe)}, nível ${l.nivel}${l.agente ? ', agente de IA' : ''}, na ${ROTA[l.rota]}`;
-    case 'heroi_sai': return `${l.heroi} volta à fonte e sai da arena`;
-    case 'heroi_descansa': return `${l.heroi} ${(ONDE[l.onde] || ONDE.fonte)(l)}`;
-    case 'heroi_trabalha': return l.modo === 'guardiao' ? `${l.heroi} sai da ${ROTA[l.rota]} e vai à cova do Guardião, ${l.cova === 'eles' ? 'do lado deles' : 'do nosso lado'}` : `${l.heroi} trabalha na ${ROTA[l.rota]} (${l.modo})`;
-    case 'trabalho_longo': return `${l.heroi} sustenta a ${FAMILIAS[l.familia]} na ${ROTA[l.rota]}: o pedido segue em andamento há ${l.minutos} min`;
-    case 'reuniao': return `${l.heroi} vai à praça da base (reunião)`;
-    case 'classe': return `${l.heroi} agora é ${tituloDaClasse(l.classe)}`;
-    case 'nivel': return `${l.heroi} sobe ao nível ${l.nivel}`;
-    case 'item': return `${l.heroi} ganha o item ${l.item}`;
+    case 'heroi_entra': return `${q(false)} entra na arena: ${tituloDaClasse(l.classe)}, nível ${l.nivel}${l.agente ? ', agente de IA' : ''}, na ${ROTA[l.rota]}`;
+    case 'heroi_sai': return `${q()} volta à fonte e sai da arena`;
+    case 'heroi_descansa': return `${q()} ${(ONDE[l.onde] || ONDE.fonte)(l)}`;
+    case 'heroi_trabalha': return l.modo === 'guardiao' ? `${q()} sai da ${ROTA[l.rota]} e vai à cova do Guardião, ${l.cova === 'eles' ? 'do lado deles' : 'do nosso lado'}` : `${q()} trabalha na ${ROTA[l.rota]} (${l.modo})`;
+    case 'trabalho_longo': return `${q()} sustenta a ${FAMILIAS[l.familia]} na ${ROTA[l.rota]}: o pedido segue em andamento há ${l.minutos} min`;
+    case 'reuniao': return `${q()} vai à praça da base (reunião)`;
+    case 'classe': return `${q(false)} agora é ${tituloDaClasse(l.classe)}`;
+    case 'nivel': return `${q()} sobe ao nível ${l.nivel}`;
+    case 'item': return `${q()} ganha o item ${l.item}`;
     case 'onda_sai': return `${TROPAS[l.tropa]} (${TAM[l.tamanho]}, ${l.n} tropas${l.commits > 1 ? `, ${l.commits} commits` : ''}) sai do quartel da ${ROTA[l.rota]}${h}`;
-    case 'onda_cruza': return `push${l.deduzido ? ' (deduzido pela fonte)' : ''}: ${l.ondas} onda(s) (${l.commits} commit(s)) cruzam o rio na ${ROTA[l.rota]}${h}`;
+    case 'onda_cruza': if (l.onda != null) return `${l.ondas > 1 ? `${l.ondas} ondas cruzam` : 'a onda cruza'} o rio na ${ROTA[l.rota]} (${l.commits} commit(s), liberada pelo push${l.deduzido ? ' deduzido pela fonte' : ''})${h}`;
+      return `push${l.deduzido ? ' (deduzido pela fonte)' : ''}: ${l.ondas} onda(s) (${l.commits} commit(s)) cruzam o rio na ${ROTA[l.rota]}${h}`;
     case 'onda_chega': if (l.entregue) return `${TROPAS[l.tropa]} chega à torre da ${ROTA[l.rota]} e é entregue (o Pull Request já foi mesclado)`;
       return `${l.ondas > 1 ? `${l.ondas} ondas chegam` : `${TROPAS[l.tropa]} chega`} ao cerco da ${ROTA[l.rota]}${l.engrossa ? `: o cerco engrossa (${l.cerco} ondas${l.tropas ? `, ${l.tropas} tropas` : ''})` : `: ${l.cerco} onda(s) no cerco`}`;
     case 'onda_recua': return `commit desfeito: a onda recua na ${ROTA[l.rota]}${l.de === 'cerco' ? ' (saiu do cerco)' : l.de === 'quartel' ? ` (saiu da onda que se formava no quartel${l.commits ? '' : ', que não sai mais'})` : ''}${h}`;
     case 'cerco': return `${ROTA[l.rota]}: ${FASE_PR[l.fase]}${l.ondas ? `, ${l.ondas} onda(s) no cerco${l.commits ? ` (${l.commits} commits)` : ''}` : ''}${l.aCaminho ? `, ${l.aCaminho} onda(s) a caminho, entregues ao chegar` : ''}${h}`;
     case 'adversarias_surgem': return `${l.reforco ? 'reforço' : 'tropas adversárias'} na ${ROTA[l.rota]}: ${MOTIVO[l.motivo]}, força ${l.forca}`;
-    case 'adversarias_abatidas': return `${l.por === 'torre' ? 'a torre abate' : `${l.heroi} abate`} ${l.n} tropas adversárias na ${ROTA[l.rota]} (${RESOLVIDO[l.motivo]})${l.pressao === 0 ? '; a pressão sai da rota' : l.pressao ? `; a pressão cai para ${l.pressao}` : ''}`;
+    case 'adversarias_abatidas': return `${l.por === 'torre' ? 'a torre abate' : `${q()} abate`} ${l.n} tropas adversárias na ${ROTA[l.rota]} (${RESOLVIDO[l.motivo]})${l.pressao === 0 ? '; a pressão sai da rota' : l.pressao ? `; a pressão cai para ${l.pressao}` : ''}`;
     case 'pressao': return l.nivel ? `a nossa torre de fora da ${ROTA[l.rota]} sob pressão ${l.nivel} (falha aberta há tempo)` : `a pressão sai da ${ROTA[l.rota]}`;
-    case 'habilidade': return `${l.heroi} usa ${FAMILIAS[l.familia]} (${ESCALA[l.escala] || l.escala}, energia ${l.energia})`;
-    case 'suprema': return `${l.heroi} solta a SUPREMA: ${FAMILIAS[l.familia]}`;
-    case 'invocacao': return l.n ? `${l.heroi} invoca ${l.n} aliado(s)` : `os aliados de ${l.heroi} se desfazem`;
-    case 'sequencia': return `${l.heroi}: ${l.de === 'pedidos' ? 'a aura' : 'a sequência de commits'} ${l.fase === 'abre' ? 'começa' : l.fase === 'cresce' ? 'cresce' : 'termina'} (${l.n})`;
+    case 'habilidade': return `${q()} usa ${FAMILIAS[l.familia]} (${ESCALA[l.escala] || l.escala}, energia ${l.energia})`;
+    case 'suprema': return `${q()} solta a SUPREMA: ${FAMILIAS[l.familia]}`;
+    case 'invocacao': return l.n ? `${q()} invoca ${l.n} aliado(s)` : `os aliados de ${q()} se desfazem`;
+    case 'sequencia': return `${q()}: ${l.de === 'pedidos' ? 'a aura' : 'a sequência de commits'} ${l.fase === 'abre' ? 'começa' : l.fase === 'cresce' ? 'cresce' : 'termina'} (${l.n})`;
     case 'torre_dano': return l.vida <= 0.1 + 1e-9 ? `${torre(l.torre)} fica por um fio (10%): só o marco a derruba` : `${torre(l.torre)} racha: vida ${Math.round(l.vida * 100)}%`;
     case 'torre_cai': return `CAI ${torre(l.torre).toUpperCase()}`;
     case 'nucleo_cai': return 'O NÚCLEO ADVERSÁRIO CAI';
     case 'partida_fim': return `fim da partida: ${l.resultado}`;
-    case 'guardiao_surge': return `o Guardião surge na cova ${l.cova === 'nos' ? 'do nosso lado' : 'do lado deles'} (${l.motivo})`;
-    case 'guardiao_vencido': return l.herois ? `o Guardião é vencido (${l.motivo}), ${l.herois} herói(s) na cova` : `o Guardião se recolhe à cova (${FECHADO[l.motivo] || l.motivo}, sem herói na arena)`;
+    case 'guardiao_surge': if (l.espera) return `um Guardião espera a vez no rio (${l.motivo}): as duas covas estão ocupadas`;
+      return `o Guardião surge na cova ${l.cova === 'nos' ? 'do nosso lado' : 'do lado deles'} (${l.motivo})`;
+    case 'guardiao_vencido': if (l.espera) return `o Guardião que esperava a vez se recolhe antes de surgir (${FECHADO[l.motivo] || l.motivo})`;
+      return l.herois ? `o Guardião é vencido (${l.motivo}), ${l.herois} herói(s) na cova` : `o Guardião se recolhe à cova (${FECHADO[l.motivo] || l.motivo}, sem herói na arena)`;
     case 'mensageiro': return l.volta ? 'o mensageiro volta (publicação desfeita)' : l.ok ? 'o mensageiro chega à base: fogos (publicação no ar)' : 'o mensageiro chega sem fogos (publicação falhou)';
     case 'mana': return `mana do time: ${l.faixa}${l.fracao != null ? ` (${Math.round(l.fracao * 100)}%)` : ''}`;
     case 'pausa': return l.fase === 'abre' ? 'a empresa pausa: os heróis descansam onde estão' : 'a verba volta: a partida segue';
     case 'dia': return l.inicio ? 'é dia no mapa' : 'amanhece no mapa';
     case 'noite': return l.inicio ? 'é noite no mapa' : 'anoitece no mapa';
-    case 'gesto': return `${l.heroi} faz o gesto: ${l.gesto}`;
+    case 'gesto': return `${q()} faz o gesto: ${l.gesto}`;
     case 'aplauso': return `a torcida aplaude (${l.n})`;
     case 'marca': return 'alguém marca um ponto no mapa';
-    case 'chamado': return `${l.heroi} chama o time`;
+    case 'chamado': return `${q()} chama o time`;
     default: return JSON.stringify(l);
   }
 }

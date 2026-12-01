@@ -342,3 +342,129 @@ export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 
     envelopes: envelopar(niv),
   };
 }
+
+/**
+ * A partida de demonstração (rodada 4, para o vídeo do dono): sete minutos de tempo de verdade (a reprise toca 1
+ * para 1: ESCALA_DEMONSTRACAO), das 16h00 às 16h07 da empresa, com as regras da versão 3 pedidas na configuração.
+ * Um time de cinco heróis em três projetos: Ana e Davi no app (rota do meio), Beto e Eva na API (rota de cima) e
+ * um agente de IA nos dados (rota de baixo). O roteiro: duas supremas na abertura e no fim; o choque no rio da
+ * rota do meio, duas ondas nossas (Ana e Davi) contra duas falhas (o teste da Ana e o CI vermelho), resolvido
+ * pelo teste que volta a passar e pelo CI verde; várias ondas por rota ao mesmo tempo; uma reunião; o incidente
+ * em produção, o Guardião na cova do nosso lado, quatro heróis na cova e o conserto que o vence; os Pull
+ * Requests que entregam as ondas; o mensageiro (a publicação); 12 tarefas e 6 marcos informados pelo servidor
+ * simulado, que derrubam as torres de fora para dentro nas três rotas; e o Núcleo caindo às 16h07, de dia.
+ * Cada lance tem um evento de trabalho por trás; tudo marcado como simulação; determinística (sem sorteio).
+ */
+export const ESCALA_DEMONSTRACAO = 1;
+export function partidaDeDemonstracao({ inicioEm = Date.UTC(2026, 11, 9, 19, 0), fuso = -180 } = {}) {
+  const A = 'h-ana', D = 'h-davi', B = 'h-beto', E = 'h-eva', C = 'h-agente';
+  const APP = 'p-app', API = 'p-api', DADOS = 'p-dados';
+  const brutos = [];
+  const ev = (s, quem, projeto, e) => brutos.push([inicioEm + Math.round(s * SEG), quem, projeto, quem === C ? { ...e, agente: true } : e]);
+  const commit = (s, quem, projeto, tipo, tamanho, ref) => {
+    const mais = { p: 18, m: 120, g: 520 }[tamanho], menos = { p: 4, m: 30, g: 90 }[tamanho];
+    ev(s, quem, projeto, { tipo: 'commit', commit: { tipo, tamanho, mais, menos, ref } });
+  };
+  const pedido = (s, quem, projeto, intencao, escala, energia) => ev(s, quem, projeto, { tipo: 'pedido', assinatura: { intencao, escala, energia, rajada: 1 } });
+  const tarefa = (s, quem, projeto, id, tipo_tarefa) => ev(s, quem, projeto, { tipo: 'tarefa_concluida', id, ...(quem === C ? { tipo_tarefa } : {}) });
+
+  // 16:00 — o time entra; a verba do mês está cheia
+  ev(1, null, null, { tipo: 'mana', fracao: 0.82 });
+  ev(2, A, APP, { tipo: 'sessao_inicio' }); ev(3, D, APP, { tipo: 'sessao_inicio' });
+  ev(4, B, API, { tipo: 'sessao_inicio' }); ev(5, E, API, { tipo: 'sessao_inicio' });
+  ev(6, C, DADOS, { tipo: 'lendo' });
+  // a abertura: o pedido épico do Beto (a primeira suprema) e os subagentes dele
+  pedido(8, B, API, 'criar', 'epica', 0.95);
+  ev(10, B, API, { tipo: 'agente', paralelo: 4 });
+  pedido(12, A, APP, 'consertar', 'media', 0.6);
+  ev(14, A, APP, { tipo: 'teste', ok: false }); // a falha da Ana: tropas adversárias descem a rota do meio
+  pedido(16, E, API, 'revisar', 'pequena', 0.4);
+  // as primeiras ondas, com push: duas por rota no meio e em cima, uma embaixo
+  commit(20, D, APP, 'feat', 'm', 'd1');
+  commit(22, A, APP, 'test', 'p', 'a1');
+  commit(24, C, DADOS, 'chore', 'm', 'k1');
+  ev(25, C, DADOS, { tipo: 'push' });
+  commit(26, B, API, 'perf', 'g', 'b1');
+  ev(28, D, APP, { tipo: 'push' });
+  ev(30, A, APP, { tipo: 'push' });
+  ev(31, null, APP, { tipo: 'ci', fase: 'pendente' });
+  commit(32, E, API, 'test', 'm', 'e1');
+  ev(34, B, API, { tipo: 'push' });
+  ev(36, E, API, { tipo: 'push' });
+  ev(40, null, APP, { tipo: 'ci', fase: 'fim', ok: false }); // o CI do app fica vermelho: a segunda falha do meio
+  ev(45, D, APP, { tipo: 'editando' }); ev(50, E, API, { tipo: 'buscando' }); ev(55, C, DADOS, { tipo: 'terminal' });
+  ev(70, B, API, { tipo: 'pr', estado: 'aberto' }); // o cerco da rota de cima começa
+  // 16:01 — o choque no rio da rota do meio (duas ondas contra duas falhas); em cima e embaixo as ondas chegam
+  ev(80, A, APP, { tipo: 'editando' });
+  tarefa(85, C, DADOS, 'k-1', 'fix');
+  ev(90, D, APP, { tipo: 'pensando' });
+  tarefa(100, B, API, 'api-1'); // 2 tarefas: o servidor informa o 1º marco
+  ev(105, E, API, { tipo: 'reuniao' }); ev(106, B, API, { tipo: 'reuniao' }); // a reunião da API na praça da base
+  ev(112, C, DADOS, { tipo: 'lendo' });
+  // 16:02 — o teste da Ana volta a passar e o conserto do Davi deixa o CI verde: o choque se desfaz
+  ev(120, D, APP, { tipo: 'lendo' });
+  ev(132, A, APP, { tipo: 'teste', ok: true });
+  commit(136, D, APP, 'fix', 'p', 'd2');
+  ev(138, D, APP, { tipo: 'push' });
+  ev(139, null, APP, { tipo: 'ci', fase: 'pendente' });
+  ev(150, null, APP, { tipo: 'ci', fase: 'fim', ok: true });
+  ev(148, B, API, { tipo: 'ocioso' }); // o turno épico do Beto acaba: os subagentes se desfazem
+  tarefa(156, C, DADOS, 'k-2', 'fix');
+  commit(158, E, API, 'test', 'p', 'e2'); ev(159, E, API, { tipo: 'push' });
+  ev(162, B, API, { tipo: 'pr', estado: 'revisao' });
+  ev(170, A, APP, { tipo: 'pr', estado: 'aberto' });
+  tarefa(185, A, APP, 'app-1'); // 4 tarefas: o 2º marco, já com onda no cerco do meio
+  // 16:03 — o incidente em produção: o Guardião surge na cova do nosso lado; quatro heróis vão a ele
+  ev(200, null, null, { tipo: 'incidente', fase: 'abre', id: 'inc-producao' });
+  ev(205, D, APP, { tipo: 'terminal' });
+  ev(208, A, APP, { tipo: 'lendo' });
+  ev(212, B, API, { tipo: 'buscando' });
+  ev(216, E, API, { tipo: 'lendo' });
+  ev(222, B, API, { tipo: 'pr', estado: 'aprovado' });
+  commit(230, D, APP, 'fix', 'm', 'd3'); // o conserto do incidente
+  ev(232, D, APP, { tipo: 'push' });
+  ev(236, A, APP, { tipo: 'pensando' });
+  // 16:04 — o conserto vai ao ar: o Guardião é vencido
+  ev(255, null, null, { tipo: 'incidente', fase: 'fecha', id: 'inc-producao' });
+  tarefa(265, E, API, 'api-2');
+  commit(270, E, API, 'refactor', 'm', 'e3'); ev(272, E, API, { tipo: 'push' });
+  tarefa(280, C, DADOS, 'k-3', 'fix'); // 6 tarefas: o 3º marco
+  ev(290, B, API, { tipo: 'pr', estado: 'mesclado' }); // o PR do Beto entrega as ondas dele no cerco de cima
+  // 16:05 — a segunda suprema (a Ana prepara o lançamento); o agente manda ondas em sequência
+  pedido(300, A, APP, 'lancar', 'epica', 0.9);
+  commit(302, C, DADOS, 'fix', 'm', 'k2'); ev(303, C, DADOS, { tipo: 'push' });
+  ev(310, A, APP, { tipo: 'pr', estado: 'aprovado' });
+  tarefa(320, B, API, 'api-3');
+  commit(334, C, DADOS, 'test', 'p', 'k3'); ev(335, C, DADOS, { tipo: 'push' });
+  tarefa(338, A, APP, 'app-2'); // 8 tarefas: o 4º marco
+  ev(345, A, APP, { tipo: 'pr', estado: 'mesclado' });
+  ev(350, D, APP, { tipo: 'pr', estado: 'mesclado' });
+  // 16:06 — a publicação: o mensageiro chega à base, com fogos
+  ev(360, B, null, { tipo: 'publicacao', ok: true });
+  commit(364, C, DADOS, 'fix', 'p', 'k4'); ev(365, C, DADOS, { tipo: 'push' });
+  tarefa(370, C, DADOS, 'k-4', 'fix');
+  tarefa(385, D, APP, 'app-3'); // 10 tarefas: o 5º marco
+  commit(392, E, API, 'feat', 'm', 'e4'); ev(394, E, API, { tipo: 'push' });
+  tarefa(400, C, DADOS, 'k-5', 'test');
+  // 16:07 — a última tarefa: o objetivo em 100%, as torres do Núcleo e o Núcleo caem
+  tarefa(415, E, API, 'api-4');
+
+  const objetivo = { id: 'objetivo-da-demonstracao', tarefas: 12, marcos: 6 };
+  brutos.push(...informarObjetivo(brutos, objetivo));
+  const herois = [
+    { quem: A, nome: 'Ana', historico: { fix: 64, test: 22, feat: 15 } },
+    { quem: D, nome: 'Davi', historico: { feat: 41, refactor: 17, fix: 9 } },
+    { quem: B, nome: 'Beto', historico: { perf: 88, feat: 40, refactor: 21 } },
+    { quem: E, nome: 'Eva', historico: { test: 30, fix: 12, refactor: 6 } },
+    { quem: C, nome: 'Agente de dados', agente: true, historico: {} },
+  ].map((h) => ({ ...h, nivel: nivelDe(xpInicial(h.historico)).nivel }));
+  const niv = comNiveis(brutos.sort((a, b) => a[0] - b[0]), Object.fromEntries(herois.map((h) => [h.quem, h.historico])));
+  return {
+    formato: 'iaorg-arena-gravacao', regras: 3, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    config: { semente: 1, inicioEm, fuso, simulacao: true, versao: 3, demonstracao: true, escala: ESCALA_DEMONSTRACAO,
+      projetos: [APP, API, DADOS],
+      herois,
+      objetivo },
+    envelopes: envelopar(niv),
+  };
+}

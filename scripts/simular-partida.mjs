@@ -5,6 +5,7 @@
 // Uso:
 //   node scripts/simular-partida.mjs                         o dia comprimido (um dia inteiro, reprise de 10 min)
 //   node scripts/simular-partida.mjs --cenario=curta         a partida curta, dez minutos de tempo de verdade
+//   node scripts/simular-partida.mjs --cenario=demonstracao  a partida de demonstração (versão 3, sete minutos, 1 para 1)
 //   node scripts/simular-partida.mjs --cenario=mes --perfil=pequenos   um mês de um perfil (ou do time, sem --perfil)
 //   node scripts/simular-partida.mjs --cenario=git           o histórico deste repositório (--com-hash: o commit de cada lance)
 //   node scripts/simular-partida.mjs --de=14:00 --ate=14:10  só uma janela (hora da empresa; com --dia=N no mês)
@@ -47,6 +48,8 @@ function contagem(lances) { const c = {}; for (const l of lances) c[l.tipo] = (c
 // ---------------- cenários ----------------
 function cenario(nome) {
   if (nome === 'curta') return { g: comV(S.dezMinutos({ versao: VERSAO })), escala: 1 };
+  // a demonstração pede a versão 3 na própria gravação: só muda com --versao explícito
+  if (nome === 'demonstracao') return { g: arg('versao') ? comV(S.partidaDeDemonstracao()) : S.partidaDeDemonstracao(), escala: S.ESCALA_DEMONSTRACAO };
   if (nome === 'mes') {
     const perfil = arg('perfil');
     const perfis = perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined;
@@ -143,7 +146,7 @@ function densidade() {
     for (const v of [M.VERSAO_REGRAS, M.VERSAO_NOVA]) {
       const fora = PERFIS.flatMap(([perfil]) => { const k = perfil || 'time', x = tab[`${k}|${v}`], pior = (f) => Math.max(...x.map(f));
         return [pior((m) => m.maxVivas) > 12 ? `${k}: ${pior((m) => m.maxVivas)} vivas numa rota` : null, pior((m) => m.ruidosos) > 0 ? `${k}: até ${pior((m) => m.ruidosos)} minuto(s) com mais de 6 lances` : null,
-          pior((m) => m.desertos) >= 0.25 ? `${k}: ${(100 * pior((m) => m.desertos)).toFixed(1)}% de deserto` : null].filter(Boolean); });
+          pior((m) => m.desertos) >= (perfil ? 0.4 : 0.25) ? `${k}: ${(100 * pior((m) => m.desertos)).toFixed(1)}% de deserto` : null].filter(Boolean); });
       linhas.push('', fora.length ? `**Versão ${v}, fora da faixa escrita em alguma das oito sementes:** ${fora.join('; ')}.` : `**Versão ${v}:** todos os perfis dentro da faixa nas oito sementes.`);
     }
   }
@@ -168,8 +171,8 @@ function densidade() {
 if (arg('documento')) {
   const d = densidade();
   const doc = M.documento() + '\n## Densidade e ritmo (gerado pela simulação, semente fixa)\n\n'
-    + 'Faixa escrita para cada perfil: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é contagem); nenhum minuto com mais de 6 lances; menos de 25% das janelas de 10 min com alguém trabalhando (não descansando) sem nenhum lance de jogo. "Lance de jogo" é todo lance fora de entrar, sair, descansar, trabalhar, sustentar (`trabalho_longo`, o eco do pedido), mana, dia e noite. O veredito é das oito sementes, não só da 7.\n\n'
-    + 'Proposta da equipe (rodada 3) para a direção: o deserto do herói sozinho de poucos commits grandes é o tempo em que ele lê, pensa e escreve sem commit, pedido, teste ou tarefa: não há fato, e a partida não inventa lance. A faixa de 25% vale para o time; para um herói sozinho, a equipe propõe medir e escrever o número verdadeiro (o pior das oito sementes, na tabela abaixo) e aceitar até 40% de deserto, em vez de enfeitar o mapa.\n\n'
+    + 'Faixa escrita: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é contagem); nenhum minuto com mais de 6 lances; deserto (janelas de 10 min com alguém trabalhando, não descansando, sem nenhum lance de jogo) **até 25% para o time e até 40% para um herói sozinho** (decisão da direção, 01/12/2026, 15h50: a faixa honesta). Nenhum lance é inventado para fechar a faixa. "Lance de jogo" é todo lance fora de entrar, sair, descansar, trabalhar, sustentar (`trabalho_longo`, o eco do pedido), mana, dia e noite. O veredito é das oito sementes, não só da 7.\n\n'
+    + 'Por que o herói sozinho tem faixa própria: o deserto do perfil de poucos commits grandes é o tempo em que ele lê, pensa e escreve sem commit, pedido, teste ou tarefa. Não há fato, e a partida não inventa lance; a tabela mostra o número verdadeiro (o pior das oito sementes).\n\n'
     + d.texto + '\n';
   fs.writeFileSync(path.join(RAIZ, 'docs/arena/PARTIDA.md'), doc);
   console.log('docs/arena/PARTIDA.md reescrito.');

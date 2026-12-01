@@ -70,6 +70,26 @@ Versão das regras: **2**. Regra de ferro: **nenhum lance sem fato de trabalho.*
 | ref-uma-vez | O mesmo commit (mesmo `ref`) reenviado não vira onda de novo. | AR-PART-038 |
 | git-v3 | Na importação do git, o tipo pesa as linhas por tipo de arquivo antes das palavras do assunto; "(#N)" no fim do assunto é PR mesclado por squash (push e PR deduzidos); o lance do push deduzido leva `deduzido: true`. | AR-PART-045 |
 | resto-v3 | A lanterna só para quem está na arena; commit desfeito no quartel sai da onda; a mana não fecha a pausa avisada; ir à cova do Guardião é lance; o primeiro dia ou noite leva `inicio: true`. | AR-PART-016 |
+| travessia | O push libera as ondas; `onda_cruza` sai quando cada onda passa o meio do rio (uma onda por lance, causa no push); a onda presa no choque antes do rio só cruza depois do abate. | AR-PART-021 |
+| compasso | As ondas andam em passos de 1 s alinhados ao relógio; a vez no compasso do cerco conta da hora exata de chegada; a onda que volta a marchar (a torre da frente caiu) perde a vez e pega a seguinte. | AR-PART-003 |
+| terceiro-guardiao | Com as duas covas ocupadas, o Guardião novo espera a vez no rio, com lance (`guardiao_surge { espera: true }`); fechado antes de surgir, ele se recolhe, também com lance. | AR-PART-016 |
+
+## O que a versão 2 (a padrão) ainda deixa aberto
+
+A versão 3 só vale quando a configuração a pede. Enquanto a direção não virar a padrão, quem toca a versão 2 fica com estes caminhos abertos. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.
+
+| Aberto na versão 2 | Como a versão 3 fecha | Linha da versão 3 |
+|---|---|---|
+| Tarefa sem `id`, repetida, conta: 44 envios iguais vencem a partida | tarefa sem id não conta; marco e vitória só pelo `objetivo` informado | ref-uma-vez, marco-informado |
+| O marco é contado pelas tarefas da partida, e o servidor dizer depois "0 marcos" não desfaz | marco e vitória só pelo `objetivo { id }`; o Núcleo só com `objetivo { fim: vitoria }` | marco-informado |
+| O mesmo commit (mesmo `ref`) reenviado com `seq` novo vira onda nova | o commit já visto não vira onda | ref-uma-vez |
+| Sem teto de lances por minuto fora do commit e dos frequentes: cem testes num minuto dão cem lances | até 6 lances por minuto por herói, e 6 dos eventos do time | teto-minuto |
+| A torre do marco cai em rota onde nunca chegou onda | a torre cai só em rota com onda no cerco, de fora para dentro em cada rota | torre-com-trabalho |
+| O Pull Request de uma pessoa entrega as ondas de outra no mesmo cerco | o PR entrega e faz recuar só as ondas do herói dele | cerco-por-heroi |
+| `onda_cruza` sai no instante do push, mesmo com a onda presa antes do rio | o lance sai quando a onda passa o meio do rio | travessia |
+| A hora de `onda_chega` depende de quantas vezes `avancar` é chamado (até 317 ms) | passos fixos alinhados ao relógio; compasso pela hora exata | compasso |
+| O terceiro incidente ao mesmo tempo abre e fecha sem lance | o Guardião espera a vez no rio, com lance | terceiro-guardiao |
+| A lanterna vai para quem saiu da arena; a mana fecha a pausa de feriado; o commit desfeito no quartel segue marchando | consertados na versão 3 | resto-v3 |
 
 Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Só na versão 3: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`.
 
@@ -131,6 +151,7 @@ Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inv�
 | `commit` com a onda do herói ainda se formando no quartel (menos de 30 s da anterior) | ele sai na onda seguinte, que leva a contagem de commits |
 | `ocioso` sem invocações | o fim do turno não é descanso: o herói descansa depois de 3 min sem evento |
 | `push` sem onda esperando | nada a cruzar; o push já está contado nas ondas que cruzaram |
+| `push` com onda esperando, na versão 3 | o lance `onda_cruza` sai depois, quando a onda passa o meio do rio, com a causa no push |
 | `ci` pendente | ainda não é fato: só o fim do CI conta |
 | `ci` verde sem tropas de CI na rota | nada a abater |
 | eventos frequentes a menos de 5 min do último lance de trabalho do herói | densidade: o herói já está trabalhando ali (o modo novo vai para o retrato) |
@@ -150,15 +171,15 @@ Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inv�
 
 ## Os lances
 
-Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (`heroi_descansa`, `heroi_sai`, `sequencia`, `pressao`, `onda_sai`, `onda_chega`, `torre_cai`, `nucleo_cai`, `partida_fim`) levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`.
+Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (`heroi_descansa`, `heroi_sai`, `sequencia`, `pressao`, `onda_sai`, `onda_chega`, `torre_cai`, `nucleo_cai`, `partida_fim`, `onda_cruza`, `item`) levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`.
 
 `heroi_entra`, `heroi_sai`, `heroi_descansa`, `heroi_trabalha`, `reuniao`, `classe`, `nivel`, `item`, `onda_sai`, `onda_cruza`, `onda_chega`, `onda_recua`, `cerco`, `trabalho_longo`, `adversarias_surgem`, `adversarias_abatidas`, `pressao`, `habilidade`, `suprema`, `invocacao`, `sequencia`, `torre_dano`, `torre_cai`, `nucleo_cai`, `partida_fim`, `guardiao_surge`, `guardiao_vencido`, `mensageiro`, `mana`, `pausa`, `dia`, `noite`, `gesto`, `aplauso`, `marca`, `chamado`.
 
 ## Densidade e ritmo (gerado pela simulação, semente fixa)
 
-Faixa escrita para cada perfil: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é contagem); nenhum minuto com mais de 6 lances; menos de 25% das janelas de 10 min com alguém trabalhando (não descansando) sem nenhum lance de jogo. "Lance de jogo" é todo lance fora de entrar, sair, descansar, trabalhar, sustentar (`trabalho_longo`, o eco do pedido), mana, dia e noite. O veredito é das oito sementes, não só da 7.
+Faixa escrita: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é contagem); nenhum minuto com mais de 6 lances; deserto (janelas de 10 min com alguém trabalhando, não descansando, sem nenhum lance de jogo) **até 25% para o time e até 40% para um herói sozinho** (decisão da direção, 01/12/2026, 15h50: a faixa honesta). Nenhum lance é inventado para fechar a faixa. "Lance de jogo" é todo lance fora de entrar, sair, descansar, trabalhar, sustentar (`trabalho_longo`, o eco do pedido), mana, dia e noite. O veredito é das oito sementes, não só da 7.
 
-Proposta da equipe (rodada 3) para a direção: o deserto do herói sozinho de poucos commits grandes é o tempo em que ele lê, pensa e escreve sem commit, pedido, teste ou tarefa: não há fato, e a partida não inventa lance. A faixa de 25% vale para o time; para um herói sozinho, a equipe propõe medir e escrever o número verdadeiro (o pior das oito sementes, na tabela abaixo) e aceitar até 40% de deserto, em vez de enfeitar o mapa.
+Por que o herói sozinho tem faixa própria: o deserto do perfil de poucos commits grandes é o tempo em que ele lê, pensa e escreve sem commit, pedido, teste ou tarefa. Não há fato, e a partida não inventa lance; a tabela mostra o número verdadeiro (o pior das oito sementes).
 
 ### Regras da versão 2 (a padrão), semente 7
 
@@ -173,21 +194,21 @@ Proposta da equipe (rodada 3) para a direção: o deserto do herói sozinho de p
 
 | Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo (sem contar o eco) | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| muitos commits pequenos | 3802 | 177 | 21.5 | 12.7 | 7.8% | 0.4% | 0 | 6 | 0.8; 4 | 5 | vitoria | 6790 |
-| poucos commits grandes | 3049 | 189 | 16.1 | 6.5 | 32.9% | 1.1% | 0 | 5 | 0.3; 3 | 5 | vitoria | 4004 |
-| um agente de IA | 11628 | 657 | 17.7 | 8.5 | 27.7% | 0.1% | 0 | 4 | 0.3; 3 | 5 | vitoria | 7898 |
-| o time dos três | 18563 | 673 | 27.6 | 13.8 | 19.0% | 0.1% | 0 | 6 | 0.7; 4 | 11 | vitoria | 11139 |
+| muitos commits pequenos | 3800 | 177 | 21.4 | 12.7 | 7.8% | 0.4% | 0 | 6 | 0.8; 4 | 5 | vitoria | 6856 |
+| poucos commits grandes | 3047 | 189 | 16.1 | 6.5 | 32.9% | 1.1% | 0 | 5 | 0.3; 3 | 5 | vitoria | 4004 |
+| um agente de IA | 11622 | 657 | 17.7 | 8.4 | 27.7% | 0.1% | 0 | 4 | 0.3; 3 | 5 | vitoria | 7898 |
+| o time dos três | 18544 | 673 | 27.6 | 13.8 | 19.0% | 0.1% | 1 | 7 | 0.7; 4 | 11 | vitoria | 11139 |
 
 | Perfil, oito sementes (1 a 8) | Deserto sem o eco, pior semente (v1 → v2 → v3) | Máximo num minuto, pior semente | Minutos com mais de 6 lances, pior semente | Vivas por rota, pior semente |
 |---|---|---|---|---|
 | muitos commits pequenos | 9.1% → 9.1% → 9.4% | 5 → 5 → 7 | 0 → 0 → 1 | 5 → 5 → 5 |
-| poucos commits grandes | 34.9% → 34.9% → 35.5% | 5 → 5 → 5 | 0 → 0 → 0 | 4 → 4 → 4 |
-| um agente de IA | 29.6% → 29.6% → 30.5% | 5 → 5 → 5 | 0 → 0 → 0 | 5 → 5 → 5 |
-| o time dos três | 21.2% → 21.2% → 21.7% | 7 → 7 → 7 | 2 → 2 → 2 | 5 → 5 → 5 |
+| poucos commits grandes | 34.9% → 34.9% → 35.5% | 5 → 5 → 6 | 0 → 0 → 0 | 4 → 4 → 4 |
+| um agente de IA | 29.6% → 29.6% → 30.5% | 5 → 5 → 6 | 0 → 0 → 0 | 5 → 5 → 5 |
+| o time dos três | 21.2% → 21.2% → 21.7% | 7 → 7 → 8 | 2 → 2 → 2 | 5 → 5 → 5 |
 
-**Versão 2, fora da faixa escrita em alguma das oito sementes:** grandes: 34.9% de deserto; agente: 29.6% de deserto; time: até 2 minuto(s) com mais de 6 lances.
+**Versão 2, fora da faixa escrita em alguma das oito sementes:** time: até 2 minuto(s) com mais de 6 lances.
 
-**Versão 3, fora da faixa escrita em alguma das oito sementes:** pequenos: até 1 minuto(s) com mais de 6 lances; grandes: 35.5% de deserto; agente: 30.5% de deserto; time: até 2 minuto(s) com mais de 6 lances.
+**Versão 3, fora da faixa escrita em alguma das oito sementes:** pequenos: até 1 minuto(s) com mais de 6 lances; time: até 2 minuto(s) com mais de 6 lances.
 
 Cinco semanas do time: 21658 lances, estado da partida com 8912 bytes (teto escrito: 64 kB).
 

@@ -173,8 +173,9 @@ export const novaFicha = () => ({ xp: 0 });
  * `ev` é um evento do contrato. Para tarefa: `{ tipo: 'tarefa_concluida', id, propria, idadeMs }`.
  * Muda a ficha: `xp`, `lim` (contadores da hora e do dia), `criatura` (há um teste falhando) e `tarefas`.
  */
-export function ganhar(ficha, ev, agora = Date.now()) {
-  if (!ficha || !ev) return 0;
+export function ganhar(ficha, ev, agora) {
+  // sem relógio escondido: a hora é sempre a do evento (quem chama dá); sem ela, nada entra e a ficha não muda
+  if (!ficha || !ev || !Number.isFinite(agora)) return 0;
   // Teste que falha não dá experiência, mas faz surgir a criatura: vencê-la depois vale um bônus.
   if (ev.tipo === 'teste' && ev.ok === false) { ficha.criatura = true; return 0; }
   const fonte = fonteDe(ev);
@@ -235,9 +236,9 @@ function fecharCriatura(ficha, ev, ganho, cabe, conta) {
 }
 
 /** Quanto entrou hoje, por fonte, e o teto geral: para a ficha que a pessoa vê. */
-export function hojeDe(ficha, agora = Date.now()) {
+export function hojeDe(ficha, agora) {
   const L = ficha?.lim;
   const teto = ficha?.agente ? TETO_DIARIO_AGENTE : TETO_DIARIO;
-  if (!L || L.d !== diaDe(agora)) return { xp: 0, teto, porFonte: {} };
+  if (!L || !Number.isFinite(agora) || L.d !== diaDe(agora)) return { xp: 0, teto, porFonte: {} };
   return { xp: L.dia || 0, teto, porFonte: { ...(L.xd || {}) } };
 }

@@ -189,15 +189,18 @@ export function avancar(p, agora) {
   // partida encerrada: o relógio para e nada mais acontece (a campanha abre a próxima)
   if (p.fim) return out;
   let guarda = 0;
+  // versão 3: o movimento anda em passos fixos alinhados ao relógio (G ms); entre dois passos o relógio anda e nada se
+  // move, então chamar `avancar` em outra cadência (os quadros de uma página, a reprise) dá a mesma partida
+  const G = VERSOES[p.versao].PASSO_FIXO;
   while (p.agora < fimT && guarda++ < 5_000_000) {
     const movendo = algoSeMove(p);
     const prazo = proximoPrazo(p);
-    let t = movendo ? Math.min(fimT, p.agora + 1000) : Math.min(fimT, prazo);
+    let t = movendo ? Math.min(fimT, G ? (Math.floor(p.agora / G) + 1) * G : p.agora + 1000) : Math.min(fimT, prazo);
     if (prazo < t) t = prazo;
     if (t <= p.agora) t = p.agora + 1;
-    const dt = (t - p.agora) / 1000;
+    const dt = G ? G / 1000 : (t - p.agora) / 1000;
     p.agora = t;
-    if (movendo) mover(p, dt, out);
+    if (movendo && (!G || t % G === 0)) mover(p, dt, out);
     prazos(p, out);
     if (p.fim) break; // o Núcleo caiu na contagem: o relógio para
   }
@@ -480,7 +483,8 @@ function cresceAgora(P, S, em) {
 function soltarOnda(p, o, em, out) {
   const P = VERSOES[p.versao];
   const onda = { id: p.proximoId++, rota: o.rota, heroi: o.heroi, tropa: o.tropa, tamanho: o.tamanho, n: P.TROPAS[o.tamanho], commits: o.commits, refs: o.refs.slice(-P.MAX_REFS),
-    pos: P.QUARTEL, cruzou: !!o.cruzou, estado: 'marcha', causa: o.causa, ...(o.entregar ? { entregar: true } : {}) };
+    pos: P.QUARTEL, cruzou: !!o.cruzou, estado: 'marcha', causa: o.causa, ...(o.entregar ? { entregar: true } : {}),
+    ...(o.aCruzar ? { aCruzar: true, cruzaCausa: o.cruzaCausa, ...(o.cruzaDeduzido ? { cruzaDeduzido: true } : {}) } : {}) };
   p.ondas.push(onda);
   p.ultimaOnda[`${o.rota}|${o.heroi}`] = em;
   p.placar.ondas++; p.placar.commits += o.commits;
@@ -510,11 +514,15 @@ function trocarClasse(p, h, janela, seq, em, out) {
 
 function push(p, h, r, seq, em, out, ev = {}) {
   volta(h);
+  const P = VERSOES[p.versao];
+  // versão 3: o push libera as ondas, e o lance sai quando cada uma passa o meio do rio (em `mover`)
+  const marca = (o) => { if (!P.CRUZA_NO_RIO) return; o.aCruzar = true; o.cruzaCausa = seq; if (P.MARCA_DEDUCAO && ev.deduzido) o.cruzaDeduzido = true; };
   let n = 0, k = 0;
-  for (const o of p.ondas) if (o.rota === r && o.heroi === h.id && !o.cruzou) { o.cruzou = true; n += o.commits; k++; if (o.estado === 'espera') o.estado = 'marcha'; }
+  for (const o of p.ondas) if (o.rota === r && o.heroi === h.id && !o.cruzou) { o.cruzou = true; marca(o); n += o.commits; k++; if (o.estado === 'espera') o.estado = 'marcha'; }
   const f = p.formando[`${r}|${h.id}`];
-  if (f && !f.cruzou) { f.cruzou = true; n += f.commits; k++; }
+  if (f && !f.cruzou) { f.cruzou = true; marca(f); n += f.commits; k++; }
   if (!n) return 'push sem onda esperando';
+  if (P.CRUZA_NO_RIO) return 'push: as ondas cruzam quando chegam ao rio';
   p.placar.cruzaram += n;
   out.push({ tipo: 'onda_cruza', em, causa: seq, heroi: h.id, rota: ROTAS[r], ondas: k, commits: n, ...(VERSOES[p.versao].MARCA_DEDUCAO && ev.deduzido ? { deduzido: true } : {}) });
   darItem(p, h, 'estandarte-da-travessia', seq, em, out);
@@ -785,6 +793,7 @@ function agendar(p, q, em, out) {
 
 function cair(p, q, em, out) {
   if (q.nucleo) {
+    fecharTravessias(p, out, true); // a travessia que ainda esperava a janela sai antes do fim
     p.nucleo.eles.caido = true;
     out.push({ tipo: 'nucleo_cai', em, causa: q.causa, lado: 'eles', fim: 'vitoria' });
     p.fim = 'vitoria';
@@ -844,14 +853,24 @@ function guardiao(p, motivo, ev, seq, em, out) {
     const pref = motivo === 'incidente' ? [0, 1] : [1, 0];
     const cova = pref.find((i) => !p.guardiao[i]);
     const g = { id, motivo, desde: em, herois: [], causa: seq };
-    if (cova == null) { if (p.filaGuardiao.length < 8) p.filaGuardiao.push(g); return 'as duas covas ocupadas: espera a vez'; }
+    if (cova == null) {
+      if (p.filaGuardiao.length >= 8) return 'as duas covas ocupadas: espera a vez';
+      p.filaGuardiao.push(g);
+      // versão 3: o terceiro incidente ao mesmo tempo é fato: o Guardião espera a vez no rio, e quem assiste vê
+      if (VERSOES[p.versao].GUARDIAO_NA_FILA) { out.push({ tipo: 'guardiao_surge', em, causa: seq, motivo, espera: true, fila: p.filaGuardiao.length }); return null; }
+      return 'as duas covas ocupadas: espera a vez';
+    }
     p.guardiao[cova] = g;
     out.push({ tipo: 'guardiao_surge', em, causa: seq, cova: cova === 0 ? 'nos' : 'eles', motivo });
     return null;
   }
   if (ev.fase === 'fecha') {
     const fi = p.filaGuardiao.findIndex((g) => g.id === id);
-    if (fi >= 0) { p.filaGuardiao.splice(fi, 1); return 'fechou antes de surgir'; }
+    if (fi >= 0) {
+      const [g] = p.filaGuardiao.splice(fi, 1);
+      if (VERSOES[p.versao].GUARDIAO_NA_FILA) { out.push({ tipo: 'guardiao_vencido', em, causa: seq, motivo: g.motivo, herois: 0, espera: true }); return null; }
+      return 'fechou antes de surgir';
+    }
     let i = p.guardiao.findIndex((g) => g && g.id === id);
     if (i < 0) i = p.guardiao.findIndex((g) => g && g.motivo === motivo);
     if (i < 0) return 'nenhum Guardião aberto';
@@ -904,6 +923,36 @@ function darItem(p, h, item, seq, em, out) {
 }
 
 // ---------------- tempo: movimento e prazos ----------------
+/**
+ * Versão 3: a onda passou o meio do rio. As ondas do mesmo push, na mesma rota, que passam dentro da janela saem
+ * num lance só, na hora da última (a causa é o push); o lance sai quando nenhuma onda daquele push falta cruzar ou
+ * quando a janela fecha. Conta no placar e dá o estandarte.
+ */
+function cruzar(p, o, em, out) {
+  o.aCruzar = false;
+  const k = `${o.rota}|${o.heroi}|${o.cruzaCausa}`;
+  const tv = (p.travessias ||= {});
+  const g = tv[k] || (tv[k] = { rota: o.rota, heroi: o.heroi, causa: o.cruzaCausa, deduzido: !!o.cruzaDeduzido, ondas: 0, commits: 0, primeira: em, ultima: em, onda: o.id });
+  g.ondas++; g.commits += o.commits; g.ultima = Math.max(g.ultima, em);
+  fecharTravessias(p, out, false);
+}
+function fecharTravessias(p, out, tudo) {
+  if (!p.travessias) return;
+  const P = VERSOES[p.versao];
+  for (const k of Object.keys(p.travessias).sort()) {
+    const g = p.travessias[k];
+    const falta = p.ondas.some((o) => o.aCruzar && o.rota === g.rota && o.heroi === g.heroi && o.cruzaCausa === g.causa)
+      || Object.values(p.formando).some((f) => f.aCruzar && f.rota === g.rota && f.heroi === g.heroi && f.cruzaCausa === g.causa);
+    if (!tudo && falta && p.agora < g.primeira + P.JANELA_TRAVESSIA) continue;
+    delete p.travessias[k];
+    p.placar.cruzaram += g.commits;
+    out.push({ tipo: 'onda_cruza', em: g.ultima, causa: g.causa, heroi: g.heroi, rota: ROTAS[g.rota], ondas: g.ondas, commits: g.commits, onda: g.onda, ...(g.deduzido ? { deduzido: true } : {}) });
+    const h = p.herois[g.heroi];
+    if (h) darItem(p, h, 'estandarte-da-travessia', g.causa, g.ultima, out);
+  }
+  if (!Object.keys(p.travessias).length) delete p.travessias;
+}
+
 function alvoDaOnda(p, o) {
   const P = VERSOES[p.versao];
   if (!o.cruzou) return P.ESPERA_RIO;
@@ -942,10 +991,16 @@ function mover(p, dt, out) {
     }
     const adv = falhas.reduce((m, f) => Math.min(m, f.pos), Infinity);
     let chegou = null; // as ondas que chegam ao cerco neste passo (um lance só, na versão 2)
+    const t0 = p.agora - dt * 1000; // o começo do passo: a hora exata de um ponto da rota sai da velocidade
     for (const o of ondas) {
       const alvo = alvoDaOnda(p, o);
       const lim = Math.min(alvo, adv - P.FOLGA);
+      const pos0 = o.pos;
       if (o.pos < lim) o.pos = Math.min(lim, o.pos + passo);
+      // versão 3: a onda volta a marchar (a torre da frente caiu): a vez que ela tinha no compasso não vale mais
+      if (P.COMPASSO_EXATO && o.entraEm != null && o.pos < alvo - 1e-9) { delete o.entraEm; o.estado = 'marcha'; }
+      // versão 3: o lance da travessia sai quando a onda passa o meio do rio, na hora em que passa
+      if (P.CRUZA_NO_RIO && o.aCruzar && o.pos >= P.RIO - 1e-9) cruzar(p, o, Math.min(p.agora, Math.round(t0 + Math.max(0, (P.RIO - pos0) / P.VEL) * 1000)), out);
       if (!o.cruzou && o.pos >= P.ESPERA_RIO - 1e-9) o.estado = 'espera';
       else if (adv < Infinity && o.pos >= adv - P.FOLGA - 1e-6) o.estado = 'choque';
       else o.estado = 'marcha';
@@ -955,7 +1010,9 @@ function mover(p, dt, out) {
         const c = p.cerco[r];
         // o cerco recebe no compasso (a cada 30 s, como o quartel solta): quem chega espera ao pé da torre
         if (P.COMPASSO_CERCO) {
-          if (o.entraEm == null) o.entraEm = Math.ceil(p.agora / P.COMPASSO_CERCO) * P.COMPASSO_CERCO;
+          // versão 3: a vez no compasso conta da hora exata em que a onda chegou ao pé da torre (não do fim do passo)
+          const chegouEm = P.COMPASSO_EXATO && o.pos > pos0 ? Math.min(p.agora, Math.round(t0 + ((alvo - pos0) / P.VEL) * 1000)) : p.agora;
+          if (o.entraEm == null) o.entraEm = Math.ceil(chegouEm / P.COMPASSO_CERCO) * P.COMPASSO_CERCO;
           if (p.agora < o.entraEm) { o.estado = 'chega'; continue; }
         }
         if (P.TORRE_COM_TRABALHO) {
@@ -996,6 +1053,8 @@ function mover(p, dt, out) {
     for (let i = 0; i < paradas.length; i++) for (let j = i + 1; j < paradas.length; j++) {
       const a = paradas[i], b = paradas[j];
       if (!a || !b || a.heroi !== b.heroi || a.cruzou !== b.cruzou || Math.abs(a.pos - b.pos) > 0.005 || !p.ondas.includes(a) || !p.ondas.includes(b)) continue;
+      // versão 3: a travessia que a onda de trás ainda devia vai junto (ou sai agora, se a da frente já cruzou)
+      if (b.aCruzar && !a.aCruzar) cruzar(p, b, p.agora, out);
       a.commits += b.commits; a.n = Math.min(12, Math.max(a.n, b.n) + 1); a.refs = a.refs.concat(b.refs).slice(-P.MAX_REFS);
       if (rankTam(b.tamanho) > rankTam(a.tamanho)) a.tamanho = b.tamanho;
       p.ondas.splice(p.ondas.indexOf(b), 1); paradas[j] = null;
@@ -1021,6 +1080,7 @@ function proximoPrazo(p) {
   for (const f of p.falhas) for (const x of P.PRESSAO) if (f.abertaEm + x > p.agora) { m = cedo(m, f.abertaEm + x); break; }
   if (p.quedas.length) m = cedo(m, p.quedas[0].em);
   for (const o of p.ondas) if (o.entraEm != null && o.entraEm > p.agora) m = cedo(m, o.entraEm);
+  if (p.travessias) for (const g of Object.values(p.travessias)) m = cedo(m, g.primeira + P.JANELA_TRAVESSIA);
   m = cedo(m, proximaVirada(p, p.agora));
   return m;
 }
@@ -1028,6 +1088,7 @@ function proximoPrazo(p) {
 function prazos(p, out) {
   const P = VERSOES[p.versao];
   const t = p.agora;
+  if (p.travessias) fecharTravessias(p, out, false);
   while (p.quedas.length && p.quedas[0].em <= t) {
     const q = p.quedas.shift();
     cair(p, q, q.em, out);

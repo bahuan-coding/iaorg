@@ -59,6 +59,13 @@ const V1 = Object.freeze({
     RELOGIO_INICIO: false,      // o primeiro `dia`/`noite` diz que é o estado inicial (`inicio: true`), não uma virada
     REF_UMA_VEZ: false,         // o mesmo commit (mesmo `ref`) reenviado não vira onda de novo; a tarefa sem id não conta
     MARCA_DEDUCAO: false,       // o lance leva `deduzido: true` quando o fato foi deduzido pela fonte (o push do git)
+    // o que a rodada 4 acrescentou à versão 3; nas versões 1 e 2 fica desligado
+    RIO: 0.5,                   // o meio do rio, na fração da rota (public/arena/planta.js)
+    CRUZA_NO_RIO: false,        // `onda_cruza` sai quando a onda passa o meio do rio, e não no instante do push
+    JANELA_TRAVESSIA: 60 * SEG, // as ondas do mesmo push que passam o rio nessa janela saem num lance só (a hora é a da última)
+    COMPASSO_EXATO: false,      // a chegada ao pé da torre conta na hora exata (não no fim do passo do relógio), e a onda que volta a marchar perde a vez
+    PASSO_FIXO: 0,              // o movimento anda em passos fixos, alinhados ao relógio (ms): a cadência de quem chama `avancar` não muda nada
+    GUARDIAO_NA_FILA: false,    // o terceiro Guardião ao mesmo tempo tem lance: espera a vez no rio (e, se fechar antes, se recolhe)
 });
 
 export const VERSOES = {
@@ -95,6 +102,10 @@ VERSOES[3] = Object.freeze({
   RELOGIO_INICIO: true,
   REF_UMA_VEZ: true,
   MARCA_DEDUCAO: true,
+  CRUZA_NO_RIO: true,
+  COMPASSO_EXATO: true,
+  PASSO_FIXO: 1000,
+  GUARDIAO_NA_FILA: true,
 });
 /** A versão mais nova das regras (a que as provas da rodada usam); a padrão de `novaPartida` é VERSAO_REGRAS. */
 export const VERSAO_NOVA = 3;
@@ -139,7 +150,7 @@ export const LANCES = [
   'gesto', 'aplauso', 'marca', 'chamado',
 ];
 /** Lances que nascem da passagem do tempo depois de um fato (a causa é o fato que abriu a contagem). */
-export const LANCES_DE_TEMPO = ['heroi_descansa', 'heroi_sai', 'sequencia', 'pressao', 'onda_sai', 'onda_chega', 'torre_cai', 'nucleo_cai', 'partida_fim'];
+export const LANCES_DE_TEMPO = ['heroi_descansa', 'heroi_sai', 'sequencia', 'pressao', 'onda_sai', 'onda_chega', 'torre_cai', 'nucleo_cai', 'partida_fim', 'onda_cruza', 'item'];
 /** Lances que nascem só do relógio da empresa: a direção manda (linha 14). */
 export const LANCES_DO_RELOGIO = ['dia', 'noite'];
 /** Lances de quem assiste ou de gesto: efeito, nunca mudam a partida (AR-INTR-016). */
@@ -302,6 +313,27 @@ export const VERSAO3 = [
   { id: 'ref-uma-vez', item: 'AR-PART-038', regra: 'O mesmo commit (mesmo `ref`) reenviado não vira onda de novo.', teste: 'abuso, ataque mesmo commit' },
   { id: 'git-v3', item: 'AR-PART-045', regra: 'Na importação do git, o tipo pesa as linhas por tipo de arquivo antes das palavras do assunto; "(#N)" no fim do assunto é PR mesclado por squash (push e PR deduzidos); o lance do push deduzido leva `deduzido: true`.', teste: 'git (versão 3)' },
   { id: 'resto-v3', item: 'AR-PART-016', regra: 'A lanterna só para quem está na arena; commit desfeito no quartel sai da onda; a mana não fecha a pausa avisada; ir à cova do Guardião é lance; o primeiro dia ou noite leva `inicio: true`.', teste: 'v3, o resto do voto' },
+  // rodada 4
+  { id: 'travessia', item: 'AR-PART-021', regra: 'O push libera as ondas; `onda_cruza` sai quando cada onda passa o meio do rio (uma onda por lance, causa no push); a onda presa no choque antes do rio só cruza depois do abate.', teste: 'v3, travessia' },
+  { id: 'compasso', item: 'AR-PART-003', regra: 'As ondas andam em passos de 1 s alinhados ao relógio; a vez no compasso do cerco conta da hora exata de chegada; a onda que volta a marchar (a torre da frente caiu) perde a vez e pega a seguinte.', teste: 'v3, o compasso' },
+  { id: 'terceiro-guardiao', item: 'AR-PART-016', regra: 'Com as duas covas ocupadas, o Guardião novo espera a vez no rio, com lance (`guardiao_surge { espera: true }`); fechado antes de surgir, ele se recolhe, também com lance.', teste: 'v3, o terceiro' },
+];
+
+/**
+ * O que a versão 2 (a padrão) ainda deixa aberto, e onde a versão 3 fecha. A tabela pública diz isso com todas
+ * as letras: enquanto a direção não virar a padrão, estes caminhos seguem abertos em quem toca a versão 2.
+ */
+export const ABERTO_NA_V2 = [
+  ['Tarefa sem `id`, repetida, conta: 44 envios iguais vencem a partida', 'tarefa sem id não conta; marco e vitória só pelo `objetivo` informado', 'ref-uma-vez, marco-informado'],
+  ['O marco é contado pelas tarefas da partida, e o servidor dizer depois "0 marcos" não desfaz', 'marco e vitória só pelo `objetivo { id }`; o Núcleo só com `objetivo { fim: vitoria }`', 'marco-informado'],
+  ['O mesmo commit (mesmo `ref`) reenviado com `seq` novo vira onda nova', 'o commit já visto não vira onda', 'ref-uma-vez'],
+  ['Sem teto de lances por minuto fora do commit e dos frequentes: cem testes num minuto dão cem lances', 'até 6 lances por minuto por herói, e 6 dos eventos do time', 'teto-minuto'],
+  ['A torre do marco cai em rota onde nunca chegou onda', 'a torre cai só em rota com onda no cerco, de fora para dentro em cada rota', 'torre-com-trabalho'],
+  ['O Pull Request de uma pessoa entrega as ondas de outra no mesmo cerco', 'o PR entrega e faz recuar só as ondas do herói dele', 'cerco-por-heroi'],
+  ['`onda_cruza` sai no instante do push, mesmo com a onda presa antes do rio', 'o lance sai quando a onda passa o meio do rio', 'travessia'],
+  ['A hora de `onda_chega` depende de quantas vezes `avancar` é chamado (até 317 ms)', 'passos fixos alinhados ao relógio; compasso pela hora exata', 'compasso'],
+  ['O terceiro incidente ao mesmo tempo abre e fecha sem lance', 'o Guardião espera a vez no rio, com lance', 'terceiro-guardiao'],
+  ['A lanterna vai para quem saiu da arena; a mana fecha a pausa de feriado; o commit desfeito no quartel segue marchando', 'consertados na versão 3', 'resto-v3'],
 ];
 
 /** O que NÃO vira lance, e por quê. Tudo o que entra e não está aqui gera pelo menos um lance. */
@@ -309,6 +341,7 @@ export const NAO_VIRA = [
   ['`commit` com a onda do herói ainda se formando no quartel (menos de 30 s da anterior)', 'ele sai na onda seguinte, que leva a contagem de commits'],
   ['`ocioso` sem invocações', 'o fim do turno não é descanso: o herói descansa depois de 3 min sem evento'],
   ['`push` sem onda esperando', 'nada a cruzar; o push já está contado nas ondas que cruzaram'],
+  ['`push` com onda esperando, na versão 3', 'o lance `onda_cruza` sai depois, quando a onda passa o meio do rio, com a causa no push'],
   ['`ci` pendente', 'ainda não é fato: só o fim do CI conta'],
   ['`ci` verde sem tropas de CI na rota', 'nada a abater'],
   ['eventos frequentes a menos de 5 min do último lance de trabalho do herói', 'densidade: o herói já está trabalhando ali (o modo novo vai para o retrato)'],
@@ -346,6 +379,10 @@ export function documento() {
   L.push('', '## A versão 3 das regras (pedida por configuração; a padrão segue a 2)', '');
   L.push('| O que muda | A regra na versão 3 | Item |', '|---|---|---|');
   for (const r of VERSAO3) L.push(`| ${r.id} | ${esc(r.regra)} | ${r.item} |`);
+  L.push('', '## O que a versão 2 (a padrão) ainda deixa aberto', '');
+  L.push('A versão 3 só vale quando a configuração a pede. Enquanto a direção não virar a padrão, quem toca a versão 2 fica com estes caminhos abertos. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.', '');
+  L.push('| Aberto na versão 2 | Como a versão 3 fecha | Linha da versão 3 |', '|---|---|---|');
+  for (const [a, f, id] of ABERTO_NA_V2) L.push(`| ${esc(a)} | ${esc(f)} | ${id} |`);
   L.push('', 'Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Só na versão 3: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`.');
   L.push('', '## As sete tropas e as famílias de habilidade', '');
   L.push('| Tipo do commit | Tropa |', '|---|---|');

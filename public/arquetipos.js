@@ -36,9 +36,11 @@ export function normalizarTipo(t) {
 
 /**
  * Classifica um commit. Vale primeiro o prefixo do Conventional Commits ("fix(api): …");
- * sem prefixo, decide pelos arquivos mexidos e por palavras do assunto.
+ * sem prefixo, decide pelos arquivos mexidos e por palavras do assunto. `linhas` ({ mais, menos }, opcional):
+ * num commit grande de código (mais de 300 linhas), "testes" e "versão" no assunto não decidem o tipo.
+ * "doc" casa com "docs" e "documentação", nunca com "Docker".
  */
-export function classificarCommit(assunto = '', arquivos = []) {
+export function classificarCommit(assunto = '', arquivos = [], linhas = null) {
   const s = String(assunto).trim();
   const m = s.match(/^(\w+)(?:\([^)]*\))?!?:\s/);
   if (m) {
@@ -53,12 +55,13 @@ export function classificarCommit(assunto = '', arquivos = []) {
     if (todos(/(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|dockerfile|docker-compose[^/]*|\.github\/.*|\.gitignore|[^/]*\.ya?ml|[^/]*\.toml|makefile)$/)) return 'chore';
   }
   const t = s.toLowerCase();
+  const grande = !!linhas && typeof linhas === 'object' && tamanhoCommit(linhas.mais, linhas.menos) === 'g';
   if (/\b(fix|corrig|conserta|bug|hotfix|erro|falha|quebra|regress)/.test(t)) return 'fix';
   if (/\b(refactor|refator|reorganiz|renome|simplific|limpa|cleanup|extrai)/.test(t)) return 'refactor';
   if (/\b(perf|otimiz|optimi|mais rápid|cache|lento)/.test(t)) return 'perf';
-  if (/\b(test|teste|spec|cobertura)/.test(t)) return 'test';
-  if (/\b(doc|readme|leiame|coment|guia)/.test(t)) return 'docs';
-  if (/\b(bump|deps|depend|ci\b|build|docker|config|lint|chore|vers[aã]o)/.test(t)) return 'chore';
+  if (!grande && /\b(test|teste|spec|cobertura)/.test(t)) return 'test';
+  if (/\b(doc(?!ker)|readme|leiame|coment|guia)/.test(t)) return 'docs';
+  if (/\b(bump|deps|depend|ci\b|build|docker|config|lint|chore)/.test(t) || (!grande && /\bvers[aã]o/.test(t))) return 'chore';
   return 'feat';
 }
 

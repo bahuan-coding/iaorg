@@ -107,7 +107,7 @@ O lance é a única coisa que o elenco, a interface, o narrador, o som e o diret
 | `pausa` | a empresa parou ou voltou | `fase` |
 | `partida_fim` | objetivo cumprido ou trégua | `fim` |
 
-Campos que só existem na versão 3 das regras (01/12/2026, rodada 3 da partida): `deduzido` (o push foi deduzido do histórico), `entregue` e `aCaminho` (ondas no cerco), `de: quartel` (o commit desfeito saiu antes de a onda sair), `modo: guardiao` ou `cova` (o herói foi enfrentar o Guardião) e `inicio`. Na versão 3 não existem `trabalho_longo` nem `torre_dano` sem efeito, e torre e Núcleo só caem com o evento `objetivo`.
+Campos que só existem na versão 3 das regras (01/12/2026, rodada 3 da partida): `deduzido` (o push foi deduzido do histórico), `entregue` e `aCaminho` (ondas no cerco), `de: quartel` (o commit desfeito saiu antes de a onda sair), `modo: guardiao` ou `cova` (o herói foi enfrentar o Guardião) e `inicio`. Da rodada 4: `onda_cruza.onda` (o lance sai quando a onda passa o meio do rio, não no push), `guardiao_surge.espera` e `fila` (o terceiro incidente ao mesmo tempo espera a vez no rio; nesse caso o lance vem sem `cova`) e `guardiao_vencido.espera`. Na versão 3 não existem `trabalho_longo` nem `torre_dano` sem efeito, e torre e Núcleo só caem com o evento `objetivo`.
 
 Todo lance leva `causa`: o `seq` do evento de trabalho que o gerou (ou `relogio`, para o que nasce só do tempo). Lance sem causa não existe.
 

@@ -282,6 +282,15 @@ check('GET /api/rpg sem sessão: 401', (await fetch(`${base}/api/rpg`)).status =
 check('nenhuma rota escreve experiência', (await fetch(`${base}/api/rpg`, { method: 'POST', headers: { 'x-membro': 'ana', 'content-type': 'application/json' }, body: '{"xp":999999}' })).status === 404 && store.state.rpg.ana.xp === 6030);
 check('ouvir: aviso de outra empresa ou de tipo desconhecido não quebra', (() => { try { S.ouvir('nao-existe', { type: 'estacao', id: 'x', ev: { tipo: 'pedido' } }); S.ouvir(store.id, { type: 'outro' }); S.ouvir(store.id, null); return true; } catch { return false; } })());
 
+// rodada 4 da partida (o voto do júri): sem relógio escondido em public/rpg.js; sem a hora, nada entra e a ficha não muda
+{
+  const fonte = fs.readFileSync(new URL('../public/rpg.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  const f = R.novaFicha(), antes = JSON.stringify(f);
+  check('public/rpg.js sem Date.now nem new Date(): ganhar e hojeDe pedem a hora a quem chama',
+    !/Date\.now|new Date\(\)|performance\.now/.test(fonte) && R.ganhar(f, { tipo: 'pedido' }) === 0 && JSON.stringify(f) === antes
+    && R.hojeDe(f).xp === 0 && R.ganhar(f, { tipo: 'pedido' }, Date.UTC(2026, 11, 7, 13)) > 0 && R.hojeDe(f).xp === 0 && R.hojeDe(f, Date.UTC(2026, 11, 7, 14)).xp > 0);
+}
+
 servidor.close();
 store.saveNow();
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });

@@ -8,7 +8,9 @@
 //   retrato(partida)          → o estado para desenhar
 //   tocar(gravacao, ate?)     → { partida, lances }: refaz uma partida guardada, igual, byte a byte
 export { novaPartida, aplicar, avancar, retrato, faixaDaMana, ROTAS, lanceConhecido, PORTA, codigo } from './motor.js';
-export { REGRAS, NAO_VIRA, LANCES, TROPAS, FAMILIAS, ITENS, VERSAO_REGRAS, VERSOES, VERSAO_NOVA, VERSAO3, documento } from './regras.js';
+export { REGRAS, NAO_VIRA, LANCES, TROPAS, FAMILIAS, ITENS, VERSAO_REGRAS, VERSOES, VERSAO_NOVA, VERSAO3, ABERTO_NA_V2, documento } from './regras.js';
+// a partida de demonstração (rodada 4): sete minutos, versão 3 na configuração, tocada 1 para 1
+export { partidaDeDemonstracao, ESCALA_DEMONSTRACAO } from './fonte-simulada.js';
 import { novaPartida, aplicar, avancar, retrato } from './motor.js';
 import { VERSAO_REGRAS } from './regras.js';
 
