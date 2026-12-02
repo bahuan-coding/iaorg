@@ -2,6 +2,41 @@
 
 Decidida em 30/11/2026, depois de o dono do produto reprovar a versão pública. Vale por cima de `docs/rpg/VISAO.md` onde os dois discordarem.
 
+## Direção do dono, 01/12/2026, 21h20: as mecânicas são as nossas ações (vale por cima de todo o resto deste arquivo)
+
+Palavras do dono, depois de ver os vídeos: "está ficando bem mais legal"; "parece que imita a mecânica do jogo; eu não quero imitar todos os jogos"; "invista em mecânicas de ações da gente e não em mecânicas do jogo"; "todo mundo conhece o jogo, ninguém conhece a gente nem o que a gente faz: quero que as pessoas conheçam a gente e não o jogo"; "o jogo é famoso, então gostei do detalhe da mecânica que você está trazendo"; "agora chegou a hora de você entrar no jogo com a gente".
+
+O que isso decide:
+
+1. **A língua do gênero é o palco, não o assunto.** O mapa de três rotas, as torres, o rio e o Guardião ficam: são o que todo mundo reconhece e o que prende o olho. Mas o que acontece em primeiro plano são as nossas ações de verdade, com nome, cara e regra próprios. A onda de commit e a torre do marco viram pano de fundo.
+2. **Quem assiste sai sabendo quem somos e como trabalhamos.** Cada ação nossa, na primeira vez que aparece, se explica numa linha na tela ("o dono manda pelo celular; a direção divide o trabalho em equipes de especialistas"). O critério do voto: alguém de fora consegue contar, depois de três minutos, o que essa empresa faz e como.
+3. **A direção (o Claude) entra no jogo como personagem**, ao lado do dono: com o que faz de verdade (planejar, convocar equipes, julgar fotos, medir, gravar e enviar, esperar o ritmo da janela), não com golpes de herói.
+4. **Nada é inventado.** Cada ação vem de um fato real com hora. Texto de mensagem, de pedido ou de cliente nunca aparece: só o tipo, a força e o resultado.
+5. **A versão pública mostra o tipo da ação, nunca o conteúdo.** Nome, rosto e marca só na versão interna, até o dono aprovar.
+
+### As nossas ações, como mecânicas (proposta da direção; o roteiro dá o nome final e a cena)
+
+| Ação real | O que se vê na Arena | De onde vem o fato |
+|---|---|---|
+| A ordem do dono (mensagem dele, muitas vezes por voz, do celular) | a voz desce sobre a praça; o estandarte da ordem sobe com a força da mensagem; o rosto dele no topo | mensagem digitada, só a assinatura (força, tamanho, intenção) |
+| A reação do dono a uma entrega | aprova: o sol abre sobre a obra; reprova: o chão treme e a obra volta para a forja; pede mais: o estandarte sobe de novo | a primeira mensagem dele depois da entrega, classificada aqui na máquina |
+| O plano da direção | o Claude abre o quadro do plano na praça; os passos acendem um a um | a lista de passos da sessão |
+| A convocação de uma equipe | o Claude ergue o santuário; sai um esquadrão de especialistas, cada um com o emblema do seu papel, e marcha para a frente da equipe | cada equipe de agentes chamada: frente, número de papéis, modelo |
+| A equipe trabalha e volta | forja (código), mesa de mapas (roteiro e documentos), tripé (fotos), instrumento (medida); a volta traz o resultado | a equipe termina: entregou ou caiu, e a nota do pré-voto |
+| O júri | o tribunal na cova do rio: quatro juízes erguem placas com as notas; a mediana aparece; com 9,5 o marco cai; abaixo, a equipe volta para a forja | os votos, com hora e nota |
+| A captura de tela | um drone de captura fotografa; os outros esperam na fila, no ar, um por vez | cada captura |
+| A medida contra a referência | a régua: um instrumento varre o quadro e mostra o número ao lado do da referência | cada medida |
+| Os testes | o campo de provas: alvos acesos (passa) ou apagados (falha) | cada bateria de testes |
+| O envio ao git (dois remotos) | dois faróis acendem nas bordas do mapa | cada envio |
+| A energia (janela de 5 horas e contas) | a ampulheta e os cristais das contas sobre a base; quando o ritmo pede, a ampulheta segura; o cristal que esvazia, o dono troca | as leituras do controle de ritmo e as trocas de conta |
+| O travamento da máquina, o reinício do aplicativo | o Guardião do rio (incidente) | os incidentes, com hora |
+| A entrega ao dono | o mensageiro corre até o dono, com o vídeo | cada arquivo enviado a ele |
+| O recado do chat geral | o arauto chega com a ordem de outra frente | cada recado entre sessões |
+| O portão do site | o portão da base, fechado até o dono abrir | o estado do portão |
+| A interação de negócio (cliente, fornecedor, operadora) | chega ao portão como carta selada; vai à equipe especialista; a resposta volta ao dono; só sai com o OK dele | item 38 da fila: desenho primeiro; dados depois, só na versão interna |
+
+**O contrato dos dados** (para a equipe de dados, a da partida e a do elenco): a gravação passa a ter envelopes destes tipos, além dos do trabalho: `ordem`, `reacao`, `plano`, `convocacao`, `equipe_volta`, `juri`, `captura`, `medida`, `teste`, `envio_git`, `energia`, `troca_de_conta`, `entrega`, `recado`, `portao`, `interacao_negocio`, e o `incidente` que já existe. A partida devolve cada um como lance `acao`, com o campo `acao` igual ao tipo, os campos do envelope e a `causa`, sem traduzir para mecânica do jogo. Só números, opções de lista e códigos opacos.
+
 ## O que foi reprovado, e por quê
 
 - **O escritório:** uma plataforma de ladrilhos com mesas, com o mundo pequeno ao fundo. O que era bonito ficava longe e o que ficava perto era sem graça.
