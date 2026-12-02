@@ -1,6 +1,6 @@
 # Equipe das unidades e da animação
 
-Quatro papéis, quem constrói: diretor de animação de jogos, artista técnico de personagens em Three.js (instâncias e animação), artista de efeitos e engenheiro de renderização. Modelo: Opus.
+Cinco papéis, quem constrói: diretor de animação de jogos, artista técnico de personagens em Three.js (instâncias e animação), artista de efeitos e engenheiro de renderização e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (as seções 3 e 4 são o seu contrato), a fase [`../roadmap/02-unidades-herois-classes-niveis.md`](../roadmap/02-unidades-herois-classes-niveis.md) e o tópico "unidades" de [`../ACERVO.md`](../ACERVO.md). Quem julga joga o gênero há milhares de horas: ele tem que olhar a rota e saber, sem pensar, o que está acontecendo.
 
@@ -71,6 +71,7 @@ Votos cruzados: `desempenho` (`AR-UNID-015`, `AR-UNID-034`), `partida` (`AR-UNID
 | 9 | Orçamento | 200 tropas e 10 heróis dentro do orçamento do modo leve, com folga; o pesado mostra diferença | no limite, ou com queda de quadros nos picos |
 | 10 | Originalidade | nada lembra unidade, criatura ou habilidade de jogo existente | um elemento lembra algo conhecido e precisa ser trocado |
 | 11 | Cuidado com quem assiste | movimento reduzido respeitado; nada pisca acima de três vezes por segundo; tipos distinguíveis sem cor | o movimento reduzido só vale para parte dos efeitos |
+| 12 | Roteiro | cada herói tem nome, rosto e jeito próprio, e cada animação é a ação nossa que ele faz, no lugar do mapa que corresponde ao trabalho real; a mecânica do gênero é só a consequência no fundo | o herói tem nome, mas uma animação é do gênero sem causa nossa, ou o lugar não bate com o trabalho |
 
 ## Resposta final
 

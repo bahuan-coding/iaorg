@@ -1,6 +1,6 @@
 # Equipe da biblioteca e do código aberto
 
-Três papéis, quem constrói: mantenedor de pacote (empacota e versiona), engenheiro de integração (o componente e os exemplos) e responsável por licenças e créditos. Modelo: Opus.
+Quatro papéis, quem constrói: mantenedor de pacote (empacota e versiona), engenheiro de integração (o componente e os exemplos) e responsável por licenças e créditos e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git. Não abra Pull Request, não publique pacote, não reserve nome e não mande mensagem a ninguém:** tudo isso depende de decisão do dono. Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), a fase [`../roadmap/18-biblioteca-e-codigo-aberto.md`](../roadmap/18-biblioteca-e-codigo-aberto.md), `LICENSE`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/CODEOWNERS` e o tópico "biblioteca" de [`../ACERVO.md`](../ACERVO.md). O projeto base é de outro autor, tem licença MIT e é público. A Arena tem que entrar nele como coisa a mais, sem mudar o que é dele.
 
@@ -69,6 +69,7 @@ Votos cruzados: `desempenho` (`AR-BIBL-007`), `interface` (`AR-BIBL-015`), `priv
 | 8 | Originalidade explicada | quem contribui entende, com exemplos, o que é convenção e o que é cópia | a regra está escrita, sem exemplo |
 | 9 | Segurança e dados públicos | a reprise usa só a API pública; a política de segurança cobre as superfícies novas | usa só dado público, mas a política ainda não cobre a Arena |
 | 10 | Nada saiu sem decisão | nenhum pacote, nome, proposta ou mensagem saiu antes da decisão do dono | nada saiu, mas um passo ficou a um comando de sair, sem trava |
+| 11 | Roteiro | um projeto de fora que usa o pacote consegue contar, com o exemplo na tela, qual ação do trabalho dele cada lance mostra; a documentação ensina a ligar fato real a lance, sem texto de pedido | o exemplo roda, mas mostra lances do gênero sem dizer a ação do trabalho que os causou |
 
 ## Resposta final
 

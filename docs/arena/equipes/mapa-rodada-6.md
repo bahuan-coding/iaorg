@@ -1,6 +1,6 @@
 # Mapa e motor: pedido da rodada 6
 
-Para a mesma equipe de [`mapa.md`](mapa.md) (quatro papéis, Opus). Leia antes: [`mapa.md`](mapa.md), a régua em [`mapa-voto.md`](mapa-voto.md) e o pré-voto da rodada 5 em [`../votos/mapa-rodada-5.md`](../votos/mapa-rodada-5.md). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `mapa.md`.
+Para a mesma equipe de [`mapa.md`](mapa.md) (cinco papéis, com o roteirista, Opus). Leia antes: [`mapa.md`](mapa.md), a régua em [`mapa-voto.md`](mapa-voto.md) e o pré-voto da rodada 5 em [`../votos/mapa-rodada-5.md`](../votos/mapa-rodada-5.md). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `mapa.md`.
 
 ## Diagnóstico da direção (01/12/2026, 09h55)
 

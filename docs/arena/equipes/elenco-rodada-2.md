@@ -1,6 +1,6 @@
 # Elenco e encaixes: pedido da rodada 2
 
-Para o mesmo time de [`partida-na-tela.md`](partida-na-tela.md) (sete papéis, Opus). Leia antes: [`partida-na-tela.md`](partida-na-tela.md), o seu pré-voto em [`../votos/elenco-rodada-1.md`](../votos/elenco-rodada-1.md), [`../ELENCO.md`](../ELENCO.md) e a regra de máquina das capturas em [`LEIA.md`](LEIA.md) (uma por vez, por software, sem `--gpu`). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos da rodada 1.
+Para o mesmo time de [`partida-na-tela.md`](partida-na-tela.md) (oito papéis, com o roteirista, Opus). Leia antes: [`partida-na-tela.md`](partida-na-tela.md), o seu pré-voto em [`../votos/elenco-rodada-1.md`](../votos/elenco-rodada-1.md), [`../ELENCO.md`](../ELENCO.md) e a regra de máquina das capturas em [`LEIA.md`](LEIA.md) (uma por vez, por software, sem `--gpu`). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos da rodada 1.
 
 A rodada 1 pôs os nove números na tela e a equipe se deu 7,0, com honestidade. O dono já recebeu o vídeo `partida-simulada.mp4` (versão 2). Esta rodada sobe o que mais pesa para quem joga o gênero há 12 mil horas: a luta tem que se ler de relance.
 

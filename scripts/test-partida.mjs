@@ -492,7 +492,7 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       && q2.length === 4 && q2.map((l) => l.em - q2[0].em).join() === '0,8000,16000,24000' && q2[3].torre === 'eles-baixo-2';
   });
   caso('texto: a partida em texto mostra o título da classe (Baluarte), nunca o id, e tem frase para todo lance', () => {
-    const frases = [S.dezMinutos(), S.diaComprimido()].flatMap((g) => M.tocar(g, g.envelopes.at(-1).em + 20 * MIN).lances.map((l) => [l, T.frase(l)]));
+    const frases = [S.dezMinutos(), S.diaComprimido(), S.partidaDeAcoes()].flatMap((g) => M.tocar(g, g.envelopes.at(-1).em + 20 * MIN).lances.map((l) => [l, T.frase(l)]));
     const entra = T.frase({ tipo: 'heroi_entra', heroi: 'v1', classe: 'guardiao', nivel: 4, rota: 'meio' });
     const classe = T.frase({ tipo: 'classe', heroi: 'v1', classe: 'guardiao' });
     return entra.includes('Baluarte') && classe.endsWith('Baluarte') && T.tituloDaClasse('arquimago') === 'Arquimago' && T.tituloDaClasse('aprendiz') === 'Aprendiz'
@@ -969,7 +969,8 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
   caso('a fonte simulada: o dia comprimido (versão 2) gera todos os tipos de lance; a partida curta (a padrão), todos menos a pressão (que pede 1 h) e o trabalho longo (que a 3 tirou)', () => {
     const t = (g) => new Set(M.tocar(g, g.envelopes.at(-1).em + 20 * MIN).lances.map((l) => l.tipo));
     const dia = t(S.diaComprimido()), curta = t(S.dezMinutos());
-    return M.LANCES.every((x) => dia.has(x)) && M.LANCES.filter((x) => !curta.has(x)).join() === 'trabalho_longo,pressao' && S.dezMinutos().regras === M.VERSAO_REGRAS;
+    const trabalho = M.LANCES.filter((x) => x !== 'acao'); // as fontes do trabalho não têm ação: a sessão das ações (partidaDeAcoes) tem
+    return trabalho.every((x) => dia.has(x)) && trabalho.filter((x) => !curta.has(x)).join() === 'trabalho_longo,pressao' && !dia.has('acao') && !curta.has('acao') && t(S.partidaDeAcoes()).has('acao') && S.dezMinutos().regras === M.VERSAO_REGRAS;
   });
   caso('cinco minutos e cinco semanas: objetivos de 3 e de 300 tarefas, informados pelo servidor, derrubam as torres em ordem e fecham no Núcleo', () => {
     const roda = (tarefas, passo) => {
@@ -1184,11 +1185,219 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       && !r.todos.some((l) => JSON.stringify(l).includes('Empresa') || JSON.stringify(l).includes('Ana Souza'));
   });
 
+  // ---------------- as nossas ações (direção do dono, 01/12/2026, 21h20) ----------------
+  // um envelope válido de cada tipo, com todos os campos que o contrato tem
+  const ACAO_VALIDA = {
+    ordem: { intencao: 'criar', forca: 0.8, tamanho: 'longa', canal: 'voz', aparelho: 'celular' },
+    reacao: { veredito: 'reprova', forca: 0.9, alvo: 'e1' },
+    plano: { fase: 'abre', passos: 5 },
+    convocacao: { equipe: 'elenco', papeis: 4, modelo: 'opus', oficio: 'roteiro' },
+    equipe_volta: { equipe: 'elenco', resultado: 'caiu', nota: 7.5, oficio: 'roteiro' },
+    juri: { fase: 'fecha', equipe: 'mapa', notas: [9.5, 9.6, 9.5, 9.7], mediana: 9.55, resultado: 'aprovado' },
+    captura: { fase: 'tira', fila: 3, segundos: 12 },
+    medida: { metrica: 'fps', valor: 58.5, referencia: 60, unidade: 'fps', ok: false },
+    teste: { bateria: 'partida', passou: 120, falhou: 2 },
+    envio_git: { remotos: 2, commits: 3, ok: true },
+    energia: { janela: 0.43, semanal: 0.61, ritmo: 'segura', conta: 'c3' },
+    troca_de_conta: { de: 'c3', para: 'c4', motivo: 'cota_semanal' },
+    entrega: { formato: 'video', segundos: 40 },
+    recado: { de: 'geral', para: 'partida', natureza: 'ordem' },
+    portao: { estado: 'interno' },
+    interacao_negocio: { lado: 'operadora', fase: 'chega', equipe: 'operacao' },
+  };
+  const umaAcao = (tipo, extra = {}, cfg = {}) => {
+    const r = roteiro(cfg);
+    const ls = r.e(10, 'h-dir', null, { tipo, ...ACAO_VALIDA[tipo], id: 'f1', frente: 'f-a', ...extra });
+    return { r, ls, a: ls.filter((l) => l.tipo === 'acao') };
+  };
+  caso('ações: cada tipo vira um lance acao com o tipo, os campos conferidos, quem e causa; nada vira onda, tropa, herói ou torre (só o júri aprovado derruba)', () => {
+    let ok = M.TIPOS_ACAO.length === 16 && M.TIPOS_ACAO.every((t) => ACAO_VALIDA[t]) && M.LANCES.includes('acao');
+    for (const tipo of M.TIPOS_ACAO) {
+      const { r, ls, a } = umaAcao(tipo);
+      const l = a[0];
+      const campos = Object.entries({ ...ACAO_VALIDA[tipo], id: 'f1', frente: 'f-a' }).every(([k, v]) => JSON.stringify(l?.[k]) === JSON.stringify(v));
+      const jogo = ls.filter((x) => x.causa !== 'relogio' && x.tipo !== 'acao' && !(tipo === 'juri' && x.tipo === 'torre_cai'));
+      if (!(a.length === 1 && l.acao === tipo && l.causa === 1 && l.quem === 'h-dir' && l.rota === 'meio' && l.primeira === true && campos && !jogo.length && !r.ret().herois.length)) { ok = false; if (!silencioso) console.log('    tipo', tipo, JSON.stringify(ls)); }
+    }
+    // a sessão simulada das ações traz os dezesseis tipos, e o trabalho de fundo segue com as regras do jogo
+    const g = S.partidaDeAcoes();
+    const ls = M.tocar(g, g.envelopes.at(-1).em + MIN).lances;
+    return ok && M.TIPOS_ACAO.every((t) => ls.some((l) => l.tipo === 'acao' && l.acao === t)) && ls.some((l) => l.tipo === 'onda_sai') && g.simulacao === true && g.envelopes.every((e) => e.sim === true);
+  });
+  caso('ações: texto livre recusado em todo campo de todo tipo (e campo que o tipo não tem, quem com nome, código com ponto ou arroba), antes de o relógio andar', () => {
+    const TEXTO = 'o dono disse isto';
+    let ok = true;
+    const recusa = (tipo, ev, quem = 'h-dir', motivos = Object.values(M.MOTIVOS_ACAO)) => {
+      const p = M.novaPartida({ inicioEm: T0, objetivo: { id: 'o1' } });
+      M.aplicar(p, { seq: 1, em: T0, quem: 'h-dir', ev: { tipo: 'ordem' } });
+      const antes = JSON.stringify(p);
+      const ls = M.aplicar(p, { seq: 2, em: T0 + 5 * MIN, quem, ev: { tipo, ...ev } });
+      const certo = ls.length === 0 && motivos.includes(ls.absorvido) && JSON.stringify(p) === antes && !String(ls.absorvido).includes(TEXTO) && !JSON.stringify(ls.campo || '').includes(' ');
+      if (!certo) { ok = false; if (!silencioso) console.log('    aceitou', tipo, JSON.stringify(ev), quem, ls.absorvido); }
+    };
+    for (const tipo of M.TIPOS_ACAO) {
+      const base = { ...ACAO_VALIDA[tipo] };
+      for (const k of [...Object.keys(M.CAMPOS_COMUNS), ...Object.keys(M.ACOES[tipo].campos)]) {
+        recusa(tipo, { ...base, [k]: TEXTO });
+        recusa(tipo, { ...base, [k]: { texto: TEXTO } });
+        recusa(tipo, { ...base, [k]: [TEXTO] });
+      }
+      recusa(tipo, { ...base, mensagem: TEXTO }, 'h-dir', [M.MOTIVOS_ACAO.campo]);
+      recusa(tipo, { ...base, texto: 'curto' }, 'h-dir', [M.MOTIVOS_ACAO.campo]);
+      recusa(tipo, base, 'Ana Souza', [M.MOTIVOS_ACAO.quem]);
+      recusa(tipo, base, 'a@b.com', [M.MOTIVOS_ACAO.quem]);
+    }
+    // os códigos: sem ponto, sem arroba, sem barra, sem nome interno do JavaScript, até 32
+    for (const v of ['a@b.com', 'arquivo.txt', 'a/b', '__proto__', 'constructor', 'toString', 'x'.repeat(33), '-x', ' x']) recusa('convocacao', { equipe: v }, 'h-dir', [M.MOTIVOS_ACAO.texto]);
+    // o número em texto não é número; a opção fora da lista é recusada
+    recusa('ordem', { forca: '0.5' }, 'h-dir', [M.MOTIVOS_ACAO.numero]);
+    recusa('ordem', { canal: 'carta' }, 'h-dir', [M.MOTIVOS_ACAO.texto]);
+    recusa('juri', { fase: 'fecha', notas: [9, 'dez'] }, 'h-dir', [M.MOTIVOS_ACAO.numero]);
+    recusa('juri', { fase: 'fecha', notas: Array(10).fill(9) }, 'h-dir', [M.MOTIVOS_ACAO.numero]);
+    // o número fora da faixa é aparado; o obrigatório que falta recusa
+    const ap = umaAcao('ordem', { forca: 7 }).a[0], ne = umaAcao('captura', { fila: -4, segundos: 1e9 }).a[0];
+    recusa('reacao', {}, 'h-dir', [M.MOTIVOS_ACAO.falta]);
+    recusa('juri', { fase: 'voto' }, 'h-dir', [M.MOTIVOS_ACAO.falta]);
+    // nenhuma recusa gasta o seq: o envelope seguinte, válido, com o mesmo seq, entra
+    const p = M.novaPartida({ inicioEm: T0 });
+    M.aplicar(p, { seq: 1, em: T0, ev: { tipo: 'ordem', canal: TEXTO } });
+    const depois = M.aplicar(p, { seq: 1, em: T0, ev: { tipo: 'ordem', canal: 'voz' } });
+    return ok && M.eAcao('teste', { passou: null, falhou: null, bateria: 'x' }) === false && ap.forca === 1 && ne.fila === 0 && ne.segundos === 3600 && depois.some((l) => l.tipo === 'acao' && l.canal === 'voz');
+  });
+  caso('ações: rajada absurda recusada (mais de 120 num minuto, ou 40 do mesmo tipo); o teto de lances por minuto nunca corta ação, nas versões 2, 3 e 4', () => {
+    const conta = (v, tipos, n) => {
+      const r = roteiro({ versao: v });
+      let a = 0;
+      for (let i = 0; i < n; i++) a += r.e(1 + i * 0.3, 'h-dir', null, { tipo: tipos[i % tipos.length], ...ACAO_VALIDA[tipos[i % tipos.length]], ...(tipos[i % tipos.length] === 'portao' ? { estado: i % 2 ? 'aberto' : 'fechado' } : {}) }).filter((l) => l.tipo === 'acao').length;
+      const prox = r.e(70, 'h-dir', null, { tipo: 'ordem' }).filter((l) => l.tipo === 'acao').length;
+      return [a, prox];
+    };
+    const tipos = M.TIPOS_ACAO.filter((t) => t !== 'juri');
+    const [um, umProx] = conta(3, ['ordem'], 60), [mix, mixProx] = conta(3, tipos, 180), [trinta] = conta(3, ['captura'], 30), [trinta4] = conta(4, ['captura'], 30), [trinta2] = conta(2, ['medida'], 30);
+    return um === 40 && umProx === 1 && mix === 120 && mixProx === 1 && trinta === 30 && trinta4 === 30 && trinta2 === 30 && M.PORTA.ACOES_MINUTO === 120 && M.PORTA.ACAO_TIPO_MINUTO === 40;
+  });
+  caso('ações: frases secas, o nome primeiro, e na primeira vez de cada tipo a linha que explica o que a empresa faz; o código nunca no lugar do nome', () => {
+    const g = S.partidaDeAcoes();
+    const { partida, lances } = M.tocar(g, g.envelopes.at(-1).em + MIN);
+    const op = T.nomesDaGravacao(g, () => M.retrato(partida));
+    const acoes = lances.filter((l) => l.tipo === 'acao');
+    const primeiras = acoes.filter((l) => l.primeira), outras = acoes.filter((l) => !l.primeira);
+    const f = (l, o = op) => T.frase(l, o);
+    const nomeNaFrente = acoes.filter((l) => ['O dono', 'A direção'].includes(op.nome[l.quem]) && ['ordem', 'reacao', 'plano', 'convocacao', 'envio_git', 'entrega', 'troca_de_conta', 'portao'].includes(l.acao)).every((l) => f(l).startsWith(op.nome[l.quem]));
+    const semNome = M.TIPOS_ACAO.map((t) => T.frase({ tipo: 'acao', acao: t, quem: 'h-codigo-cru', causa: 1, em: 0, ...ACAO_VALIDA[t] }));
+    const vazio = M.TIPOS_ACAO.map((t) => T.frase({ tipo: 'acao', acao: t, causa: 1, em: 0 }));
+    return primeiras.length === 16 && new Set(primeiras.map((l) => l.acao)).size === 16
+      && primeiras.every((l) => f(l).endsWith(T.EXPLICA[l.acao]) && T.explicacaoDaAcao(l.acao) === T.EXPLICA[l.acao] && !T.fraseDaAcao(l, op, { explicar: false }).includes(T.EXPLICA[l.acao]))
+      && outras.every((l) => !Object.values(T.EXPLICA).some((x) => f(l).includes(x)))
+      && acoes.every((l) => !f(l).startsWith('{') && !/h-dono|h-direcao|undefined|null|NaN/.test(f(l)) && /^[A-ZÉÚÓ]/.test(f(l)))
+      && nomeNaFrente && semNome.every((x) => !x.includes('h-codigo-cru') && !x.includes('undefined')) && vazio.every((x) => !x.includes('undefined') && !x.startsWith('{'))
+      && T.frase({ tipo: 'acao', acao: 'juri', fase: 'fecha', equipe: 'mapa', mediana: 9.55, resultado: 'aprovado', marco: true }).includes('9,55')
+      && Object.values(T.EXPLICA).every((x) => x.length <= 140 && !/!|incr[ií]vel|m[aá]gic|jornada|épic/i.test(x));
+  });
+  caso('ações: júri que fecha aprovado é marco (cai a torre de fora ainda de pé na rota da frente, uma por vez, nunca a do Núcleo); refaz não derruba; sem resultado, sai das notas', () => {
+    const r = roteiro({ projetos: ['f-m', 'f-c', 'f-b'] });
+    const fecha = (s, frente, extra) => r.e(s, 'h-dir', null, { tipo: 'juri', fase: 'fecha', equipe: 'x', frente, ...extra });
+    const a1 = fecha(10, 'f-c', { resultado: 'aprovado' });
+    const a2 = fecha(11, 'f-c', { resultado: 'aprovado' });
+    r.ate(30);
+    const a3 = fecha(40, 'f-c', { notas: [9.5, 9.6, 9.5, 9.7] });
+    const a4 = fecha(60, 'f-c', { resultado: 'aprovado' });
+    const rf = fecha(80, 'f-b', { notas: [9.6, 9.6, 8.9, 9.8] });
+    const rm = fecha(90, 'f-b', { notas: [9.4, 9.5, 9.4, 9.5] });
+    const vo = r.e(95, 'h-dir', null, { tipo: 'juri', fase: 'voto', juiz: 2, nota: 9.6, frente: 'f-b' });
+    r.ate(200);
+    const quedas = so1(r.todos, 'torre_cai');
+    const acao = (ls) => ls.find((l) => l.tipo === 'acao');
+    // sem frente: a de fora mais rachada; empate, meio
+    const s = roteiro(); const sf = s.e(5, 'h-dir', null, { tipo: 'juri', fase: 'fecha', resultado: 'aprovado' });
+    return quedas.map((q) => q.torre).join() === 'eles-cima-1,eles-cima-2,eles-cima-3' && quedas[0].causa === 1 && quedas[1].causa === 2 && quedas[1].em - quedas[0].em === 8000 && quedas[2].causa === 3
+      && acao(a1).marco === true && acao(a3).resultado === 'aprovado' && acao(a3).mediana === 9.55 && acao(a3).calculado === true && acao(a4).semTorre === true && acao(a4).marco === true
+      && acao(rf).resultado === 'refaz' && !acao(rf).marco && acao(rm).resultado === 'refaz' && acao(rm).mediana === 9.45 && acao(vo).nota === 9.6 && !vo.some((l) => l.tipo === 'torre_cai')
+      && !r.todos.some((l) => l.tipo === 'nucleo_cai' || l.tipo === 'partida_fim') && r.ret().torres.filter((t) => t.caida).length === 3
+      && so1(sf, 'torre_cai')[0]?.torre === 'eles-meio-1' && M.resultadoDoJuri([9.5, 9.5, 9.5]) === 'aprovado' && M.resultadoDoJuri([10, 10, 8.9]) === 'refaz' && M.mediana([9, 10]) === 9.5;
+  });
+  caso('ações: equipes em campo por frente (a convocação põe, a volta tira, a reconvocação não duplica, a volta sem convocação diz isso)', () => {
+    const r = roteiro();
+    const c = (s, equipe, frente, extra = {}) => r.e(s, 'h-dir', null, { tipo: 'convocacao', equipe, frente, papeis: 4, modelo: 'opus', oficio: 'codigo', ...extra });
+    const v = (s, equipe, frente) => r.e(s, 'h-dir', null, { tipo: 'equipe_volta', equipe, frente, resultado: 'entregou', nota: 9 });
+    c(1, 'mapa', 'f-mapa'); c(2, 'fotos', 'f-mapa'); c(3, 'partida', 'f-partida'); c(4, 'mapa', 'f-mapa', { papeis: 3 });
+    const meio = r.ret().acoes;
+    const volta = v(5, 'fotos', 'f-mapa').find((l) => l.tipo === 'acao');
+    const solta = v(6, 'som', 'f-som').find((l) => l.tipo === 'acao');
+    const fim = r.ret().acoes;
+    const t = roteiro(); for (let i = 0; i < 60; i++) t.e(1 + i * 2, 'h-dir', null, { tipo: 'convocacao', equipe: `e${i}` });
+    return meio.emCampo === 3 && meio.frentes.map((f) => `${f.frente}:${f.equipes.map((e) => e.equipe + (e.papeis || '')).join('+')}`).join() === 'f-mapa:fotos4+mapa3,f-partida:partida4'
+      && volta.convocadaEm === 2 && !volta.semConvocacao && solta.semConvocacao === true && fim.emCampo === 2 && fim.frentes.map((f) => f.frente).sort().join() === 'f-mapa,f-partida'
+      && t.ret().acoes.emCampo === 48 && t.ret().acoes.frentes[0].frente === null && !r.ret().herois.length
+      && meio.frentes[0].equipes.every((e) => !('causa' in e) && !('frente' in e));
+  });
+  caso('ações: energia e contas no retrato (a ampulheta e os cristais); na versão pública, a janela e a semana vão em faixas', () => {
+    const run = (publica) => {
+      const r = roteiro({ publica });
+      const e1 = r.e(1, null, null, { tipo: 'energia', janela: 0.43, semanal: 0.61, ritmo: 'segura', conta: 'c1' }).find((l) => l.tipo === 'acao');
+      r.e(2, 'h-dono', null, { tipo: 'troca_de_conta', de: 'c1', para: 'c2', motivo: 'cota_semanal' });
+      r.e(3, null, null, { tipo: 'energia', janela: 0.02 });
+      r.e(4, 'h-dono', null, { tipo: 'troca_de_conta', para: 'c3' });
+      return { e1, a: r.ret().acoes, todos: r.todos };
+    };
+    const dentro = run(false), fora = run(true);
+    return dentro.e1.janela === 0.43 && dentro.e1.semanal === 0.61 && dentro.a.energia.janela === 0.02 && dentro.a.energia.semanal === 0.61 && dentro.a.energia.ritmo === 'segura' && dentro.a.energia.conta === 'c3'
+      && dentro.a.contas.atual === 'c3' && dentro.a.contas.trocas === 2 && dentro.a.contas.vistas.join() === 'c1,c2,c3'
+      && fora.e1.janela === 'meia' && fora.e1.semanal === 'meia' && fora.a.energia.janela === 'baixa' && fora.a.energia.semanal === 'meia'
+      && !fora.todos.some((l) => l.tipo === 'acao' && l.acao === 'energia' && (typeof l.janela === 'number' || typeof l.semanal === 'number'));
+  });
+  caso('ações: portão fechado no começo; a ação muda o estado; repetir o estado não vira lance', () => {
+    const r = roteiro();
+    r.e(1, 'h-dono', null, { tipo: 'ordem' });
+    const p0 = r.ret().acoes.portao;
+    const ab = r.e(2, 'h-dono', null, { tipo: 'portao', estado: 'aberto' });
+    const de = r.e(3, 'h-dono', null, { tipo: 'portao', estado: 'aberto' });
+    const fe = r.e(4, 'h-dono', null, { tipo: 'portao', estado: 'fechado' });
+    return p0 === 'fechado' && so1(ab, 'acao').length === 1 && de.length === 0 && de.absorvido === M.MOTIVOS_ACAO.portao && so1(fe, 'acao')[0]?.estado === 'fechado' && r.ret().acoes.portao === 'fechado' && !('acoes' in roteiro().ret());
+  });
+  caso('ações: o teste antigo { ok } segue com tropas; a bateria (passou, falhou) é ação e não faz surgir tropa; o incidente segue com o Guardião', () => {
+    const r = roteiro();
+    const velho = r.e(1, 'h-a', 'p1', { tipo: 'teste', ok: false });
+    const bat = r.e(2, 'h-a', 'p1', { tipo: 'teste', passou: 3, falhou: 9 });
+    const mist = r.e(3, 'h-a', 'p1', { tipo: 'teste', ok: true, passou: 1 });
+    const inc = r.e(4, null, null, { tipo: 'incidente', fase: 'abre', id: 'i1' });
+    return so1(velho, 'adversarias_surgem').length === 1 && so1(bat, 'acao')[0]?.falhou === 9 && !bat.some((l) => l.tipo.startsWith('adversarias')) && mist.length === 0 && mist.absorvido === M.MOTIVOS_ACAO.campo
+      && so1(inc, 'guardiao_surge').length === 1 && !so1(inc, 'acao').length && M.eAcao('teste', { ok: true }) === false && M.eAcao('teste', { passou: 0 }) === true && M.eAcao('incidente', { fase: 'abre' }) === false;
+  });
+  caso('ações: compatibilidade: a demonstração e as gravações antigas não têm ação nem `acoes` no retrato; as ações postas no meio do trabalho (versão 3) não mudam nenhum lance de jogo', () => {
+    const demoSem = !('acoes' in M.retrato(M.tocar(S.partidaDeDemonstracao()).partida)) && !M.tocar(S.diaComprimido()).lances.some((l) => l.tipo === 'acao');
+    // a partida curta, com ações enfiadas entre os envelopes (seq renumerado): os lances de jogo, sem a causa, são os mesmos
+    // (também sem a lista de projetos na configuração, com as ações em frentes novas antes de qualquer projeto: a rota de
+    // cada projeto não muda por causa das ações)
+    const semLista = (g0) => ({ ...g0, config: { ...g0.config, projetos: undefined } });
+    const T14 = M.TIPOS_ACAO.filter((t) => t !== 'juri' && t !== 'portao');
+    const compara = (g, todas = true) => {
+      const extras = [{ em: g.envelopes[0].em - 1000, quem: 'h-dir', ev: { tipo: 'convocacao', equipe: 'e0', frente: 'f-nova-0' } }, { em: g.envelopes[0].em - 500, quem: 'h-dir', projeto: 'p-so-da-acao', ev: { tipo: 'ordem' } }];
+      g.envelopes.forEach((e, i) => { if (i % 3 === 1) extras.push({ em: e.em + 500, quem: 'h-dir', ev: { tipo: T14[i % 14], ...ACAO_VALIDA[T14[i % 14]], frente: `f-nova-${i % 5}` } }); });
+      const juntos = [...g.envelopes.map((e, i) => [e, i, 0]), ...extras.map((e, i) => [e, i, 1])].sort((a, b) => a[0].em - b[0].em || a[2] - b[2] || a[1] - b[1]).map(([e], i) => ({ ...e, seq: i + 1 }));
+      const fim = g.envelopes.at(-1).em + 20 * MIN;
+      const semCausa = (ls) => JSON.stringify(ls.filter((l) => l.tipo !== 'acao').map(({ causa, ...x }) => { void causa; return x; }));
+      const a = M.tocar(g, fim).lances, b = M.tocar({ ...g, envelopes: juntos }, fim).lances;
+      // (no dia simulado a partida acaba em vitória antes do fim do dia: a ação depois do fim fica fora, como todo evento)
+      return extras.length >= 10 && (!todas || b.filter((l) => l.tipo === 'acao').length === extras.length) && semCausa(a) === semCausa(b) && a.some((l) => l.tipo === 'onda_sai');
+    };
+    return demoSem && compara(S.dezMinutos({ versao: 3 })) && compara(semLista(S.dezMinutos({ versao: 3 }))) && compara(semLista(S.simularTime({ dias: 1, versao: 3 })), false);
+  });
+  caso('ações: determinismo: a sessão das ações tocada duas vezes, por JSON e com as chaves do evento em outra ordem, dá o mesmo estado e os mesmos lances', () => {
+    const g = S.partidaDeAcoes();
+    const h = (x) => crypto.createHash('sha256').update(JSON.stringify(x.partida)).update(JSON.stringify(x.lances)).digest('hex');
+    const inv = { ...g, envelopes: g.envelopes.map((e) => ({ ...e, ev: Object.fromEntries(Object.entries(e.ev).reverse()) })) };
+    const fim = g.envelopes.at(-1).em + MIN;
+    return h(M.tocar(g, fim)) === h(M.tocar(JSON.parse(JSON.stringify(g)), fim)) && h(M.tocar(g, fim)) === h(M.tocar(inv, fim)) && JSON.stringify(S.partidaDeAcoes()) === JSON.stringify(g);
+  });
+
   // ---------------- a verdade: propriedade em milhares de sequências ----------------
   caso(`verdade (propriedade, ${nSeq} sequências): todo lance tem um evento de trabalho por trás e nenhum evento coberto some sem motivo escrito`, () => {
     const R = S.aleatorio(2026);
     const TIPOS_EV = ['sessao_inicio', 'sessao_fim', 'ativo', 'ocioso', 'lendo', 'editando', 'pedido', 'agente', 'teste', 'teste', 'commit', 'commit', 'commit', 'push', 'pr', 'ci', 'tarefa_concluida',
-      'tarefa_bloqueada', 'tarefa_destravada', 'reuniao', 'gesto', 'nivel', 'publicacao', 'incidente', 'auditoria', 'mana', 'objetivo', 'desfeito', 'chamado', 'aplauso', 'xyz'];
+      'tarefa_bloqueada', 'tarefa_destravada', 'reuniao', 'gesto', 'nivel', 'publicacao', 'incidente', 'auditoria', 'mana', 'objetivo', 'desfeito', 'chamado', 'aplauso', 'xyz',
+      // as nossas ações (rodada 6): um de cada tipo, às vezes com texto livre ou campo estranho (a porta recusa)
+      ...M.TIPOS_ACAO, 'juri', 'juri', 'convocacao', 'equipe_volta'];
     const FECHA = new Set(['teste', 'commit', 'ci', 'tarefa_concluida', 'tarefa_destravada']);
     const PRESENCA_V4 = (l) => l.tipo === 'heroi_descansa' || l.tipo === 'classe' || (l.tipo === 'heroi_trabalha' && l.modo !== 'guardiao') || (l.tipo === 'sequencia' && l.fase === 'fecha');
     const MOTIVOS = ['envelope inválido', 'seq repetido ou fora de ordem', 'partida encerrada', 'ci pendente', 'ci verde sem tropas de CI', 'ci sem resultado', 'evento sem herói', 'tipo desconhecido',
@@ -1201,7 +1410,10 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       // rodada 4: na versão 3 a travessia é lance de tempo (sai quando a onda passa o rio, com a causa no push)
       'push: as ondas cruzam quando chegam ao rio',
       // rodada 5: na versão 4 a presença espera o fim do minuto (e sai só no espaço que sobra)
-      'presença: sai no fim do minuto'];
+      'presença: sai no fim do minuto',
+      // rodada 6: a porta das ações
+      ...Object.values(M.MOTIVOS_ACAO)];
+    const PORTA_SEM_SEQ = [...Object.values(M.MOTIVOS_ACAO).filter((m) => m !== M.MOTIVOS_ACAO.portao), 'em inválido', 'em salta demais à frente do relógio', 'seq inválido', 'seq salta demais', 'quem inválido', 'projeto inválido'];
     let ok = true, nLances = 0, nAbs = 0;
     const erro = (m) => { if (ok && !silencioso) console.log('   ', m); ok = false; };
     for (let s = 0; s < nSeq && ok; s++) {
@@ -1229,11 +1441,22 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
         if (tipo === 'gesto') ev.gesto = 'acenar';
         if (tipo === 'agente') ev.paralelo = R.entre(1, 15);
         if (tipo === 'publicacao') ev.ok = R.chance(0.7);
+        if (M.TIPOS_ACAO.includes(tipo) && (tipo !== 'teste' || R.chance(0.5))) {
+          Object.assign(ev, ACAO_VALIDA[tipo], { frente: R.um(['p0', 'p1', 'p2', 'f9']) });
+          if (tipo === 'teste') delete ev.ok;
+          if (tipo === 'juri') Object.assign(ev, R.chance(0.5) ? { resultado: R.um(['aprovado', 'refaz']) } : { resultado: undefined, mediana: undefined, notas: [R.entre(85, 100) / 10, R.entre(85, 100) / 10, R.entre(85, 100) / 10] });
+          if (tipo === 'convocacao' || tipo === 'equipe_volta') ev.equipe = `e${R.entre(0, 3)}`;
+          if (tipo === 'portao') ev.estado = R.um(['fechado', 'aberto', 'interno']);
+          if (R.chance(0.08)) ev[R.um(Object.keys(ACAO_VALIDA[tipo]))] = 'texto livre de alguém';
+          if (R.chance(0.04)) ev.mensagem = 'x';
+        }
         const env = { seq: R.chance(0.03) ? i - 1 : i, em: t, quem: R.chance(0.9) ? `h${R.entre(0, 3)}` : undefined, projeto: R.chance(0.8) ? `p${R.entre(0, 4)}` : undefined, ev };
         // aplauso e marca são de quem assiste: ficam fora da ordem dos fatos (não gastam seq nem mudam a partida)
         const efeito = tipo === 'aplauso' || tipo === 'marca';
         if (!efeito) porSeq.set(env.seq, porSeq.get(env.seq) || env);
         const ls = M.aplicar(p, env);
+        // a porta recusa sem gastar o seq: o envelope recusado não é o dono do seq (o seguinte com o mesmo seq pode entrar)
+        if (!efeito && PORTA_SEM_SEQ.includes(ls.absorvido) && porSeq.get(env.seq) === env) porSeq.delete(env.seq);
         todosDaSeq.push(...ls);
         if (efeito) { if (ls.length !== 1 || ls[0].tipo !== tipo) erro('a torcida gerou mais que o efeito'); continue; }
         const proprios = ls.filter((l) => l.causa === env.seq && l.em === Math.max(env.em, l.em));
@@ -1247,7 +1470,14 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
           if (!e) { erro(`lance sem evento: ${JSON.stringify(l)}`); continue; }
           if (l.tipo === 'adversarias_abatidas' && !FECHA.has(e.ev.tipo)) erro(`tropa abatida sem fechamento: ${e.ev.tipo}`);
           if (l.tipo === 'adversarias_surgem' && !['teste', 'ci', 'tarefa_bloqueada'].includes(e.ev.tipo)) erro(`tropa adversária sem falha: ${e.ev.tipo}`);
-          if ((l.tipo === 'torre_cai' || l.tipo === 'torre_dano') && !['tarefa_concluida', 'objetivo'].includes(e.ev.tipo)) erro(`torre sem tarefa ou objetivo: ${e.ev.tipo}`);
+          // a ação: lance `acao` só de envelope de ação, com o mesmo tipo; nenhum texto com espaço; a torre só do júri aprovado
+          const deAcao = M.eAcao(e.ev.tipo, e.ev);
+          if (l.tipo === 'acao' && (!deAcao || l.acao !== e.ev.tipo || l.causa !== e.seq)) erro(`acao sem envelope de ação: ${JSON.stringify(l)}`);
+          if (l.tipo === 'acao' && Object.values(l).some((v) => typeof v === 'string' && /\s/.test(v))) erro(`texto livre no lance: ${JSON.stringify(l)}`);
+          if (deAcao && l.tipo !== 'acao' && !(l.tipo === 'torre_cai' && e.ev.tipo === 'juri')) erro(`ação virou mecânica do jogo: ${l.tipo} de ${e.ev.tipo}`);
+          const doJuri = l.tipo === 'torre_cai' && deAcao && e.ev.tipo === 'juri';
+          if (doJuri && l.rota === 'nucleo') erro('o júri derrubou torre do Núcleo');
+          if ((l.tipo === 'torre_cai' || l.tipo === 'torre_dano') && !doJuri && !['tarefa_concluida', 'objetivo'].includes(e.ev.tipo)) erro(`torre sem tarefa ou objetivo: ${e.ev.tipo}`);
           if (l.tipo === 'onda_sai' && e.ev.tipo !== 'commit') erro('onda sem commit');
           if (l.tipo === 'nucleo_cai' && (l.lado !== 'eles' || !['tarefa_concluida', 'objetivo'].includes(e.ev.tipo))) erro('Núcleo caiu sem objetivo cumprido');
           if (l.tipo === 'onda_recua' && e.ev.tipo !== 'desfeito') erro('onda recuou sem desfeito');
@@ -1258,8 +1488,8 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
           if (l.em < e.em) erro('lance antes do fato');
           if (p.publica && l.tipo === 'mana' && l.fracao !== undefined) erro('fração da mana na pública');
           if (p.versao >= 3) {
-            if (l.tipo === 'torre_cai' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco');
-            if (l.tipo === 'torre_cai' && e.ev.tipo !== 'objetivo') erro('versão 3: torre caiu sem objetivo informado');
+            if (l.tipo === 'torre_cai' && !doJuri && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco');
+            if (l.tipo === 'torre_cai' && !doJuri && e.ev.tipo !== 'objetivo') erro('versão 3: torre caiu sem objetivo informado');
             if (l.tipo === 'nucleo_cai' && !(e.ev.tipo === 'objetivo' && e.ev.fim === 'vitoria')) erro('versão 3: Núcleo caiu sem objetivo { fim: vitoria }');
             if (l.tipo === 'torre_dano') { if (vidaVista[l.torre] === l.vida) erro('versão 3: torre_dano sem efeito'); vidaVista[l.torre] = l.vida; }
             if (l.tipo === 'trabalho_longo') erro('versão 3: trabalho_longo');
@@ -1269,7 +1499,8 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       }
       const tail = M.avancar(p, t + 30 * 3600_000);
       for (const l of tail) if (l.causa !== 'relogio' && !porSeq.get(l.causa)) erro(`lance de tempo sem evento: ${JSON.stringify(l)}`);
-      for (const l of tail) if (p.versao >= 3 && l.tipo === 'torre_cai' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco (tempo)');
+      for (const l of tail) if (p.versao >= 3 && l.tipo === 'torre_cai' && porSeq.get(l.causa)?.ev.tipo !== 'juri' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco (tempo)');
+      for (const l of tail) if (l.tipo === 'torre_cai' && porSeq.get(l.causa)?.ev.tipo === 'juri' && l.rota === 'nucleo') erro('o júri derrubou torre do Núcleo (tempo)');
       // versão 4: nenhum minuto passa de 6 lances quando os lances de jogo cabem (a presença só entra no espaço que sobra)
       if (p.versao === 4) {
         const tot = {}, jogo = {};
@@ -1288,14 +1519,15 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
   caso('tabela pública: docs/arena/PARTIDA.md começa exatamente pelo que REGRAS gera, e toda regra tem teste com nome', () => {
     const doc = fs.readFileSync(path.join(RAIZ, 'docs/arena/PARTIDA.md'), 'utf8');
     const gerado = M.documento();
-    const semTeste = [...M.REGRAS, ...M.VERSAO3].filter((r) => !nomes.some((n) => n.startsWith(r.teste)));
+    const semTeste = [...M.REGRAS, ...M.VERSAO3, ...M.ACOES_REGRAS].filter((r) => !nomes.some((n) => n.startsWith(r.teste)));
     if (semTeste.length && !silencioso) console.log('    regras sem teste:', semTeste.map((r) => r.id).join(', '));
     const linhas = new Set(M.REGRAS.filter((r) => r.linha).map((r) => r.linha));
     // cabe numa linha: nenhuma regra traz fórmula (ela fica no exemplo), e as duas da linha 8 são curtas
     const formula = M.REGRAS.filter((r) => /[×÷]|round\(|\d\/\d/.test(r.regra)).map((r) => r.id);
     const linha8 = M.REGRAS.filter((r) => r.linha === 8);
     if (formula.length && !silencioso) console.log('    regra com fórmula:', formula.join(', '));
-    return doc.startsWith(gerado) && (so ? true : semTeste.length === 0) && linhas.size === 14 && M.REGRAS.every((r) => !r.regra.includes('\n') && r.regra.length < 240)
+    return doc.startsWith(gerado) && (so ? true : semTeste.length === 0) && linhas.size === 14 && [...M.REGRAS, ...M.ACOES_REGRAS].every((r) => !r.regra.includes('\n') && r.regra.length < 240)
+      && M.TIPOS_ACAO.every((t) => gerado.includes(`| \`${t}\` |`))
       && !formula.length && linha8.length === 2 && linha8.every((r) => r.regra.length <= 120);
   });
   return { falhas, nomes };
@@ -1366,6 +1598,27 @@ if (!RAPIDO) {
     ['texto: o nome volta a vir com a classe, "Nome (Classe)"', '  return nome || titulo || String(id);', '  return nome ? (titulo ? `${nome} (${titulo})` : nome) : titulo || String(id);', 'texto.js'],
     ['elenco: o retrato não leva o nome', '        ...(h.nome ? { nome: h.nome } : {}), ', '        '],
     ['v4: quem foi à cova volta a "trabalhar na rota" no mesmo minuto', "    else if (l.tipo === 'heroi_trabalha' && M.cova && M.cova.includes(l.heroi)) continue;\n", ''],
+    // rodada 6: as nossas ações (direção de 01/12/2026, 21h20), cada defesa com o seu defeito
+    ['ações: código aceita texto livre', "if (typeof v !== 'string' || !CODIGO_ACAO.test(v) || NOME_INTERNO(v)) return undefined;", "if (typeof v !== 'string') return undefined;", 'acoes.js'],
+    ['ações: campo que o tipo não tem é aceito', "if (!Object.prototype.hasOwnProperty.call(specs, k)) return { ok: false, motivo: MOTIVOS_ACAO.campo", "if (false) return { ok: false, motivo: MOTIVOS_ACAO.campo", 'acoes.js'],
+    ['ações: número em texto aceito', "if (typeof v !== 'number' || !Number.isFinite(v)) return { erro: 'numero' };", "if (!Number.isFinite(+v)) return { erro: 'numero' }; v = +v;", 'acoes.js'],
+    ['ações: quem com nome aceito', "if (quem && !codigoDeAcao(quem)) { saida.absorvido = MOTIVOS_ACAO.quem; return saida; }", ""],
+    ['ações: a ação cai na tradução do jogo', "if (ev && eAcao(tipo, ev)) {", "if (false && ev && eAcao(tipo, ev)) {"],
+    ['ações: sem teto de rajada', "return M.n >= PORTA.ACOES_MINUTO || (M.tipos[tipo] || 0) >= PORTA.ACAO_TIPO_MINUTO;", "return false;"],
+    ['ações: a recusa muda o estado (o relógio anda antes da porta)', "      acao = v.campos;\n    }\n    // ---- o envelope vale", "      acao = v.campos;\n    }\n    p.agora = Math.max(p.agora, emBruto);\n    // ---- o envelope vale"],
+    ['ações: júri aprovado não derruba', "agendar(p, { causa: seq, heroi: null, juri: true, rota }, em, out);", ""],
+    ['ações: júri derruba de dentro para fora', "return de.sort((a, b) => a.tier - b.tier ||", "return de.sort((a, b) => b.tier - a.tier ||"],
+    ['ações: júri derruba o Núcleo', "const de = p.torres.filter((t) => !t.caida && t.rota >= 0 && (rota == null || t.rota === rota));", "const de = p.torres.filter((t) => !t.caida && (rota == null || t.rota === rota || t.rota < 0));"],
+    ['ações: júri sem resultado aprova com voto abaixo de 9', "mediana(notas) >= NOTA_MINIMA && Math.min(...notas) >= VOTO_MINIMO", "mediana(notas) >= NOTA_MINIMA", 'acoes.js'],
+    ['ações: a volta não tira a equipe de campo', "if (i >= 0) { l.convocadaEm = A.campo[i].causa; A.campo.splice(i, 1); }", "if (i >= 0) { l.convocadaEm = A.campo[i].causa; }"],
+    ['ações: a energia vaza a fração na pública', "if (tipo === 'energia' && p.publica) {", "if (false) {"],
+    ['ações: o teste antigo vira ação', "if (tipo === 'teste') return (Object.prototype", "if (tipo === 'teste') return true || (Object.prototype", 'acoes.js'],
+    ['ações: toda ação é a primeira', "if (!A.vistos[tipo]) l.primeira = true;", "l.primeira = true;"],
+    ['ações: portão repetido vira lance', "if (tipo === 'portao' && A.portao === c.estado) return MOTIVOS_ACAO.portao;", ""],
+    ['ações: a frase não explica a primeira vez', "return explicar && l.primeira && EXPLICA[l.acao] ?", "return false ?", 'texto.js'],
+    ['ações: a frase põe o código no lugar do nome', "const Q = nome || QUEM_PADRAO[l.acao] || 'A direção';", "const Q = nome || l.quem || QUEM_PADRAO[l.acao] || 'A direção';", 'texto.js'],
+    ['ações: a frente da ação toma a rota de um projeto', "if (Object.prototype.hasOwnProperty.call(p.rotaDe, k)) return p.rotaDe[k];", "return rotaDoProjeto(p, k);"],
+    ['ações: o retrato ganha acoes sem ação', "...(p.acoes ? { acoes: retratoDasAcoes(p) } : {}),", "acoes: p.acoes ? retratoDasAcoes(p) : null,"],
     // por último: este suja Object.prototype de propósito (a limpeza depois de cada mutante o desfaz)
     ['porta: nome interno do JavaScript aceito como quem e projeto', "return NOME_INTERNO(s) ? undefined : s;", "return s;"],
   ];
@@ -1385,7 +1638,7 @@ if (!RAPIDO) {
     const t0 = Date.now(), protoAntes = new Set(Object.getOwnPropertyNames(Object.prototype)), objAntes = new Set(Object.getOwnPropertyNames(Object));
     const { falhas: f } = await bateria(mod, { silencioso: true, nSeq: 300, so: ['linha', 'push', 'Pull', 'CI', 'desfeito', 'frequentes', 'entrar', 'falha', 'pausa', 'itens', 'encontro', 'abuso', 'determinismo: a mesma', 'verdade', 'sem placar', 'torcida', 'onda chega', 'trabalho longo', 'quedas',
       'marco informado', 'torre com', 'lance com', 'cerco por', 'git', 'v3', 'ondas que', 'teto de falhas', 'determinismo (versão 3)',
-      'padrão', 'minuto do time', 'apelidos', 'etiqueta', 'elenco', 'nomes', 'demonstração: os mesmos', 'versão'] });
+      'padrão', 'minuto do time', 'apelidos', 'etiqueta', 'elenco', 'nomes', 'demonstração: os mesmos', 'versão', 'ações'] });
     // o mutante da porta suja Object.prototype de propósito: limpa antes do próximo
     for (const k of Object.getOwnPropertyNames(Object.prototype)) if (!protoAntes.has(k)) delete Object.prototype[k];
     for (const k of Object.getOwnPropertyNames(Object)) if (!objAntes.has(k)) delete Object[k];

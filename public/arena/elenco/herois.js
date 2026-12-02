@@ -16,6 +16,8 @@ import { buildCharacter } from '/avatars.js';
 import { ROTAS, FONTE, PRACA, COVAS } from '../planta.js';
 import { naRota, fracaoDe, classeDe, ROTA_IDX, semente } from './comum.js';
 import { lerAparencia, montarPessoa, montarAgente } from './pessoas.js';
+import { montarDirecao, ehDirecao } from './direcao.js';
+import { corDoReal } from './nomes.js';
 
 const VEL = 7.5, ESCALA = 1.42, BASE_F = 0.035;
 const LUZ_AGENTE = '#dff1ff'; // a luz do agente de IA no capuz (as equipes dele levam a cor da frente: efeitos.js)
@@ -42,6 +44,8 @@ export async function instalar(arena, pecas) {
     const agente = real ? real.tipo === 'agente' : !!h.agente;
     try {
       if (!agente && real?.aparencia) return await montarPessoa(lerAparencia(real.aparencia), h.id);
+      // a direção (o agente do elenco real cujo papel é "a direção"): a figura de luz quente, corpo próprio
+      if (agente && ehDirecao(real)) return await montarDirecao(h.id);
       if (agente) return await montarAgente(h.id, { luz: LUZ_AGENTE, tinta: C.cor });
     } catch (e) { console.warn(`herói ${h.id}: corpo próprio falhou (${e.message}); vai o da classe`); }
     return buildCharacter({ char: C.personagem || 'knight', outfit: C.cor, parts: { HelmetVisor: false } }, h.id, C.cor);
@@ -52,7 +56,7 @@ export async function instalar(arena, pecas) {
     c.root.traverse((o) => { if (o.isMesh) { o.castShadow = arena.pesado; o.receiveShadow = false; } });
     c.root.scale.setScalar(ESCALA);
     // anel no chão na cor da classe, com borda escura (lê sobre a terra clara da rota)
-    const anel = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.12, 32), new THREE.MeshBasicMaterial({ color: C.cor, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+    const anel = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.12, 32), new THREE.MeshBasicMaterial({ color: corDoHeroi(h), transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
     const borda = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.24, 32), new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.7, depthWrite: false }));
     for (const a of [anel, borda]) { a.rotation.x = -Math.PI / 2; a.position.y = 0.09; a.renderOrder = 2; c.root.add(a); }
     // faixa de nível, lida sem ler a barra: 1 a 4 nenhum aro a mais; 5 a 9 um aro de prata; 10 ou mais, dois de ouro
@@ -74,7 +78,7 @@ export async function instalar(arena, pecas) {
   async function novoHeroi(r, entrou) {
     const H = { id: r.id, classe: r.classe, nivel: r.nivel, agente: r.agente, estado: r.estado, rota: ROTA_IDX[r.rota] ?? 1, on: null, f: 0, x: FONTE.nos[0] + (rnd() - 0.5) * 3, z: FONTE.nos[1] + (rnd() - 0.5) * 3, rumo: Math.PI * 0.75, vida: 1, alfa: entrou ? 0 : 1, anim: '', golpeAte: 0, onde: null, lat: (rnd() < 0.5 ? -1 : 1) * (2.6 + rnd() * 0.8) /* ao lado da onda, não dentro dela */, corpo: null, el: placa(r), carregando: true, real: arena.nossa?.herois?.[r.id] || null };
     herois.set(r.id, H);
-    try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); H.identidade = H.corpo.identidade || null; H.el.classList.toggle('ia', !!H.corpo.agenteIA); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
+    try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); H.identidade = H.corpo.identidade || null; H.el.classList.toggle('ia', !!H.corpo.agenteIA); H.el.classList.toggle('direcao', !!H.corpo.direcao); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
     H.carregando = false;
     if (!entrou) { H.covaDesde = -1e9; /* pulo (?t=): já está onde a partida o pôs, sem a fila de chegada */ const alvo = alvoDe(H); const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo; if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; } }
     return H;
@@ -95,6 +99,8 @@ export async function instalar(arena, pecas) {
   function alvoDe(H) {
     const ret = arena.retrato();
     const gu = ret?.guardiao?.find((x) => x && x.herois.includes(H.id));
+    // a direção não sai da arena nem senta na rota: sem ação, fica ao lado do líder na base
+    if (direcaoE(H.id) && (H.estado === 'fora' || H.estado === 'descansa')) return aoLadoDoLider(H);
     if (H.estado === 'fora') return { tipo: 'ponto', x: FONTE.nos[0], z: FONTE.nos[1], some: true };
     // rodada 2: os heróis chegam à cova um a um (1,6 s entre um e outro, na ordem da partida)
     if (gu && H.estado === 'trabalha') { H.covaDesde ??= arena.relogio.tela; if (arena.relogio.tela - H.covaDesde < Math.max(0, gu.herois.indexOf(H.id)) * 1.6) return { tipo: 'aqui' }; }
@@ -114,6 +120,24 @@ export async function instalar(arena, pecas) {
     if (fc > 0 && fc > nossa) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, fc - 5 / comp) };
     if (nossa > 0) return { tipo: 'rota', r: H.rota, f: Math.max(0.06, nossa - 3.2 / comp) };
     return { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / comp };
+  }
+
+  // a cor do herói (anel, placa, marca de longe): a da classe; a da direção é a luz quente dela
+  const corDoHeroi = (H) => corDoReal(arena.nossa?.herois?.[H.id]) || classeDe(H.classe).cor;
+  // ---------- a direção (rodada 4): fica ao lado do líder na base e anda até onde a ação dela acontece ----------
+  const direcaoE = (id) => ehDirecao(arena.nossa?.herois?.[id]);
+  /** O líder: a pessoa do elenco real cujo papel diz "líder" (senão, a primeira pessoa do elenco). */
+  function lider() {
+    const hs = Object.entries(arena.nossa?.herois || {}).filter(([, h]) => h?.tipo === 'pessoa');
+    return (hs.find(([, h]) => /l[ií]der/i.test(String(h.papel || ''))) || hs[0] || [null])[0];
+  }
+  function aoLadoDoLider(H) {
+    const L = herois.get(lider());
+    const naBase = (x, z) => Math.hypot(x - FONTE.nos[0], z - FONTE.nos[1]) < 30 || Math.hypot(x - PRACA.nos[0], z - PRACA.nos[1]) < 14;
+    // o líder na base (na fonte ou na praça): a direção 2,6 à direita dele, um pouco à frente (do lado da câmera)
+    if (L && L.y != null && L.estado !== 'fora' && L.on == null && naBase(L.x, L.z)) return { tipo: 'ponto', x: L.x + 2.6, z: L.z + 0.9, perto: L };
+    // o líder longe da base ou fora da arena: a direção espera no lugar dela, na praça, ao lado do lugar dele
+    return { tipo: 'ponto', x: PRACA.nos[0] + 1.4, z: PRACA.nos[1] + 2.2, perto: L && L.y != null && L.estado !== 'fora' ? L : null };
   }
 
   function andar(H, alvo, dt) {
@@ -170,7 +194,7 @@ export async function instalar(arena, pecas) {
   async function sincronizar(ret, imediato) {
     for (const r of ret?.herois || []) {
       let H = herois.get(r.id);
-      if (!H && r.estado !== 'fora') H = await novoHeroi(r, !imediato);
+      if (!H && (r.estado !== 'fora' || direcaoE(r.id))) H = await novoHeroi(r, !imediato);
       if (!H) continue;
       H.estado = r.estado; H.nivel = r.nivel; H.rota = ROTA_IDX[r.rota] ?? H.rota; H.agente = r.agente; H.aura = r.aura; H.invocacoes = r.invocacoes;
       if (r.classe !== H.classe && imediato) H.classe = r.classe;
@@ -183,7 +207,7 @@ export async function instalar(arena, pecas) {
   const o3 = new THREE.Object3D(), cor = new THREE.Color();
   function atualizar(dt) {
     const ret = arena.retrato();
-    if (ret) for (const r of ret.herois) { const H = herois.get(r.id); if (H) { H.estado = r.estado; H.nivel = r.nivel; H.rota = ROTA_IDX[r.rota] ?? H.rota; H.aura = r.aura; H.sequencia = r.sequencia; H.invocacoes = r.invocacoes; } else if (r.estado !== 'fora' && !herois.has(r.id)) novoHeroi(r, true); }
+    if (ret) for (const r of ret.herois) { const H = herois.get(r.id); if (H) { H.estado = r.estado; H.nivel = r.nivel; H.rota = ROTA_IDX[r.rota] ?? H.rota; H.aura = r.aura; H.sequencia = r.sequencia; H.invocacoes = r.invocacoes; } else if ((r.estado !== 'fora' || direcaoE(r.id)) && !herois.has(r.id)) novoHeroi(r, true); }
     const cp = cam.position, W = innerWidth, Hh = innerHeight;
     let nm = 0;
     for (const H of herois.values()) {
@@ -202,6 +226,7 @@ export async function instalar(arena, pecas) {
       const mago = classeDe(H.classe).personagem === 'mage';
       let anim = 'Idle_A';
       if (!chegou) anim = 'Running_A';
+      else if (direcaoE(H.id) && (H.estado === 'descansa' || H.estado === 'fora')) { anim = 'Idle_A'; if (alvo.perto && Math.hypot(alvo.perto.x - H.x, alvo.perto.z - H.z) < 6) { const a = Math.atan2(alvo.perto.x - H.x, alvo.perto.z - H.z); H.rumo = Math.atan2(Math.sin(a) * 0.45, 0.55 + Math.cos(a) * 0.45); } else H.rumo = 0; /* de frente para quem assiste, virada para o líder */ }
       else if (H.estado === 'descansa') anim = H.onde === 'fonte' ? 'Sit_Floor_Idle' : 'Sit_Floor_Idle';
       else if (brigando || tGuard) anim = mago ? 'Throw' : 'Chop';
       else if (H.estado === 'reuniao') anim = 'Idle_B';
@@ -226,7 +251,7 @@ export async function instalar(arena, pecas) {
         const deperto = dist < 190;
         c.root.visible = deperto;
         if (deperto) c.update(dt);
-        else if (nm < 16) { o3.position.set(H.x, y + 2.2, H.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar(1.6); o3.updateMatrix(); marcas.setMatrixAt(nm, o3.matrix); marcas.setColorAt(nm, cor.set(classeDe(H.classe).cor)); nm++; }
+        else if (nm < 16) { o3.position.set(H.x, y + 2.2, H.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar(1.6); o3.updateMatrix(); marcas.setMatrixAt(nm, o3.matrix); marcas.setColorAt(nm, cor.set(corDoHeroi(H))); nm++; }
         // a placa: título, nível e barra, acima da cabeça
         v.set(H.x, y + 3.55 * (ESCALA / 1.42) + 0.4, H.z).project(cam);
         const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && H.alfa > 0.1;
@@ -234,7 +259,7 @@ export async function instalar(arena, pecas) {
         if (vis) {
           const C = classeDe(H.classe);
           H.el.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * Hh).toFixed(1)}px) translate(-50%, -100%)`;
-          H.el.style.setProperty('--cor', C.cor);
+          H.el.style.setProperty('--cor', corDoHeroi(H));
           H.el.style.opacity = H.alfa.toFixed(2);
           const nv = H.el.firstChild, nome = nv.nextSibling, bar = nome.nextSibling.firstChild;
           if (nv.textContent !== String(H.nivel)) nv.textContent = H.nivel;

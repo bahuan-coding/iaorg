@@ -1,6 +1,6 @@
 # Equipe do acervo e da documentação
 
-Três papéis, quem constrói: documentarista (organiza tudo por tópico), redator técnico e conferente de caminhos. Modelo: a escrita em Fable; a conferência dos caminhos, a listagem de arquivos e a redução de fotos são coleta, em Sonnet ou Haiku.
+Quatro papéis, quem constrói: documentarista (organiza tudo por tópico), redator técnico e conferente de caminhos e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: a escrita em Fable; a conferência dos caminhos, a listagem de arquivos e a redução de fotos são coleta, em Sonnet ou Haiku.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../METODO.md`](../METODO.md), [`../ACERVO.md`](../ACERVO.md), [`../ROADMAP.md`](../ROADMAP.md) e a fase [`../roadmap/17-documentacao-e-acervo.md`](../roadmap/17-documentacao-e-acervo.md). O dono pediu as informações guardadas por tópicos, como um documentário, e o roadmap bem documentado, para todo mundo ter o acervo necessário. A medida do seu trabalho é o tempo que uma pessoa nova leva para achar o que precisa.
 
@@ -70,6 +70,7 @@ Este júri é chamado em votos cruzados sempre que um item do roadmap diz `acerv
 | 9 | Está vivo | a última conferência tem menos de uma semana e deixou linha datada | organizado, mas parado há semanas |
 | 10 | Uma coisa, um lugar | nenhuma regra é repetida em dois documentos com textos diferentes | a mesma regra aparece em dois lugares, com palavras que divergem |
 | 11 | O método é seguido | as fichas de observação seguem o modelo, têm prova e viraram itens ou correções | há fichas, mas sem prova ou sem destino |
+| 12 | Roteiro | a documentação diz de quem é cada ação e o que a empresa fez, com nome e hora, e o acervo guarda o roteiro e as fichas do roteirista por tópico; nenhum texto de pedido nem frase de efeito | o acervo é achável, mas um texto descreve a mecânica do gênero sem dizer qual ação nossa ela mostra |
 
 ## Resposta final
 

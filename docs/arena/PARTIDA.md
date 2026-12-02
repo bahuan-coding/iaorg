@@ -3,6 +3,46 @@
 
 Versão das regras: **3**, a padrão desde 01/12/2026. Toda gravação leva a versão com que foi feita e toca com ela: as gravações da versão 1 e da 2 seguem tocando como foram feitas, byte a byte. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.
 
+## As nossas ações (direção do dono, 01/12/2026, 21h20)
+
+As mecânicas da Arena são as nossas ações, não as do jogo: o mapa de três rotas é o palco. Cada ação real da empresa entra como um envelope do tipo dela e sai como um lance `acao`, com `acao` igual ao tipo, os campos conferidos, `quem` (código opaco) e `causa` (o `seq`). Valem em todas as versões das regras. Só números, opções de lista e códigos opacos (até 32 letras, algarismos, hífen ou sublinhado; sem espaço, ponto ou arroba): texto de mensagem, de pedido ou de cliente nunca entra.
+
+| Regra | Item |
+|---|---|
+| Toda ação válida vira um lance `acao`, com `acao` igual ao tipo, os campos conferidos, `quem`, `causa` e, com frente, a `rota` (só o lugar no palco: nunca muda a rota de um projeto); nada vira onda, tropa ou herói. | acao-lance |
+| Só número (aparado à faixa), opção da lista, sim ou não e código opaco; texto livre, campo que o tipo não tem ou `quem` que não é código recusam o envelope inteiro antes de o relógio andar. | acao-porta |
+| O teto de lances por minuto não corta ação (elas são a história); a porta recusa só a rajada absurda: mais de 120 ações num minuto, ou mais de 40 do mesmo tipo. | acao-teto |
+| A primeira ação de cada tipo na partida leva `primeira: true`, e a frase dela ganha a linha que explica o que a empresa está fazendo. | acao-primeira |
+| Júri que fecha aprovado é marco: cai a torre de fora ainda de pé na rota da frente, nunca a do Núcleo, e ela conta nas torres do objetivo; sem resultado, ele sai das notas. | acao-juri |
+| A convocação põe a equipe em campo na frente dela e a volta a tira; o retrato mostra as equipes em campo, por frente. | acao-equipes |
+| A energia (janela, semana, ritmo, conta) e a troca de conta ficam no retrato, para a ampulheta e os cristais; na versão pública, janela e semana vão em faixas. | acao-energia |
+| O portão começa fechado; a ação `portao` muda o estado; repetir o estado que ele já tem não vira lance. | acao-portao |
+| `teste` com `passou` ou `falhou` é a bateria (ação); `teste { ok }` segue sendo o trabalho do herói, com tropas; `incidente` segue com o Guardião. | acao-antigos |
+| Gravação sem ação toca como antes, byte a byte: a demonstração e as gravações antigas dão os mesmos lances, e o retrato só ganha `acoes` quando houve alguma. | acao-compat |
+
+Todo tipo aceita também `id` (código), `frente` (código), `deduzido` (sim ou não). O número fora da faixa é aparado a ela; o campo que não vem fica fora do lance (ou leva o padrão, onde a tabela diz).
+
+| Tipo (`ev.tipo`) | A ação real | Campos | Tem de vir | Padrão | O que muda no estado |
+|---|---|---|---|---|---|
+| `ordem` | a ordem do dono (mensagem dele, muitas vezes por voz, do celular): só a assinatura | `intencao` (`criar`, `consertar`, `melhorar`, `explorar`, `planejar`, `revisar`, `ensinar`, `lancar`, `conversar`, `simples`); `forca` (0 a 1); `tamanho` (`curta`, `media`, `longa`); `canal` (`voz`, `texto`); `aparelho` (`celular`, `computador`) | - | - | só o lance |
+| `reacao` | a reação do dono a uma entrega | `veredito` (`aprova`, `reprova`, `pede_mais`, `neutra`); `forca` (0 a 1); `alvo` (código) | `veredito` | - | só o lance |
+| `plano` | o plano da direção: os passos da sessão | `fase` (`abre`, `passo`, `fecha`); `passos` (inteiro, 1 a 99); `passo` (inteiro, 1 a 99) | - | `fase`: `abre` | o plano aberto e o passo aceso |
+| `convocacao` | a convocação de uma equipe de agentes especialistas | `equipe` (código); `papeis` (inteiro, 1 a 12); `modelo` (`fable`, `opus`, `sonnet`, `haiku`, `outro`); `oficio` (`codigo`, `roteiro`, `documento`, `fotos`, `medida`, `som`, `dados`, `outro`) | `equipe` | - | a equipe entra em campo, na frente dela |
+| `equipe_volta` | a equipe termina e volta: entregou ou caiu, com a nota do pré-voto | `equipe` (código); `resultado` (`entregou`, `caiu`, `parcial`); `nota` (0 a 10); `oficio` (`codigo`, `roteiro`, `documento`, `fotos`, `medida`, `som`, `dados`, `outro`) | `equipe`; `resultado` | - | a equipe sai de campo |
+| `juri` | o júri: o voto traz `nota`; o fecho traz `resultado` ou `notas` (a mediana e o resultado saem delas) | `fase` (`voto`, `fecha`); `equipe` (código); `juiz` (inteiro, 1 a 9); `nota` (0 a 10); `notas` (até 9 notas, 0 a 10); `mediana` (0 a 10); `resultado` (`aprovado`, `refaz`) | `fase` | - | aprovado é marco: cai a torre de fora ainda de pé na rota da frente |
+| `captura` | a captura de tela, uma por vez, em fila | `fase` (`fila`, `tira`, `pronta`); `fila` (inteiro, 0 a 99); `segundos` (0 a 3600) | - | `fase`: `tira` | só o lance |
+| `medida` | a medida de um quadro contra a referência | `metrica` (código); `valor` (-1000000000 a 1000000000); `referencia` (-1000000000 a 1000000000); `unidade` (`ms`, `s`, `fps`, `px`, `pct`, `nota`, `db`, `kb`, `mb`, `n`); `ok` (sim ou não) | `valor` | - | só o lance |
+| `teste` | uma bateria de testes: quantos passam e quantos falham | `bateria` (código); `passou` (inteiro, 0 a 1000000); `falhou` (inteiro, 0 a 1000000) | um de `passou`, `falhou` | - | só o lance |
+| `envio_git` | o envio ao git, aos dois remotos | `remotos` (inteiro, 1 a 9); `commits` (inteiro, 0 a 10000); `ok` (sim ou não) | - | `ok`: sim | só o lance |
+| `energia` | a energia: a janela de 5 horas, a cota da semana e o ritmo | `janela` (0 a 1); `semanal` (0 a 1); `ritmo` (`solta`, `segura`); `conta` (código) | um de `janela`, `semanal`, `ritmo`, `conta` | - | a ampulheta (janela, semana, ritmo) e o cristal da conta |
+| `troca_de_conta` | a troca de conta quando a cota de uma acaba | `de` (código); `para` (código); `motivo` (`cota_semanal`, `janela`, `modelo`, `outro`) | `para` | - | a conta atual e os cristais das contas vistas |
+| `entrega` | a entrega ao dono: o arquivo que ele recebe para ver | `formato` (`video`, `imagem`, `documento`, `pagina`, `arquivo`, `audio`); `segundos` (0 a 36000) | - | - | só o lance |
+| `recado` | o recado entre frentes (o chat geral ordena a fila) | `de` (código); `para` (código); `natureza` (`ordem`, `status`, `pedido`, `aviso`, `resposta`) | - | - | só o lance |
+| `portao` | o portão do site: fechado até o dono abrir | `estado` (`fechado`, `aberto`, `interno`) | `estado` | - | o estado do portão (fechado no começo) |
+| `interacao_negocio` | a interação de negócio (cliente, fornecedor, operadora): só o tipo e a fase, nunca o conteúdo | `lado` (`cliente`, `fornecedor`, `operadora`, `parceiro`, `outro`); `fase` (`chega`, `na_equipe`, `resposta`, `aprovada`, `enviada`, `recusada`); `equipe` (código) | `lado`; `fase` | - | só o lance |
+
+Campos que o motor acrescenta ao lance: `rota` (com frente ou projeto), `primeira` (a primeira vez do tipo), `convocadaEm` ou `semConvocacao` (na volta da equipe), `mediana`, `resultado` e `calculado` (no fecho do júri sem eles), `marco` e `semTorre` (no júri aprovado). Recusas da porta das ações: `ação: campo que o tipo não tem`, `ação: texto livre ou opção fora da lista`, `ação: número inválido`, `ação: valor inválido`, `ação: campo obrigatório ausente`, `ação: rajada de ações`, `ação: quem não é código`, `ação: portão sem mudança`.
+
 ## A tabela da direção, linha a linha
 
 | Linha | No trabalho | Na partida | A regra | Exemplo | Item |
@@ -187,12 +227,15 @@ Envelopes recusados em todas as versões (a porta): `quem inválido`, `projeto i
 | tipo de evento desconhecido | sem tradução boa, não vira nada (e nunca quebra) |
 | texto do pedido, arquivos, saídas de comando, nomes de projeto | nunca entram na partida |
 | na versão 4: presença num minuto que já tem 6 lances, ou desfeita no mesmo minuto | o retrato mostra o herói; os lances de jogo nunca são cortados |
+| ação com texto livre, campo que o tipo não tem, número que não é número, opção fora da lista ou `quem` que não é código | a porta recusa o envelope inteiro, antes de o relógio andar |
+| ação acima de 120 no minuto, ou de 40 do mesmo tipo | rajada absurda; abaixo disso, nenhuma ação é cortada |
+| `portao` com o estado que o portão já tem | nada mudou |
 
 ## Os lances
 
 Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (`heroi_descansa`, `heroi_sai`, `sequencia`, `pressao`, `onda_sai`, `onda_chega`, `torre_cai`, `nucleo_cai`, `partida_fim`, `onda_cruza`, `item`) levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`. Na versão 4, o lance que junta vários heróis leva `heroi` (o primeiro), `herois` (todos), `n` e `causas`.
 
-`heroi_entra`, `heroi_sai`, `heroi_descansa`, `heroi_trabalha`, `reuniao`, `classe`, `nivel`, `item`, `onda_sai`, `onda_cruza`, `onda_chega`, `onda_recua`, `cerco`, `trabalho_longo`, `adversarias_surgem`, `adversarias_abatidas`, `pressao`, `habilidade`, `suprema`, `invocacao`, `sequencia`, `torre_dano`, `torre_cai`, `nucleo_cai`, `partida_fim`, `guardiao_surge`, `guardiao_vencido`, `mensageiro`, `mana`, `pausa`, `dia`, `noite`, `gesto`, `aplauso`, `marca`, `chamado`.
+`heroi_entra`, `heroi_sai`, `heroi_descansa`, `heroi_trabalha`, `reuniao`, `classe`, `nivel`, `item`, `onda_sai`, `onda_cruza`, `onda_chega`, `onda_recua`, `cerco`, `trabalho_longo`, `adversarias_surgem`, `adversarias_abatidas`, `pressao`, `habilidade`, `suprema`, `invocacao`, `sequencia`, `torre_dano`, `torre_cai`, `nucleo_cai`, `partida_fim`, `guardiao_surge`, `guardiao_vencido`, `mensageiro`, `mana`, `pausa`, `dia`, `noite`, `gesto`, `aplauso`, `marca`, `chamado`, `acao`.
 
 ## Densidade e ritmo (gerado pela simulação, semente fixa)
 

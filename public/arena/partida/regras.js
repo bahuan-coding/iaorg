@@ -163,6 +163,8 @@ export const LANCES = [
   'torre_dano', 'torre_cai', 'nucleo_cai', 'partida_fim',
   'guardiao_surge', 'guardiao_vencido', 'mensageiro', 'mana', 'pausa', 'dia', 'noite',
   'gesto', 'aplauso', 'marca', 'chamado',
+  // as nossas ações (direção de 01/12/2026, 21h20): um lance só, com o campo `acao` igual ao tipo do envelope
+  'acao',
 ];
 /** Lances que nascem da passagem do tempo depois de um fato (a causa é o fato que abriu a contagem). */
 export const LANCES_DE_TEMPO = ['heroi_descansa', 'heroi_sai', 'sequencia', 'pressao', 'onda_sai', 'onda_chega', 'torre_cai', 'nucleo_cai', 'partida_fim', 'onda_cruza', 'item'];
@@ -402,9 +404,43 @@ export const NAO_VIRA = [
   ['tipo de evento desconhecido', 'sem tradução boa, não vira nada (e nunca quebra)'],
   ['texto do pedido, arquivos, saídas de comando, nomes de projeto', 'nunca entram na partida'],
   ['na versão 4: presença num minuto que já tem 6 lances, ou desfeita no mesmo minuto', 'o retrato mostra o herói; os lances de jogo nunca são cortados'],
+  ['ação com texto livre, campo que o tipo não tem, número que não é número, opção fora da lista ou `quem` que não é código', 'a porta recusa o envelope inteiro, antes de o relógio andar'],
+  ['ação acima de 120 no minuto, ou de 40 do mesmo tipo', 'rajada absurda; abaixo disso, nenhuma ação é cortada'],
+  ['`portao` com o estado que o portão já tem', 'nada mudou'],
 ];
 
 import { ARQUETIPOS } from '../../arquetipos.js';
+import { ACOES, CAMPOS_COMUNS, MOTIVOS_ACAO } from './acoes.js';
+
+/**
+ * As nossas ações (direção do dono, 01/12/2026, 21h20: as mecânicas da Arena são as nossas ações, não as do jogo).
+ * Valem em todas as versões das regras: uma ação é fato da empresa, e não regra do jogo. O contrato de cada tipo
+ * (campos, faixas, listas) está em ./acoes.js e vira a tabela do documento; estas são as regras.
+ */
+export const ACOES_REGRAS = [
+  { id: 'acao-lance', regra: 'Toda ação válida vira um lance `acao`, com `acao` igual ao tipo, os campos conferidos, `quem`, `causa` e, com frente, a `rota` (só o lugar no palco: nunca muda a rota de um projeto); nada vira onda, tropa ou herói.', teste: 'ações: cada tipo' },
+  { id: 'acao-porta', regra: 'Só número (aparado à faixa), opção da lista, sim ou não e código opaco; texto livre, campo que o tipo não tem ou `quem` que não é código recusam o envelope inteiro antes de o relógio andar.', teste: 'ações: texto livre' },
+  { id: 'acao-teto', regra: 'O teto de lances por minuto não corta ação (elas são a história); a porta recusa só a rajada absurda: mais de 120 ações num minuto, ou mais de 40 do mesmo tipo.', teste: 'ações: rajada' },
+  { id: 'acao-primeira', regra: 'A primeira ação de cada tipo na partida leva `primeira: true`, e a frase dela ganha a linha que explica o que a empresa está fazendo.', teste: 'ações: frases' },
+  { id: 'acao-juri', regra: 'Júri que fecha aprovado é marco: cai a torre de fora ainda de pé na rota da frente, nunca a do Núcleo, e ela conta nas torres do objetivo; sem resultado, ele sai das notas.', teste: 'ações: júri' },
+  { id: 'acao-equipes', regra: 'A convocação põe a equipe em campo na frente dela e a volta a tira; o retrato mostra as equipes em campo, por frente.', teste: 'ações: equipes' },
+  { id: 'acao-energia', regra: 'A energia (janela, semana, ritmo, conta) e a troca de conta ficam no retrato, para a ampulheta e os cristais; na versão pública, janela e semana vão em faixas.', teste: 'ações: energia' },
+  { id: 'acao-portao', regra: 'O portão começa fechado; a ação `portao` muda o estado; repetir o estado que ele já tem não vira lance.', teste: 'ações: portão' },
+  { id: 'acao-antigos', regra: '`teste` com `passou` ou `falhou` é a bateria (ação); `teste { ok }` segue sendo o trabalho do herói, com tropas; `incidente` segue com o Guardião.', teste: 'ações: o teste antigo' },
+  { id: 'acao-compat', regra: 'Gravação sem ação toca como antes, byte a byte: a demonstração e as gravações antigas dão os mesmos lances, e o retrato só ganha `acoes` quando houve alguma.', teste: 'ações: compatibilidade' },
+];
+
+const LISTA = (l) => l.map((x) => `\`${x}\``).join(', ');
+const faixa = (a, b) => `${String(a).replace('.', ',')} a ${String(b).replace('.', ',')}`;
+function descreverCampo(k, sp) {
+  if (sp.t === 'n') return `\`${k}\` (${faixa(sp.min, sp.max)})`;
+  if (sp.t === 'i') return `\`${k}\` (inteiro, ${faixa(sp.min, sp.max)})`;
+  if (sp.t === 'o') return `\`${k}\` (${LISTA(sp.lista)})`;
+  if (sp.t === 'c') return `\`${k}\` (código)`;
+  if (sp.t === 'b') return `\`${k}\` (sim ou não)`;
+  if (sp.t === 'ln') return `\`${k}\` (até ${sp.max} notas, ${faixa(sp.min, sp.maxv)})`;
+  return `\`${k}\``;
+}
 
 const esc = (s) => String(s).replace(/\|/g, '\\|');
 
@@ -414,6 +450,18 @@ export function documento() {
   L.push('<!-- gerado por public/arena/partida/regras.js (node scripts/simular-partida.mjs --documento); não edite à mão -->');
   L.push('# A partida: as regras que transformam o trabalho em jogo', '');
   L.push(`Versão das regras: **${VERSAO_REGRAS}**, a padrão desde 01/12/2026. Toda gravação leva a versão com que foi feita e toca com ela: as gravações da versão 1 e da 2 seguem tocando como foram feitas, byte a byte. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.`, '');
+  L.push('## As nossas ações (direção do dono, 01/12/2026, 21h20)', '');
+  L.push('As mecânicas da Arena são as nossas ações, não as do jogo: o mapa de três rotas é o palco. Cada ação real da empresa entra como um envelope do tipo dela e sai como um lance `acao`, com `acao` igual ao tipo, os campos conferidos, `quem` (código opaco) e `causa` (o `seq`). Valem em todas as versões das regras. Só números, opções de lista e códigos opacos (até 32 letras, algarismos, hífen ou sublinhado; sem espaço, ponto ou arroba): texto de mensagem, de pedido ou de cliente nunca entra.', '');
+  L.push('| Regra | Item |', '|---|---|');
+  for (const r of ACOES_REGRAS) L.push(`| ${esc(r.regra)} | ${r.id} |`);
+  L.push('', `Todo tipo aceita também ${Object.entries(CAMPOS_COMUNS).map(([k, sp]) => descreverCampo(k, sp)).join(', ')}. O número fora da faixa é aparado a ela; o campo que não vem fica fora do lance (ou leva o padrão, onde a tabela diz).`, '');
+  L.push('| Tipo (`ev.tipo`) | A ação real | Campos | Tem de vir | Padrão | O que muda no estado |', '|---|---|---|---|---|---|');
+  for (const [tipo, A] of Object.entries(ACOES)) {
+    const vem = [...(A.obrigatorio || []).map((k) => `\`${k}\``), ...(A.algum ? [`um de ${LISTA(A.algum)}`] : [])].join('; ') || '-';
+    const pad = A.padrao ? Object.entries(A.padrao).map(([k, v]) => `\`${k}\`: ${typeof v === 'boolean' ? (v ? 'sim' : 'não') : `\`${v}\``}`).join(', ') : '-';
+    L.push(`| \`${tipo}\` | ${esc(A.oQue)} | ${esc(Object.entries(A.campos).map(([k, sp]) => descreverCampo(k, sp)).join('; '))} | ${esc(vem)} | ${esc(pad)} | ${esc(A.estado || 'só o lance')} |`);
+  }
+  L.push('', 'Campos que o motor acrescenta ao lance: `rota` (com frente ou projeto), `primeira` (a primeira vez do tipo), `convocadaEm` ou `semConvocacao` (na volta da equipe), `mediana`, `resultado` e `calculado` (no fecho do júri sem eles), `marco` e `semTorre` (no júri aprovado). Recusas da porta das ações: ' + Object.values(MOTIVOS_ACAO).map((m) => `\`${m}\``).join(', ') + '.', '');
   L.push('## A tabela da direção, linha a linha', '');
   L.push('| Linha | No trabalho | Na partida | A regra | Exemplo | Item |', '|---|---|---|---|---|---|');
   for (const r of REGRAS.filter((x) => x.linha)) L.push(`| ${r.linha} | ${esc(r.trabalho)} | ${esc(r.partida)} | ${esc(r.regra)} | ${esc(r.exemplo)} | ${r.item} |`);

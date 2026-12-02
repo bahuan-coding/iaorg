@@ -1,6 +1,6 @@
 # Equipe do editor e dos mundos da comunidade
 
-Três papéis, quem constrói: artista técnico de vestes (paleta, vegetação, objetos, clima), engenheiro de validação e programador da ferramenta de edição. Modelo: Opus.
+Quatro papéis, quem constrói: artista técnico de vestes (paleta, vegetação, objetos, clima), engenheiro de validação e programador da ferramenta de edição e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a decisão 1: o jogo é um mapa só), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), [`mapa-voto.md`](mapa-voto.md) (a régua do mapa, que vale para toda veste), a fase [`../roadmap/20-editor-e-comunidade.md`](../roadmap/20-editor-e-comunidade.md) e o tópico "mapa" de [`../ACERVO.md`](../ACERVO.md). A comunidade veste a Arena; não a redesenha. Uma **veste** troca paleta, estandartes, vegetação, objetos e clima, sobre a mesma planta e as mesmas regras.
 
@@ -68,6 +68,7 @@ Votos cruzados: `testes` (`AR-EDIT-003`, `AR-EDIT-005`), `interface` (`AR-EDIT-0
 | 8 | Originalidade | nenhuma veste lembra obra existente, e a regra está explicada para quem chega | as nossas são originais, mas a regra para a comunidade é vaga |
 | 9 | A aceitação | uma veste de fora passa pelo mesmo validador e pelo mesmo voto que as nossas | há processo, mas com critério diferente para quem é de fora |
 | 10 | O documento | com `EDITOR.md` e o criador por comando, alguém começa uma veste sem perguntar | começa, depois de adivinhar um passo |
+| 11 | Roteiro | toda veste mantém legível a ação nossa em primeiro plano e o nome do personagem; o criador avisa quando uma veste esconde o nome, o fato ou a marca; nenhuma veste traz texto de pedido | a veste valida, mas esconde o nome ou a marca da empresa em algum plano |
 
 ## Resposta final
 

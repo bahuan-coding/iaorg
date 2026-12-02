@@ -1,6 +1,6 @@
 # Partida e sistemas: pedido da rodada 5
 
-Para a mesma equipe de [`partida.md`](partida.md) (três papéis, Opus). Leia antes o seu pré-voto da rodada 4 ([`../votos/partida-rodada-4.md`](../votos/partida-rodada-4.md)). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`. Rodada curta; ao fim dela a direção chama o júri.
+Para a mesma equipe de [`partida.md`](partida.md) (quatro papéis, com o roteirista, Opus). Leia antes o seu pré-voto da rodada 4 ([`../votos/partida-rodada-4.md`](../votos/partida-rodada-4.md)). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`. Rodada curta; ao fim dela a direção chama o júri.
 
 ## A direção decidiu (01/12/2026, 16h55): a versão 3 das regras vira a padrão
 

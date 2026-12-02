@@ -1,6 +1,6 @@
 # Equipe da interface e da interação
 
-Três papéis, quem constrói: desenhista de interface de jogo, programador de interface (HTML, CSS e JavaScript sem framework) e desenhista de movimento de interface. Modelo: Opus.
+Quatro papéis, quem constrói: desenhista de interface de jogo, programador de interface (HTML, CSS e JavaScript sem framework) e desenhista de movimento de interface e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (as seções "Decisões" e "O que dá para fazer, além de conversar"), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), as fases [`../roadmap/08-interface-de-espectador.md`](../roadmap/08-interface-de-espectador.md) e [`../roadmap/09-interacao.md`](../roadmap/09-interacao.md), e o tópico "interface" de [`../ACERVO.md`](../ACERVO.md). A interação anterior foi reprovada por ser "só conversa e etiquetas". Quem julga tem quase 12 mil horas na tela de espectador do gênero: a barra do topo, o minimapa, o registro e o painel do herói têm que estar onde a mão dele procura.
 
@@ -72,6 +72,7 @@ Votos cruzados: `privacidade` (`AR-HUD-006`, `AR-HUD-024`, `AR-INTR-002`, `AR-IN
 | 10 | Quem nunca jogou | depois de vinte segundos, a pessoa explica rotas, ondas e torres | a explicação existe, mas a pessoa ainda não entende o que vê |
 | 11 | Acabamento | tipos, ícones, espaços e movimento formam um sistema; contraste AA; nada desalinhado | correto, mas sem sistema: tamanhos e espaços variam sem motivo |
 | 12 | Segurança e limpeza | nenhum texto de fora sem escapar; console limpo; sem a pasta, o mapa segue; nenhuma chamada a terceiros | um aviso no console, ou um dado de evento escrito direto na página |
+| 13 | Roteiro | o texto da tela vem atrás da imagem, o nome vem primeiro e cada painel diz de quem é a ação e qual; quem assiste acha a ordem do dono, o plano, a entrega e o júri sem ajuda; nenhum texto de pedido | a tela é clara, mas um painel mostra número do gênero sem a ação nossa, ou alguém precisa de explicação para achar a ordem do dono |
 
 ## Resposta final
 

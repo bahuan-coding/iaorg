@@ -2,7 +2,7 @@
 
 Esta é uma das duas metades do head de **Privacidade e plataforma** da direção. A outra é a [`privacidade`](privacidade.md). O júri é o mesmo.
 
-Três papéis, quem constrói: engenheiro de publicação (montagem do site, funções e armazenamento na hospedagem), engenheiro de carga leve no navegador e engenheiro de operação (vigia, passo a passo e custos). Modelo: Opus.
+Quatro papéis, quem constrói: engenheiro de publicação (montagem do site, funções e armazenamento na hospedagem), engenheiro de carga leve no navegador e engenheiro de operação (vigia, passo a passo e custos) e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git. Não publique nada, não crie site e não mude nenhuma configuração na hospedagem:** a direção de jogo liga o repositório e publica. Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a decisão 6: nada vai a público antes de o dono ver e aprovar), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), as fases [`../roadmap/14-versao-publica.md`](../roadmap/14-versao-publica.md) e [`../roadmap/15-plataforma-custos-operacao.md`](../roadmap/15-plataforma-custos-operacao.md), [`../../chegada/CUSTOS.md`](../../chegada/CUSTOS.md) e os tópicos "pública" e "custos" de [`../ACERVO.md`](../ACERVO.md). A primeira versão pública foi reprovada por ter sido publicada com pressa. O portão está fechado e continua fechado durante todo o seu trabalho.
 
@@ -74,6 +74,7 @@ Votos cruzados: `desempenho` (`AR-PUBL-006`, `AR-PUBL-022`, `AR-DESE-019`, `AR-D
 | 9 | Segurança da página | política de segurança de conteúdo ligada; nenhum recurso de fora; sem cookie | os cabeçalhos básicos estão; falta a política de conteúdo |
 | 10 | Passo a passo | quem nunca fez publica, volta atrás e fecha o portão só com `OPERACAO.md` | o documento existe, mas falta um passo que quem escreveu sabe de cor |
 | 11 | Prévia privada | o dono vê a pública inteira num endereço que ninguém mais abre e que nenhum buscador alcança | há prévia, mas protegida só por endereço difícil de adivinhar |
+| 12 | Roteiro | a página pública e a prévia mostram quem somos e o que fazemos antes do jogo, só com o que o dono autorizou; nome primeiro, nenhum texto de pedido, nenhum dado pessoal | a página funciona, mas a primeira tela fala do gênero e só depois da empresa |
 
 ## Resposta final
 

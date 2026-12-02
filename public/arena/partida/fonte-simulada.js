@@ -475,3 +475,75 @@ export function partidaDeDemonstracao({ inicioEm = Date.UTC(2026, 11, 9, 19, 0),
     envelopes: envelopar(niv),
   };
 }
+
+// ---------------- as nossas ações (direção de 01/12/2026, 21h20) ----------------
+/**
+ * Uma sessão simulada contada pelas nossas ações: o dono manda pelo celular, a direção planeja, convoca equipes,
+ * o júri vota, a captura espera a fila, a régua mede, os testes rodam, o envio vai aos dois remotos, a energia segura,
+ * o dono troca de conta, recebe a entrega e reage, o recado chega, a carta de negócio passa pelo portão. Todos os
+ * dezesseis tipos do contrato, com o trabalho de fundo (commits, push) no palco. Simulação marcada, versão 3, sem
+ * dado pessoal (os papéis no lugar dos nomes). Serve para o texto, para os testes e para o elenco ver os lances.
+ */
+export function partidaDeAcoes({ inicioEm = Date.UTC(2026, 11, 9, 23, 0), fuso = -180 } = {}) {
+  const DONO = 'h-dono', DIR = 'h-direcao';
+  const brutos = [];
+  const ev = (s, quem, projeto, e) => brutos.push([inicioEm + Math.round(s * SEG), quem, projeto, e]);
+  const acao = (s, quem, e) => ev(s, quem, null, e);
+  // 20:00 — o portão está fechado; o dono manda por voz, do celular
+  acao(5, DONO, { tipo: 'ordem', intencao: 'criar', forca: 0.8, tamanho: 'longa', canal: 'voz', aparelho: 'celular' });
+  acao(20, DIR, { tipo: 'plano', fase: 'abre', passos: 5, id: 'plano-1' });
+  acao(30, DIR, { tipo: 'energia', janela: 0.12, semanal: 0.4, ritmo: 'solta', conta: 'c1' });
+  // três equipes, uma por frente
+  acao(40, DIR, { tipo: 'convocacao', equipe: 'mapa', frente: 'f-mapa', papeis: 4, modelo: 'fable', oficio: 'fotos' });
+  acao(45, DIR, { tipo: 'convocacao', equipe: 'partida', frente: 'f-partida', papeis: 4, modelo: 'opus', oficio: 'codigo' });
+  acao(50, DIR, { tipo: 'convocacao', equipe: 'elenco', frente: 'f-elenco', papeis: 3, modelo: 'sonnet', oficio: 'roteiro' });
+  acao(60, DIR, { tipo: 'plano', fase: 'passo', passo: 1 });
+  // o trabalho de fundo: commits e push na frente da partida
+  ev(80, DIR, 'f-partida', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 's1' } });
+  ev(95, DIR, 'f-partida', { tipo: 'push' });
+  acao(120, DIR, { tipo: 'teste', bateria: 'partida', passou: 112, falhou: 0, frente: 'f-partida' });
+  // a captura espera a fila; a régua mede contra a referência
+  acao(150, DIR, { tipo: 'captura', fase: 'fila', fila: 2, frente: 'f-mapa' });
+  acao(170, DIR, { tipo: 'captura', fase: 'tira', fila: 1, segundos: 42, frente: 'f-mapa' });
+  acao(200, DIR, { tipo: 'medida', metrica: 'fps-celular', valor: 58, referencia: 60, unidade: 'fps', ok: true, frente: 'f-mapa' });
+  acao(230, DIR, { tipo: 'equipe_volta', equipe: 'partida', frente: 'f-partida', resultado: 'entregou', nota: 9.2, oficio: 'codigo' });
+  acao(240, DIR, { tipo: 'plano', fase: 'passo', passo: 2 });
+  // o júri da partida: quatro votos e o fecho aprovado (marco: cai a torre de fora da rota da frente)
+  acao(260, DIR, { tipo: 'juri', fase: 'voto', equipe: 'partida', juiz: 1, nota: 9.5, frente: 'f-partida' });
+  acao(265, DIR, { tipo: 'juri', fase: 'voto', equipe: 'partida', juiz: 2, nota: 9.6, frente: 'f-partida' });
+  acao(270, DIR, { tipo: 'juri', fase: 'voto', equipe: 'partida', juiz: 3, nota: 9.5, frente: 'f-partida' });
+  acao(275, DIR, { tipo: 'juri', fase: 'voto', equipe: 'partida', juiz: 4, nota: 9.7, frente: 'f-partida' });
+  acao(280, DIR, { tipo: 'juri', fase: 'fecha', equipe: 'partida', notas: [9.5, 9.6, 9.5, 9.7], frente: 'f-partida' });
+  // o envio aos dois remotos; a energia pede ritmo; a conta troca
+  acao(300, DIR, { tipo: 'envio_git', remotos: 2, commits: 1, ok: true });
+  acao(330, DIR, { tipo: 'energia', janela: 0.93, semanal: 0.97, ritmo: 'segura' });
+  acao(345, DONO, { tipo: 'troca_de_conta', de: 'c1', para: 'c2', motivo: 'cota_semanal' });
+  acao(350, DIR, { tipo: 'energia', janela: 0.02, semanal: 0.05, ritmo: 'solta' });
+  // o mapa volta, mas o júri pede refazer; a equipe volta à forja
+  acao(380, DIR, { tipo: 'equipe_volta', equipe: 'mapa', frente: 'f-mapa', resultado: 'entregou', nota: 9.0, oficio: 'fotos' });
+  acao(400, DIR, { tipo: 'juri', fase: 'fecha', equipe: 'mapa', notas: [9.1, 9.4, 8.8, 9.3], frente: 'f-mapa' });
+  acao(410, DIR, { tipo: 'convocacao', equipe: 'mapa', frente: 'f-mapa', papeis: 4, modelo: 'fable', oficio: 'fotos' });
+  // a entrega ao dono e a reação dele
+  acao(430, DIR, { tipo: 'entrega', formato: 'video', segundos: 40 });
+  acao(470, DONO, { tipo: 'reacao', veredito: 'pede_mais', forca: 0.7 });
+  acao(480, DONO, { tipo: 'ordem', intencao: 'melhorar', forca: 0.6, tamanho: 'media', canal: 'voz', aparelho: 'celular' });
+  // o recado do chat geral; a carta de negócio passa pelo portão e só sai com o OK do dono
+  acao(500, DIR, { tipo: 'recado', de: 'geral', para: 'partida', natureza: 'ordem' });
+  acao(520, DIR, { tipo: 'interacao_negocio', lado: 'fornecedor', fase: 'chega', equipe: 'operacao' });
+  acao(540, DIR, { tipo: 'interacao_negocio', lado: 'fornecedor', fase: 'resposta', equipe: 'operacao' });
+  acao(560, DONO, { tipo: 'interacao_negocio', lado: 'fornecedor', fase: 'aprovada' });
+  // o elenco volta; a direção fecha o plano; o dono abre o portão só para dentro
+  acao(600, DIR, { tipo: 'equipe_volta', equipe: 'elenco', frente: 'f-elenco', resultado: 'entregou', nota: 9.5, oficio: 'roteiro' });
+  acao(620, DIR, { tipo: 'plano', fase: 'fecha' });
+  acao(640, DONO, { tipo: 'portao', estado: 'interno' });
+  acao(660, DONO, { tipo: 'reacao', veredito: 'aprova', forca: 0.9 });
+  const herois = [
+    { quem: DONO, nome: 'O dono', tipo: 'pessoa', papel: 'o dono do produto', historico: {} },
+    { quem: DIR, nome: 'A direção', tipo: 'agente', papel: 'a direção', historico: { feat: 6, docs: 2 } },
+  ];
+  return {
+    formato: 'iaorg-arena-gravacao', regras: 3, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    config: { semente: 1, inicioEm, fuso, simulacao: true, versao: 3, acoes: true, projetos: ['f-partida', 'f-mapa', 'f-elenco'], herois, objetivo: { id: 'objetivo-das-acoes', marcos: 6 } },
+    envelopes: envelopar(brutos),
+  };
+}

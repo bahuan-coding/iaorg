@@ -1,6 +1,6 @@
 # Equipe da história e do narrador
 
-Três papéis, quem constrói: roteirista de jogos (a voz do narrador), redator de texto curto e revisor de português. Modelo: o vocabulário e o glossário, que são texto final para o público, em Fable; o código e o teste, em Opus.
+Quatro papéis, quem constrói: roteirista de jogos (a voz do narrador), redator de texto curto e revisor de português e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: o vocabulário e o glossário, que são texto final para o público, em Fable; o código e o teste, em Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a seção "A nossa história"), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (a lista de lances), a fase [`../roadmap/07-narrador-melhores-momentos-reprise.md`](../roadmap/07-narrador-melhores-momentos-reprise.md) (épico A) e o tópico "história" de [`../ACERVO.md`](../ACERVO.md). O narrador conta a partida ao vivo, na língua do jogo. Em público, sem nenhum texto estratégico: quem está de fora acompanha a epopeia; quem está dentro sabe o que cada marco significa.
 
@@ -67,6 +67,7 @@ Votos cruzados: `privacidade` (`AR-NARR-002`, `AR-NARR-006`), `interface` (`AR-N
 | 9 | Português | sem erro, com a concordância certa para qualquer nome e classe, sem emoji | um ou dois deslizes de concordância ou de pontuação |
 | 10 | Sem comparar pessoas | a narração celebra o lance e o time; nenhuma frase ordena pessoas | não há ranking, mas alguma frase destaca "quem mais" fez algo |
 | 11 | Teste | todo lance tem frase; lance novo sem frase faz o teste falhar; os termos proibidos são barrados | o teste cobre os lances de hoje, mas não pegaria um lance novo |
+| 12 | Roteiro | a voz diz de quem é a ação, o que a empresa faz e por quê, com o nome primeiro e a ação nossa antes da mecânica do gênero; todo lance tem fato real e hora; nenhuma frase de efeito, nenhum texto de pedido | a voz é seca e verdadeira, mas um lance fala só da mecânica do gênero, ou usa rótulo no lugar do nome |
 
 ## Resposta final
 

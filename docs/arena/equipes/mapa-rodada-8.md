@@ -1,6 +1,6 @@
 # Mapa e motor: pedido da rodada 8
 
-Para a mesma equipe de [`mapa.md`](mapa.md) (quatro papéis, Opus). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `mapa.md`. Não toque em `public/arena/partida/`.
+Para a mesma equipe de [`mapa.md`](mapa.md) (cinco papéis, com o roteirista, Opus). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `mapa.md`. Não toque em `public/arena/partida/`.
 
 ## O que aconteceu
 

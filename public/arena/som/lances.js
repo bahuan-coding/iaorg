@@ -136,6 +136,110 @@ export const SONS = {
   marca: { prioridade: 1, intervalo: 0.15, som: () => [{ inst: 'ping', t: 0, midi: 93, dur: 0.3, vel: 0.4 }, { inst: 'ping', t: 0.08, midi: 100, dur: 0.3, vel: 0.3 }] },
   chamado: { prioridade: 1, intervalo: 0.6, modo: NOS, som: () => [0, 4, 0, 4].map((g, i) => n('trompa', i * 0.18, g, 0, 0.16, 0.55)) },
   partida_fim: { prioridade: 2, porque: 'a vitória e a trégua são deixas da música (três compassos), não um efeito' },
+
+  // ---- as nossas ações (direção de 01/12/2026, 21h20): um lance só, `acao`, com o motivo do tipo (ACOES_SOM)
+  acao: { despacho: (l) => (l && typeof l.acao === 'string' && Object.prototype.hasOwnProperty.call(ACOES_SOM, l.acao) ? ACOES_SOM[l.acao] : null) },
+};
+
+/**
+ * Os motivos das nossas ações. Cada tipo tem um desenho e um timbre que são dele, e a força do fato muda a força
+ * do som. Quem manda e quem julga (a ordem, a reação, o fecho do júri, a entrega, o portão que abre) são raros e
+ * passam por cima da música; o trabalho miúdo (a captura, a medida, o passo do plano, o recado) quase não se ouve.
+ * `prioridade` pode depender do lance. Uma lista vazia é mudo de propósito (a captura na fila: a tela já mostra).
+ */
+const forca = (l, a = 0.6) => Math.max(0, Math.min(1, Number.isFinite(+l.forca) ? +l.forca : a));
+export const ACOES_SOM = {
+  // a ordem do dono: a voz desce sobre a praça (a quinta que cai, Lá a Ré, nas trompas graves; com voz, o coro)
+  ordem: { prioridade: 2, intervalo: 1, abaixa: 1.6, modo: NOS, som: (l) => {
+    const k = 0.75 + 0.35 * forca(l), s = [n('trompaBaixa', 0, 4, -1, 0.35, 0.5 * k), n('trompaBaixa', 0.38, 0, -1, 1.1, 0.55 * k), n('gongo', 0.38, 0, -2, 2.2, 0.28 * k)];
+    if (l.canal === 'voz') s.push(n('coroO', 0, 4, -1, 1.5, 0.42 * k), n('coroO', 0.38, 0, -1, 1.2, 0.4 * k));
+    if (l.tamanho === 'longa') s.push(n('trompaBaixa', 0.9, 2, -1, 0.7, 0.4 * k));
+    return s;
+  } },
+  // a reação do dono: aprova, o sol abre (o arpejo claro sobe até a oitava, em maior); reprova, o chão treme e
+  // volta para a forja (baque grave e a segunda menor); pede mais, a pergunta que não fecha (sobe e fica no ar)
+  reacao: { prioridade: (l) => (l.veredito === 'aprova' || l.veredito === 'reprova' ? 2 : 1), intervalo: 1, abaixa: 1.4, som: (l) => {
+    const k = 0.75 + 0.35 * forca(l);
+    if (l.veredito === 'aprova') return [...[0, 2, 4, 7].map((g, i) => n('harpaClara', i * 0.06, g, 0, 0.6, 0.45 * k, { modo: VIT })), n('sino', 0.24, 7, 0, 1.6, 0.34 * k, { decai: 2.2, modo: VIT }), n('coro', 0.2, 4, -1, 1.4, 0.3 * k, { modo: VIT })];
+    // reprova: o chão treme (dois baques e o rumor) e a obra volta para a forja (duas batidas de bigorna na segunda menor)
+    if (l.veredito === 'reprova') return [hit('tamborBaixo', 0, 0.65 * k), hit('tamborBaixo', 0.13, 0.5 * k), { inst: 'rumor', t: 0, midi: 0, dur: 0.7, vel: 0.4 * k }, n('sino', 0.34, 1, 0, 0.5, 0.34 * k, { decai: 0.45, modo: DELES }), n('sino', 0.56, 1, 0, 0.5, 0.3 * k, { decai: 0.45, modo: DELES })];
+    if (l.veredito === 'pede_mais') return [n('trompa', 0, 2, 0, 0.22, 0.42 * k, { modo: NOS }), n('trompa', 0.24, 4, 0, 0.22, 0.42 * k, { modo: NOS }), n('trompa', 0.48, 5, 0, 0.7, 0.46 * k, { modo: NOS })];
+    return [n('sino', 0, 4, 0, 0.9, 0.22, { decai: 1.2, modo: NOS })];
+  } },
+  // o plano: abre, os passos acendem (uma nota por passo, até seis, no arpejo); passo, um sino pequeno no grau do
+  // passo; fecha, a cadência do quarto para o primeiro (a do tema)
+  plano: { prioridade: (l) => (l.fase === 'passo' ? 0 : 1), intervalo: 0.4, modo: NOS, som: (l) => {
+    if (l.fase === 'passo') return [{ inst: 'ping', t: 0, g: [0, 2, 4, 5, 7, 9, 11][((+l.passo || 1) - 1) % 7], oit: 1, dur: 0.3, vel: 0.26 }];
+    if (l.fase === 'fecha') return [n('harpa', 0, 3, 0, 0.5, 0.4), n('harpa', 0.2, 0, 0, 0.9, 0.42), n('harpa', 0.2, 4, -1, 0.9, 0.3)];
+    const k = Math.max(2, Math.min(6, +l.passos || 4));
+    return [0, 2, 4, 5, 7, 9].slice(0, k).map((g, i) => n('staccato', i * 0.1, g, 0, 0.12, 0.4));
+  } },
+  // a convocação: o tambor da reunião (um golpe por especialista, até seis) e o chamado de quinta da direção
+  convocacao: { prioridade: 1, intervalo: 0.6, modo: NOS, som: (l) => {
+    const k = Math.max(1, Math.min(6, +l.papeis || 3));
+    return [...Array.from({ length: k }, (_, i) => hit('tom', i * 0.09, 0.42 + 0.04 * (i % 2))), n('trompa', k * 0.09, 0, 0, 0.2, 0.46), n('trompa', k * 0.09 + 0.22, 4, 0, 0.6, 0.5)];
+  } },
+  // a equipe volta: entregou sobe, caiu desce (no lado deles), parcial fica onde estava
+  equipe_volta: { prioridade: 1, intervalo: 0.5, som: (l) => {
+    if (l.resultado === 'caiu') return [n('marimba', 0, 4, -1, 0.3, 0.5, { modo: DELES }), n('marimba', 0.16, 1, -1, 0.6, 0.5, { modo: DELES }), hit('tamborBaixo', 0.16, 0.35)];
+    if (l.resultado === 'parcial') return [n('marimba', 0, 4, -1, 0.3, 0.45, { modo: NOS }), n('marimba', 0.16, 4, -1, 0.5, 0.42, { modo: NOS })];
+    return [n('marimba', 0, 4, -1, 0.3, 0.48, { modo: NOS }), n('marimba', 0.14, 7, -1, 0.3, 0.48, { modo: NOS }), n('marimba', 0.28, 9, -1, 0.6, 0.46, { modo: NOS })];
+  } },
+  // o júri: cada voto é uma placa de madeira na altura da nota; o fecho aprovado é o marco (taiko e o acorde das
+  // trompas); refaz, a obra volta (o baque e a segunda menor que desce)
+  juri: { prioridade: (l) => (l.fase === 'fecha' ? 2 : 1), intervalo: 0.12, abaixa: 1.6, som: (l) => {
+    if (l.fase === 'fecha') {
+      if (l.resultado === 'aprovado') return [hit('taiko', 0, 0.75), hit('prato', 0, 0.3), ...[0, 4, 7].map((g) => n('trompa', 0.02, g, 0, 1.2, 0.55, { modo: NOS })), n('trompa', 0.02, 0, -1, 1.2, 0.45, { modo: NOS })];
+      return [hit('taiko', 0, 0.6), ...[4, 3, 1, 0].map((g, i) => n('staccato', 0.08 + i * 0.11, g, -1, 0.14, 0.45, { modo: DELES })), n('bloco', 0.52, 0, 0, 0.1, 0.4, { modo: DELES })];
+    }
+    const nota = Math.max(0, Math.min(10, Number.isFinite(+l.nota) ? +l.nota : 7));
+    return [n('bloco', 0, Math.round(nota), 0, 0.1, 0.42, { modo: NOS }), n('bloco', 0.06, Math.round(nota), 0, 0.1, 0.3, { modo: NOS })];
+  } },
+  // a captura: o obturador (aro e chimbal, secos); pronta, um ping alto; na fila, nada (a fila está na tela)
+  captura: { prioridade: 0, intervalo: 0.3, som: (l) => {
+    if (l.fase === 'fila') return [];
+    if (l.fase === 'pronta') return [{ inst: 'ping', t: 0, midi: 98, dur: 0.25, vel: 0.24 }];
+    return [hit('aro', 0, 0.35), hit('chimbal', 0.035, 0.4)];
+  } },
+  // a medida: a régua varre (o apito que sobe) e para no número: certo, a quinta; fora, a segunda menor
+  medida: { prioridade: 0, intervalo: 0.5, som: (l) => [{ inst: 'apito', t: 0, midi: 0, dur: 0.35, vel: 0.3, sustenta: 0.15, decai: 0.25 }, l.ok === false ? n('ping', 0.32, 1, 1, 0.3, 0.28, { modo: DELES }) : n('ping', 0.32, 4, 1, 0.3, 0.28, { modo: NOS })] },
+  // os testes: os alvos acendem (três notas curtas que sobem) ou apagam (descem, no lado deles)
+  teste: { prioridade: 1, intervalo: 0.5, som: (l) => ((+l.falhou || 0) > 0
+    ? [4, 3, 1].map((g, i) => n('staccato', i * 0.08, g, 0, 0.1, 0.42, { modo: DELES }))
+    : [0, 2, 4].map((g, i) => n('staccato', i * 0.08, g, 1, 0.1, 0.38, { modo: NOS }))) },
+  // o envio ao git: dois faróis, um em cada borda (o brilho à esquerda e à direita); se falhar, um só, grave
+  envio_git: { prioridade: 1, intervalo: 1, modo: NOS, som: (l) => (l.ok === false
+    ? [n('brilho', 0, 0, -1, 0.8, 0.3, { pan: 0, modo: DELES })]
+    : [n('brilho', 0, 4, 0, 1, 0.34, { pan: -0.9 }), n('brilho', 0.22, 7, 0, 1.2, 0.34, { pan: 0.9 })]) },
+  // a energia: a areia da ampulheta (estalidos finos); segura, para num sino grave; solta, volta num sino agudo
+  energia: { prioridade: 0, intervalo: 2, modo: NOS, som: (l) => (l.ritmo === 'segura'
+    ? [{ inst: 'chiado', t: 0, midi: 0, dur: 0.6, vel: 0.2, dens0: 90, dens1: 10 }, n('sino', 0.5, 0, -1, 1, 0.22, { decai: 1.2 })]
+    : l.ritmo === 'solta' ? [{ inst: 'chiado', t: 0, midi: 0, dur: 0.6, vel: 0.2, dens0: 10, dens1: 90 }, n('sino', 0.5, 4, 0, 1, 0.22, { decai: 1.2 })] : []) },
+  // a troca de conta: o cristal vazio (sino que cai) e o cheio (o brilho que sobe)
+  troca_de_conta: { prioridade: 1, intervalo: 1, modo: NOS, som: () => [n('sino', 0, 4, 0, 0.8, 0.26, { decai: 0.9 }), n('sino', 0.18, 0, 0, 0.8, 0.24, { decai: 0.9 }), n('brilho', 0.4, 7, 0, 1, 0.3), n('brilho', 0.52, 9, 0, 1.1, 0.28)] },
+  // a entrega ao dono: os passos do mensageiro (quatro toques que aceleram) e a chegada (a quinta que sobe à oitava)
+  entrega: { prioridade: 2, intervalo: 1, abaixa: 1.2, modo: NOS, som: () => [hit('tom', 0, 0.3), hit('tom', 0.16, 0.32), hit('tom', 0.28, 0.34), hit('tom', 0.37, 0.36), n('trompa', 0.45, 4, 0, 0.25, 0.5), n('trompa', 0.7, 7, 0, 0.8, 0.55), n('harpaClara', 0.7, 11, 0, 0.6, 0.3)] },
+  // o recado do arauto: três notas de flauta, a do meio mais alta
+  recado: { prioridade: 0, intervalo: 0.8, modo: NOS, som: () => [n('flauta', 0, 4, 0, 0.12, 0.34), n('flauta', 0.13, 5, 0, 0.12, 0.34), n('flauta', 0.26, 4, 0, 0.3, 0.32)] },
+  // o portão: abre, a madeira range e o arpejo sobe; fecha, a tranca (baque e pedra); interno, duas batidas
+  portao: { prioridade: (l) => (l.estado === 'aberto' ? 2 : 1), intervalo: 1, abaixa: 1.4, modo: NOS, som: (l) => {
+    if (l.estado === 'aberto') return [{ inst: 'rumor', t: 0, midi: 0, dur: 1.2, vel: 0.35 }, ...[0, 4, 7, 11].map((g, i) => n('harpaClara', 0.4 + i * 0.07, g, 0, 0.7, 0.42)), n('trompa', 0.6, 7, -1, 1, 0.42)];
+    if (l.estado === 'interno') return [hit('tamborBaixo', 0, 0.35), hit('tamborBaixo', 0.2, 0.3)];
+    return [hit('tamborBaixo', 0, 0.55), hit('pedra', 0.02, 0.45)];
+  } },
+  // a carta selada (cliente, fornecedor, operadora): chega com o selo (ping e aro); vai à equipe (madeira); a
+  // resposta volta (flauta); aprovada (o sino); enviada só com o OK do dono (o brilho que sobe); recusada (desce)
+  interacao_negocio: { prioridade: (l) => (l.fase === 'enviada' ? 2 : 1), intervalo: 0.6, abaixa: 1, modo: NOS, som: (l) => {
+    switch (l.fase) {
+      case 'chega': return [{ inst: 'ping', t: 0, midi: 86, dur: 0.3, vel: 0.3 }, hit('aro', 0.05, 0.3), n('harpa', 0.08, 0, -1, 0.5, 0.35)];
+      case 'na_equipe': return [n('bloco', 0, 2, 0, 0.1, 0.36), n('bloco', 0.1, 4, 0, 0.1, 0.36), n('bloco', 0.2, 7, 0, 0.1, 0.34)];
+      case 'resposta': return [n('flauta', 0, 7, -1, 0.2, 0.34), n('flauta', 0.22, 4, -1, 0.5, 0.32)];
+      case 'aprovada': return [n('sino', 0, 4, 0, 1.2, 0.3, { decai: 1.6 }), n('sino', 0.1, 7, 0, 1.2, 0.26, { decai: 1.6 })];
+      case 'enviada': return [n('brilho', 0, 0, 0, 0.6, 0.3), n('brilho', 0.1, 4, 0, 0.6, 0.3), n('brilho', 0.2, 7, 0, 1, 0.32), n('trompa', 0.2, 7, -1, 0.8, 0.4)];
+      case 'recusada': return [n('marimba', 0, 4, -1, 0.3, 0.4, { modo: DELES }), n('marimba', 0.16, 0, -1, 0.6, 0.38, { modo: DELES })];
+      default: return [];
+    }
+  } },
 };
 
 // os sons dos momentos que a tela marca com hora própria (as quedas, o Guardião que desmorona, os fogos)

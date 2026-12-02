@@ -1,6 +1,6 @@
 # Equipe da reprise dirigida e dos melhores momentos
 
-Quatro papéis, quem constrói: diretor de fotografia de jogos (planos e enquadramento), programador de câmera, montador técnico (seleção e cortes) e engenheiro de gravação e reprodução. Modelo: Opus.
+Cinco papéis, quem constrói: diretor de fotografia de jogos (planos e enquadramento), programador de câmera, montador técnico (seleção e cortes) e engenheiro de gravação e reprodução e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a seção "A nossa história": melhores momentos e ao vivo), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (seções 3, 4 e 7), a fase [`../roadmap/07-narrador-melhores-momentos-reprise.md`](../roadmap/07-narrador-melhores-momentos-reprise.md) (épicos B a E) e o tópico "história" de [`../ACERVO.md`](../ACERVO.md). O dono pediu uma história que determina e controla os movimentos, para assistir por alguns minutos. É o que o visitante vê primeiro, e é o que aparece quando ninguém está trabalhando.
 
@@ -75,6 +75,7 @@ Votos cruzados: `desempenho` (`AR-NARR-010`, `AR-NARR-013`), `interface` (`AR-NA
 | 10 | Verdade | tudo o que aparece está na gravação; o roteiro à mão só corta e ordena | algo foi rearranjado de modo a sugerir o que não houve |
 | 11 | Quando ninguém trabalha | a tela toca o último capítulo em laço, diz a data e nunca fica parada | toca, mas sem dizer que é gravação ou de quando é |
 | 12 | O vídeo | 1080p, sem quadro perdido, sem interface de depuração, pronto para mostrar | o vídeo sai, com um engasgo ou um elemento de teste na tela |
+| 13 | Roteiro | o corte e a câmera contam o que a empresa fez, com a ação nossa no centro do quadro e o nome primeiro; dois clímaxes nunca disputam a tela; o fato real tem hora e a simulação é marcada | a reprise é clara, mas a câmera fica na mecânica do gênero num trecho em que havia ação nossa, ou um fato aparece sem hora |
 
 ## Resposta final
 

@@ -1,6 +1,6 @@
 # Partida e sistemas: pedido da rodada 2
 
-Para a mesma equipe de [`partida.md`](partida.md) (três papéis, Opus). Leia antes: [`partida.md`](partida.md), o pré-voto da rodada 1 em [`../votos/partida-rodada-1.md`](../votos/partida-rodada-1.md) e [`../INTERFACES.md`](../INTERFACES.md), seções 2, 3 e 7, que a direção atualizou com o que você pediu. **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`.
+Para a mesma equipe de [`partida.md`](partida.md) (quatro papéis, com o roteirista, Opus). Leia antes: [`partida.md`](partida.md), o pré-voto da rodada 1 em [`../votos/partida-rodada-1.md`](../votos/partida-rodada-1.md) e [`../INTERFACES.md`](../INTERFACES.md), seções 2, 3 e 7, que a direção atualizou com o que você pediu. **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`.
 
 A rodada 1 deu 8,5: as regras rodam e os testes passam, mas dois critérios seguraram a nota. Esta rodada é curta e fechada nos três itens abaixo. Ao fim dela a direção chama o júri.
 

@@ -6,7 +6,7 @@ Fase do roadmap: [`../roadmap/01-mapa-e-motor.md`](../roadmap/01-mapa-e-motor.md
 
 ## Quem constrói
 
-Os quatro papéis de `mapa.md`: diretor de arte de cenário, artista técnico de terreno e vegetação em Three.js, artista de luz e engenheiro de renderização. Modelo: Opus.
+Os cinco papéis de `mapa.md`: diretor de arte de cenário, artista técnico de terreno e vegetação em Three.js, artista de luz, engenheiro de renderização e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 **Arquivos, só dela:** `public/arena.html`, os arquivos soltos na raiz de `public/arena/`, `public/arena/modelos/**`, `public/arena/_exemplo/**` (pasta de teste, apagada no fim) e `scripts/foto-arena.mjs`.
 
@@ -51,6 +51,7 @@ O júri recebe só: os caminhos de `public/arena.html`, de `public/arena/` e de 
 | 10 | Câmera e minimapa | arrastar e aproximar são suaves; os limites nunca mostram o fim do mundo; o minimapa leva ao lugar certo; funciona em 390×844 | funciona, mas com tranco, limite frouxo ou minimapa impreciso |
 | 11 | Orçamento e limpeza | dentro do orçamento do modo leve (até 600 chamadas de desenho e 600 mil triângulos com o mapa inteiro na tela), com folga; console sem erro nem aviso; o modo pesado mostra diferença clara | no limite do orçamento, ou com um aviso no console, ou o pesado é quase igual ao leve |
 | 12 | Originalidade | nada lembra nome, símbolo, criatura ou desenho de mapa de jogo existente; a composição é nossa | um elemento lembra algo conhecido e precisa ser trocado |
+| 13 | Roteiro | o mapa dá lugar a cada ação nossa (as oficinas, a praça, o Núcleo, o rio) e quem assiste sabe onde cada ação acontece; nome de lugar vem do glossário, nenhum texto de pedido | o mapa tem os lugares, mas uma oficina ou a praça não se acha de relance, ou um lugar leva rótulo de gênero |
 
 Votos cruzados da passagem 1: o júri de `desempenho` vota os itens `AR-MAPA-024` e `AR-MAPA-025`; o de `partida` vota `AR-MAPA-007`; o de `unidades` vota `AR-MAPA-011`; o de `interface` vota `AR-MAPA-021`.
 

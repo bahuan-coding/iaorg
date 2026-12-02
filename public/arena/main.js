@@ -8,7 +8,8 @@
 // A partida (INTERFACES.md, seções 4 e 5): padrão, a partida de demonstração (partidaDeDemonstracao); ?fonte=dia, o dia comprimido;
 // ?fonte=nossa, a nossa partida real, da pasta local (public/arena/local/nossa-partida/: fora do git e servida só
 // nesta máquina; sem os arquivos, a página toca a demonstração); ou
-// ?fonte=demo (o simulador antigo, de reserva); ?t=segundos (pula para esse instante da tela); ?vel=N (segundos
+// ?fonte=demo (o simulador antigo, de reserva); ?t=segundos (pula para esse instante da tela; na nossa partida
+// aceita a hora real: ?t=21h46 ou ?t=01/12-15h35); ?vel=N (segundos
 // da partida por segundo de tela; padrão 144, a escala do dia comprimido, com os trechos parados acelerados; com
 // ?vel= a velocidade é fixa); ?semente=N (a mesma semente dá a mesma partida); ?manual=1 (o tempo só anda com
 // __arena.passo(seg): o vídeo a passo fixo); ?movimento=reduzido (como prefers-reduced-motion); ?elenco=0 (sem
@@ -124,7 +125,8 @@ const CALMOS = new Set(['heroi_trabalha', 'trabalho_longo', 'heroi_descansa', 'm
 // frases os levam), e o resto (aparência, perfil, foto) fica em `arena.nossa`, para o elenco desenhar e a ficha
 // mostrar. A linha do tempo, quando existe, diz que equipes cada invocação chamou (a cor da frente de cada uma).
 const LOCAL = '/arena/local/nossa-partida/';
-const ESCALA_NOSSA = 60; // 25 h de trabalho em ~10 min de tela (os trechos parados acelerados, como no dia comprimido)
+const ESCALA_NOSSA = 75; // 25 h de trabalho em ~8 min de tela: os trechos sem lance de jogo correm até 10 vezes mais (a reprise pula o que está parado)
+const FOLGA_NOSSA = 10;
 async function lerNossa(formato) {
   const ler = (f) => fetch(LOCAL + f, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [g, e] = await Promise.all([ler('gravacao.json'), ler('elenco-real.json')]);
@@ -141,6 +143,11 @@ async function lerNossa(formato) {
   const grav = { ...g, config: { ...g.config, herois, ...(elenco.time ? { time: { nome: elenco.time.nome, marca: elenco.time.marca } } : {}) } };
   // as equipes de cada invocação (opcional): { seq do evento: { equipe: quantas } }
   const lt = await ler('linha-do-tempo.json');
+  // o objetivo por extenso e os marcos (opcional: fatos.json; só o título e os títulos dos marcos saem daqui)
+  const fatos = await ler('fatos.json');
+  const curto = (t, n = 140) => (typeof t === 'string' ? t.trim().slice(0, n) : '');
+  if (fatos?.objetivo && typeof fatos.objetivo === 'object') elenco.objetivo = { titulo: curto(fatos.objetivo.titulo), marcos: +fatos.objetivo.marcos || +g.config.objetivo?.marcos || 0, feitos: (Array.isArray(fatos.marcos) ? fatos.marcos : []).map((m) => curto(m?.titulo)).filter(Boolean), pendentes: (Array.isArray(fatos.objetivo.pendentes) ? fatos.objetivo.pendentes : []).map((m) => curto(m)).filter(Boolean) };
+  else if (g.config.objetivo?.marcos) elenco.objetivo = { titulo: '', marcos: +g.config.objetivo.marcos || 0, feitos: [], pendentes: [] };
   for (const f of Array.isArray(lt?.fatos) ? lt.fatos : []) if (f && f.tipo === 'invocacao' && f.seq != null && f.equipes && typeof f.equipes === 'object') elenco.equipesPorSeq[f.seq] = f.equipes;
   return { grav, elenco };
 }
@@ -172,7 +179,7 @@ async function criarPartida() {
       while (j < vivos.length && vivos[j] <= m) j++;
       const prox = j < vivos.length ? vivos[j] : fimM;
       const folga = (prox - m) / 1000 / velBase; // segundos de tela até o próximo lance de jogo
-      const k = fixa ? 1 : Math.max(1, Math.min(8, folga / 2.5));
+      const k = fixa ? 1 : Math.max(1, Math.min(nossa ? FOLGA_NOSSA : 8, folga / 2.5));
       m += 0.1 * velBase * 1000 * k; tab.push(m);
     }
     const nomes = Object.fromEntries((grav.config.herois || []).filter((h) => h.nome).map((h) => [h.quem, h.nome]));
@@ -215,6 +222,23 @@ async function criarPartida() {
     get lances() { return D.lances; },
     /** O segundo de tela de um instante da partida (ms). */
     telaDe(em) { const i = D.tab.findIndex((m) => m >= em); return i < 0 ? null : +(i * 0.1).toFixed(1); },
+    /** O fuso da partida, em minutos (a hora que a tela mostra é a de quem trabalhou). */
+    get fuso() { return Number.isFinite(+D.grav.config?.fuso) ? +D.grav.config.fuso : -180; },
+    /**
+     * ?t= em segundos de tela (`t=120`) ou, na partida com hora real, a hora do relógio: `t=21h46`, `t=21:46:13`
+     * ou, com o dia, `t=01/12-15h35`. Sem o dia, vale a primeira vez que essa hora acontece na partida.
+     */
+    telaDoParametro(txt) {
+      if (txt == null || txt === '') return 0;
+      if (/^[\d.]+$/.test(txt)) return +txt || 0;
+      const m = /^(?:(\d{1,2})\/(\d{1,2})[\s,_T-]*)?(\d{1,2})[h:](\d{2})(?::(\d{2}))?$/.exec(String(txt).trim());
+      if (!m) return 0;
+      const fuso = this.fuso * 60_000, ini = new Date(D.t0 + fuso);
+      let em = Date.UTC(ini.getUTCFullYear(), m[2] ? +m[2] - 1 : ini.getUTCMonth(), m[1] ? +m[1] : ini.getUTCDate(), +m[3], +m[4], +(m[5] || 0)) - fuso;
+      if (!m[1]) while (em < D.t0) em += 86_400_000;
+      const i = D.tab.findIndex((x) => x >= em);
+      return i < 0 ? (D.tab.length - 1) * 0.1 : Math.max(0, i * 0.1 - 0.1);
+    },
     get fim() { return D.partida.fim; },
     get t0() { return D.t0; },
     /** Pula para o instante t (segundos de tela) sem tocar os lances: o elenco monta a cena pelo retrato. */
@@ -273,7 +297,7 @@ async function montar() {
     // a marca na tela diz de onde vem a partida: SIMULAÇÃO ou, na nossa partida, DADOS REAIS
     const marcaSim = document.getElementById('marcaSim');
     if (marcaSim && partida.nossa) { marcaSim.textContent = 'DADOS REAIS'; marcaSim.classList.add('reais'); marcaSim.setAttribute('aria-label', 'Partida com dados reais'); }
-    partida.pular(+q.get('t') || 0);
+    partida.pular(partida.telaDoParametro(q.get('t')));
     palco.estado.tempo = 0;
     for (const t of palco.estado.torres) if (t.caida) t.caidaT = -999;
   }
@@ -323,14 +347,21 @@ async function montar() {
   const relogio = document.getElementById('relogio'), placarNos = document.getElementById('torresNos'), placarEles = document.getElementById('torresEles'), ceu = document.getElementById('ceu');
   const hud = () => {
     const est = estado();
-    if (partida?.retrato) {
+    let dataReal = '';
+    if (partida?.nossa && partida.retrato) {
+      // a nossa partida: a hora real de quem trabalhou (a reprise corre comprimida; o relógio mostra quando foi)
+      const d = new Date(partida.retrato.relogio.agora + partida.fuso * 60_000), dois = (n) => String(n).padStart(2, '0');
+      relogio.textContent = `${dois(d.getUTCHours())}h${dois(d.getUTCMinutes())}`;
+      dataReal = `${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)} `;
+    } else if (partida?.retrato) {
       const d = Math.max(0, Math.floor(partida.retrato.relogio.decorrido / 1000)), hh = Math.floor(d / 3600), mm = Math.floor((d % 3600) / 60);
       relogio.textContent = `${hh}h${String(mm).padStart(2, '0')}`;
     } else { const s = Math.floor(est.tempo); relogio.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     placarNos.textContent = est.torres.filter((t) => t.lado === 'nos' && !t.caida).length;
     placarEles.textContent = est.torres.filter((t) => t.lado === 'eles' && !t.caida).length;
     const h = luz.estado.hora;
-    ceu.textContent = `${luz.estado.noite > 0.5 ? '☾' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}${partida ? `  ×${Math.round(partida.vel * partida.aceleracao)}` : ''}`;
+    ceu.textContent = dataReal ? `${dataReal}${luz.estado.noite > 0.5 ? '☾' : '☀'}  ×${Math.round(partida.vel * partida.aceleracao)}`
+      : `${luz.estado.noite > 0.5 ? '☾' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}${partida ? `  ×${Math.round(partida.vel * partida.aceleracao)}` : ''}`;
   };
 
   // tremor da câmera (a queda do Guardião, a torre que desaba): some em `seg`; o movimento reduzido não tem
@@ -379,6 +410,8 @@ async function montar() {
   /** Todos os lances da partida que está tocando, e o segundo de tela de um instante dela (ms). */
   arena.lances = () => partida?.lances || [];
   arena.telaDe = (em) => partida?.telaDe(em) ?? null;
+  /** O fuso da partida (minutos) e o salto para um instante da tela (a ficha e as provas usam). */
+  arena.fuso = () => partida?.fuso ?? -180;
 
   function passoDoTempo(dtReal) {
     const dt = dtReal * (tTelaVisual < lentoAte ? lento : 1);

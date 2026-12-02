@@ -19,7 +19,17 @@
 //
 // Uso:
 //   node scripts/nossa-historia.mjs --transcricao=<sessao.jsonl> --local=<pasta> [--copia=<pasta>] [--saida=<pasta>]
-//        [--ate=<hora ISO>] [--repo=<pasta do git>] [--diagnostico]
+//        [--ate=<hora ISO>] [--repo=<pasta do git>] [--sem-subagentes] [--diagnostico]
+//
+// As nossas ações (docs/arena/DIRECAO.md, o contrato dos dados): da transcrição saem também, sem texto nenhum, a
+// ordem do dono (a assinatura), a reação dele a cada entrega (aprova, reprova ou pede mais, por listas de palavras
+// aqui), o plano (passos e quando fecham), a convocação de cada equipe (a classe, o número de papéis contado no
+// pedido, o modelo), a volta (entregou ou caiu, e o pré-voto quando o resultado traz o número), as leituras do
+// controle de ritmo, a troca de conta (só "conta 1", "conta 2"), os recados de outras sessões e os comandos de
+// terminal por uma lista fixa de nomes de script (captura, medida, teste com o resultado, envio ao git). Os comandos
+// das equipes vêm das transcrições dos subagentes, na pasta da sessão (--sem-subagentes desliga). O júri vem dos
+// votos (mediana e menor voto); o portão, do commit que o fecha. Cada ação vira um fato da linha do tempo e, quando
+// cabe no contrato da partida (public/arena/partida/acoes.js), um envelope da gravação.
 //
 // --ate corta todas as fontes numa hora (a transcrição e o git continuam crescendo enquanto se trabalha): com o
 // mesmo corte, duas rodadas dão os mesmos bytes (scripts/test-nossa-historia.mjs confere).
@@ -71,10 +81,155 @@ export function modoDaFerramenta(nome) {
   return 'ativo';
 }
 
+// ---------------- as nossas ações (docs/arena/DIRECAO.md, o contrato dos dados) ----------------
+// Cada ação vira um fato da linha do tempo (só números, opções de lista e códigos) e, quando cabe no contrato da
+// partida (public/arena/partida/acoes.js, da equipe da partida), um envelope da gravação. O teste de privacidade
+// confere os dois: o envelope pela porta da partida, e nenhum texto (nenhuma cadeia com espaço) em campo nenhum.
+export const REACOES = ['aprova', 'reprova', 'pede_mais'];
+/** Um valor de fato de ação sem texto: número, lógico, nulo ou código curto de letras minúsculas, algarismos, hífen e sublinhado. */
+export const valorSemTexto = (v) => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(v));
+
+/** O modelo de uma chamada, pela família (lista fixa). */
+export function familiaDoModelo(m) {
+  const s = String(m || '').toLowerCase();
+  if (!s) return 'herdado';
+  for (const f of ['fable', 'opus', 'sonnet', 'haiku']) if (s.includes(f)) return f;
+  return 'outro';
+}
+
+const NUMERAL = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
+/**
+ * Quantos papéis o pedido de uma equipe nomeia, contado aqui, sem copiar nada: a lista depois de "Você é a equipe
+ * ...:" (itens separados por vírgula, ponto e vírgula ou "e"); senão "N especialistas/olhos/juízes/papéis"; senão 1.
+ */
+export function papeisDoPedido(pedido) {
+  const t = semAcento(pedido).slice(0, 4000);
+  const m = /\b(voce e|voces sao|you are)\s+(?:a |o |um |uma |the )?(?:equipe|time|juri|team|comite|banca)\b[^:\n]{0,160}:\s*([^\n]{3,600})/.exec(t);
+  if (m) {
+    const lista = m[2].split(/\.\s|\.$/)[0];
+    const itens = lista.split(/,|;|\se\s|\sand\s/).map((x) => x.trim()).filter((x) => /[a-z]{3}/.test(x));
+    if (itens.length) return Math.min(12, itens.length);
+  }
+  const q = /\b(\d{1,2}|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+(?:especialistas|papeis|olhos|juizes|jurados|membros|auditores|criticos)\b/.exec(t);
+  if (q) { const v = NUMERAL[q[1]] ?? +q[1]; if (v >= 1 && v <= 12) return v; }
+  return 1;
+}
+/** Num fluxo, os papéis são as chamadas de agente do roteiro. */
+export const papeisDoFluxo = (roteiro) => Math.max(1, Math.min(12, (String(roteiro || '').match(/\bagent\s*\(/g) || []).length));
+
+/**
+ * A reação do dono, classificada aqui por listas de palavras (o texto não sai daqui): reprova quando as palavras de
+ * reprovação vencem as de aprovação; senão, pede_mais quando há pedido de mudança; senão, aprova.
+ */
+export function classificarReacao(texto) {
+  const t = ` ${semAcento(texto).replace(/[^a-z0-9]+/g, ' ')} `;
+  const conta = (lista) => lista.reduce((s, p) => s + (t.includes(` ${p} `) ? 1 : 0), 0);
+  const ruim = conta(['nao gostei', 'ruim', 'horrivel', 'feio', 'feia', 'reprovo', 'reprovado', 'errado', 'errada', 'pessimo', 'piorou', 'nao ficou', 'nao e isso', 'nao era isso', 'baboso', 'lixo', 'nao presta', 'nao serve', 'quebrado', 'quebrou', 'sem graca', 'odiei', 'detestei']);
+  const bom = conta(['gostei', 'legal', 'otimo', 'otima', 'perfeito', 'lindo', 'linda', 'aprovado', 'aprovo', 'beleza', 'show', 'massa', 'top', 'bom', 'boa', 'bonito', 'bonita', 'excelente', 'maravilha', 'incrivel', 'curti', 'adorei', 'obrigado', 'valeu']);
+  const mais = conta(['quero', 'agora', 'faz', 'faca', 'coloca', 'bota', 'precisa', 'falta', 'invista', 'investe', 'mais', 'tambem', 'muda', 'troca', 'tira', 'acrescenta', 'melhora', 'refaz', 'refaca', 'ajusta']);
+  if (ruim > bom) return 'reprova';
+  if (mais > 0) return 'pede_mais';
+  return 'aprova';
+}
+
+/**
+ * Os comandos de terminal que viram ação, por uma lista fixa de nomes de script (o comando não é copiado):
+ * captura (scripts/foto-arena.mjs, scripts/foto-mundo.mjs), medida (scripts/medir-quadro.py), teste
+ * (scripts/test-*.mjs), envio_git (git push; cada push conta) e energia (o controle de ritmo).
+ */
+const ANTES = '(?:^|[\\s;&|(`])';
+const FLAGS = '(?:\\s+-{1,2}[\\w=.-]+)*';
+const COMANDOS = [
+  ['captura', new RegExp(`${ANTES}(?:node|bun)${FLAGS}\\s+(?:\\S*\\/)?scripts\\/foto-(arena|mundo)\\.mjs\\b`, 'g')],
+  ['medida', new RegExp(`${ANTES}(?:python3?|uv\\s+run[^;&|\\n]*?python3?)${FLAGS}\\s+(?:\\S*\\/)?scripts\\/medir-quadro\\.py\\b`, 'g')],
+  ['teste', new RegExp(`${ANTES}node${FLAGS}\\s+(?:\\S*\\/)?scripts\\/(test-[a-z0-9-]+)\\.mjs\\b`, 'g')],
+  ['envio_git', new RegExp(`${ANTES}git(?:\\s+-C\\s+\\S+)?\\s+push\\b`, 'g')],
+  ['energia', new RegExp(`${ANTES}(?:\\S*\\/)?claude-ritmo\\b`, 'g')],
+];
+export function classificarComando(cmd) {
+  const s = String(cmd || '');
+  const out = [];
+  for (const [tipo, re] of COMANDOS) {
+    re.lastIndex = 0;
+    const achados = [...s.matchAll(re)];
+    if (!achados.length) continue;
+    if (tipo === 'captura') for (const m of achados) out.push({ tipo, script: `foto-${m[1]}` });
+    else if (tipo === 'envio_git') out.push({ tipo, remotos: achados.length });
+    else if (tipo === 'teste') for (const m of achados) out.push({ tipo, bateria: m[1] });
+    else out.push({ tipo });
+  }
+  return out;
+}
+const textoDoResultado = (b) => (typeof b?.content === 'string' ? b.content : Array.isArray(b?.content) ? b.content.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('\n') : '');
+/**
+ * O resultado do teste, só os números: o resumo ("N de M provas passaram", "N/M testes passaram"); senão, as linhas
+ * que começam por OK e por FALHOU (ou FALHA) que o terminal mostrou; senão, o erro do terminal (uma bateria falhou).
+ */
+function resultadoDoTeste(b) {
+  const t = textoDoResultado(b);
+  const m = /(\d{1,6}) de (\d{1,6}) (?:provas|testes|verifica\S*) passaram/.exec(t) || /(\d{1,6})\/(\d{1,6}) (?:provas|testes) passaram/.exec(t);
+  if (m) return { resultado: +m[1] === +m[2] ? 'passou' : 'falhou', passaram: +m[1], falharam: +m[2] - +m[1] };
+  const ok = (t.match(/^(?:OK|ok)\s/gm) || []).length, falha = (t.match(/^(?:FALHOU|FALHA)\b/gm) || []).length;
+  if (ok + falha) return { resultado: falha ? 'falhou' : 'passou', passaram: ok, falharam: falha };
+  if (b?.is_error) return { resultado: 'falhou' };
+  return {};
+}
+/** A leitura do controle de ritmo: o estado e a porcentagem usada da janela de 5 horas. */
+function leituraDoRitmo(b) {
+  const t = textoDoResultado(b);
+  const e = /\b(LIBERADO|SEGURE)\b/.exec(t);
+  if (!e) return null;
+  const p = /janela de 5 ?h com (\d{1,3}(?:[.,]\d+)?)% usado/.exec(t) || /\bcom (\d{1,3}(?:[.,]\d+)?)% usado/.exec(t);
+  return { estado: e[1] === 'LIBERADO' ? 'liberado' : 'segure', janela: p ? +p[1].replace(',', '.') : null };
+}
+/** O pré-voto que o resultado de uma equipe traz (só o número, de 0 a 10). */
+function prevotoDe(texto) {
+  const m = /pr[eé]-?voto[^0-9\n]{0,40}?(\d{1,2}(?:[.,]\d{1,2})?)/i.exec(String(texto || ''));
+  if (!m) return null;
+  const v = +m[1].replace(',', '.');
+  return v >= 0 && v <= 10 ? v : null;
+}
+
+/** Os comandos de terminal das equipes (as transcrições dos subagentes, ao lado da transcrição da sessão). */
+async function lerSubagentes(pasta, ateMs) {
+  const out = [];
+  if (!pasta || !fs.existsSync(pasta)) return out;
+  for (const f of fs.readdirSync(pasta).filter((x) => x.endsWith('.jsonl')).sort()) {
+    let frente = 'outras';
+    try { frente = classeDaEquipe(JSON.parse(fs.readFileSync(path.join(pasta, f.replace(/\.jsonl$/, '.meta.json')), 'utf8')).description); } catch { /* sem meta */ }
+    const pendentes = new Map();
+    const rl = readline.createInterface({ input: fs.createReadStream(path.join(pasta, f), { encoding: 'utf8' }), crlfDelay: Infinity });
+    for await (const linha of rl) {
+      let e; try { e = JSON.parse(linha); } catch { continue; }
+      const em = e?.timestamp ? Date.parse(e.timestamp) : NaN;
+      if (!Number.isFinite(em) || (ateMs != null && em > ateMs)) continue;
+      if (e.type === 'assistant') for (const bl of e.message?.content || []) {
+        if (bl?.type !== 'tool_use' || bl.name !== 'Bash') continue;
+        const acoes = classificarComando(bl.input?.command).filter((a) => a.tipo !== 'energia');
+        for (const a of acoes) { const x = { em, por: 'equipe', frente, ...a }; out.push(x); if (a.tipo === 'teste') pendentes.set(bl.id, [...(pendentes.get(bl.id) || []), x]); }
+      }
+      if (e.type === 'user' && Array.isArray(e.message?.content)) for (const bl of e.message.content) {
+        if (bl?.type !== 'tool_result' || !pendentes.has(bl.tool_use_id)) continue;
+        const r = resultadoDoTeste(bl);
+        for (const x of pendentes.get(bl.tool_use_id)) Object.assign(x, r);
+        pendentes.delete(bl.tool_use_id);
+      }
+    }
+  }
+  return out.sort((a, b2) => a.em - b2.em);
+}
+
 const textoDosBlocos = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b && b.type === 'text').map((b) => String(b.text || '')).join('\n') : '');
 const semLembretes = (s) => String(s).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, ' ').trim();
 const TAG_LOCAL = /^\s*<(command-name|command-message|command-args|local-command-[a-z-]+|bash-[a-z-]+|task-notification|cross-session-message|system-reminder)\b/;
 const VIDEO = /\.(mp4|webm|mov|mkv|m4v)$/i;
+/** O formato da entrega pela extensão dos arquivos (o vídeo vence; o nome do arquivo não sai daqui). */
+function formatoDaEntrega(arquivos) {
+  const ext = arquivos.map((f) => (/\.([a-z0-9]{1,5})$/i.exec(String(f)) || [])[1]?.toLowerCase() || '');
+  const tem = (re) => ext.some((e) => re.test(e));
+  return tem(/^(mp4|webm|mov|mkv|m4v)$/) ? 'video' : tem(/^(png|jpe?g|webp|gif|svg)$/) ? 'imagem' : tem(/^(html?)$/) ? 'pagina'
+    : tem(/^(mp3|wav|ogg|flac|m4a)$/) ? 'audio' : tem(/^(md|pdf|docx?|txt|odt)$/) ? 'documento' : 'arquivo';
+}
 
 /**
  * Percorre a transcrição em streaming e chama `aoPedido(em, texto)` para cada mensagem DIGITADA pelo dono (uma vez
@@ -118,44 +273,106 @@ function avisosDe(texto) {
   for (const m of String(texto).matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
     const id = (/<task-id>([^<]{1,100})<\/task-id>/.exec(m[1]) || [])[1];
     const st = (/<status>([a-z_]{1,24})<\/status>/.exec(m[1]) || [])[1] || 'desconhecido';
-    if (id) out.push({ id: id.trim(), estado: st });
+    if (id) out.push({ id: id.trim(), estado: st, prevoto: prevotoDe((/<result>([\s\S]*?)<\/result>/.exec(m[1]) || [])[1]) });
   }
   return out;
 }
 
-async function lerTranscricao(arquivo, ateMs, assinar) {
-  const r = { horas: [], trabalho: [], pedidos: [], agentes: [], avisos: [], paradas: [], entregas: [], recados: [] };
-  const porChamada = new Map();
+async function lerTranscricao(arquivo, ateMs, assinar, raiz = RAIZ) {
+  const r = { horas: [], trabalho: [], pedidos: [], agentes: [], avisos: [], paradas: [], entregas: [], recados: [],
+    planos: [], comandos: [], energia: [], contas: [], recebidos: [], prevotos: new Map() };
+  const porChamada = new Map(), comandoDe = new Map(), ritmoDe = new Set();
+  const plano = { itens: [] };
+  const recebidosVistos = [];
+  let contaAntes = null;
+  const contaDe = new Map();
   await percorrerTranscricao(arquivo, {
     ateMs,
-    aoPedido: (em, texto) => { const a = assinar(texto); r.pedidos.push({ em, energia: a.energia, escala: a.escala, intencao: a.intencao }); },
+    aoPedido: (em, texto) => { const a = assinar(texto); r.pedidos.push({ em, energia: a.energia, escala: a.escala, intencao: a.intencao, reacao: classificarReacao(texto) }); },
     aoEvento: (e, em) => {
       if (Number.isFinite(em)) r.horas.push(em);
+      // a conta: o código nunca sai daqui; vira "conta 1", "conta 2" na ordem em que aparece
+      if (typeof e.ownerAccountUuid === 'string' && e.ownerAccountUuid && Number.isFinite(em)) {
+        if (!contaDe.has(e.ownerAccountUuid)) contaDe.set(e.ownerAccountUuid, contaDe.size + 1);
+        const k = contaDe.get(e.ownerAccountUuid);
+        if (contaAntes != null && k !== contaAntes) r.contas.push({ em, conta: k, de: contaAntes });
+        contaAntes = k;
+      }
       if (e.type === 'assistant' && Number.isFinite(em)) {
         for (const b of e.message?.content || []) {
           if (!b || b.type !== 'tool_use') continue;
           const nome = String(b.name || '');
-          if (nome === 'Agent' || nome === 'Task') { const a = { em, classe: classeDaEquipe(b.input?.description), id: null }; r.agentes.push(a); porChamada.set(b.id, a); }
-          else if (nome === 'Workflow') { const a = { em, classe: 'outras', id: null, fluxo: true }; r.agentes.push(a); porChamada.set(b.id, a); }
-          else if (nome === 'TaskStop') r.paradas.push({ em, id: String(b.input?.task_id || b.input?.shell_id || '') });
-          else if (nome === 'SendUserFile') r.entregas.push({ em, video: (Array.isArray(b.input?.files) ? b.input.files : []).some((f) => VIDEO.test(String(f))) });
+          const inp = b.input && typeof b.input === 'object' ? b.input : {};
+          if (nome === 'Agent' || nome === 'Task') {
+            const a = { em, classe: classeDaEquipe(inp.description), id: null, papeis: papeisDoPedido(inp.prompt), modelo: familiaDoModelo(inp.model), fundo: inp.run_in_background === true };
+            r.agentes.push(a); porChamada.set(b.id, a);
+          } else if (nome === 'Workflow') {
+            let roteiro = typeof inp.script === 'string' ? inp.script : '';
+            if (!roteiro && typeof inp.scriptPath === 'string') { try { roteiro = fs.readFileSync(path.resolve(raiz, inp.scriptPath), 'utf8'); } catch { /* o roteiro sumiu */ } }
+            const a = { em, classe: 'outras', id: null, fluxo: true, papeis: papeisDoFluxo(roteiro), modelo: familiaDoModelo((/\bmodel\s*:\s*['"]([^'"]{1,40})['"]/.exec(roteiro) || [])[1]), fundo: true };
+            r.agentes.push(a); porChamada.set(b.id, a);
+          } else if (nome === 'TaskStop') r.paradas.push({ em, id: String(inp.task_id || inp.shell_id || '') });
+          else if (nome === 'SendUserFile') { const fs2 = Array.isArray(inp.files) ? inp.files : []; r.entregas.push({ em, video: fs2.some((f) => VIDEO.test(String(f))), formato: formatoDaEntrega(fs2), arquivos: fs2.length }); }
           else if (nome === 'SendMessage') r.recados.push({ em });
-          else r.trabalho.push({ em, modo: modoDaFerramenta(nome) });
+          else {
+            r.trabalho.push({ em, modo: modoDaFerramenta(nome) });
+            if (/update_plan$/.test(nome)) {
+              // o plano: quantos passos e quantos fechados depois desta chamada (o texto dos passos não é lido)
+              const antes = plano.itens.filter((s) => s === 'completed').length;
+              let novo = false;
+              if (Array.isArray(inp.items)) { plano.itens = inp.items.map((x) => String(x?.status || 'pending')); novo = inp.scope !== 'continuation' || antes === 0; }
+              if (inp.advance === true) { const i = plano.itens.indexOf('in_progress'); if (i >= 0) plano.itens[i] = 'completed'; const j = plano.itens.indexOf('pending'); if (j >= 0) plano.itens[j] = 'in_progress'; }
+              for (const d of Array.isArray(inp.done) ? inp.done : []) if (Number.isInteger(d) && plano.itens[d - 1] != null) plano.itens[d - 1] = 'completed';
+              if (Number.isInteger(inp.start) && plano.itens[inp.start - 1] != null) plano.itens[inp.start - 1] = 'in_progress';
+              const feitos = plano.itens.filter((s) => s === 'completed').length, passos = plano.itens.length;
+              const fase = novo ? 'abre' : passos && feitos === passos ? 'fecha' : feitos ? 'passo' : 'abre';
+              r.planos.push({ em, passos, feitos, fechou: novo ? feitos : Math.max(0, feitos - antes), novo, fase });
+            } else if (/wrap_up$/.test(nome)) {
+              // o fecho do turno marca todos os passos (a ferramenta faz isso): o plano aberto fecha
+              const feitos = plano.itens.filter((s) => s === 'completed').length, passos = plano.itens.length;
+              if (passos && feitos < passos) r.planos.push({ em, passos, feitos: passos, fechou: passos - feitos, novo: false, fase: 'fecha', pelo_fecho: true });
+              plano.itens = plano.itens.map(() => 'completed');
+            }
+            else if (nome === 'Bash') {
+              const acoes = classificarComando(inp.command);
+              for (const a of acoes) {
+                if (a.tipo === 'energia') { ritmoDe.add(b.id); continue; }
+                const x = { em, por: 'direcao', ...a };
+                r.comandos.push(x);
+                if (a.tipo === 'teste') comandoDe.set(b.id, [...(comandoDe.get(b.id) || []), x]);
+              }
+            }
+          }
         }
       }
       if (e.type === 'user' && Array.isArray(e.message?.content)) {
         for (const b of e.message.content) {
-          if (b?.type !== 'tool_result' || !porChamada.has(b.tool_use_id)) continue;
+          if (b?.type !== 'tool_result') continue;
+          if (comandoDe.has(b.tool_use_id)) { const res = resultadoDoTeste(b); for (const x of comandoDe.get(b.tool_use_id)) Object.assign(x, res); comandoDe.delete(b.tool_use_id); }
+          if (ritmoDe.has(b.tool_use_id) && Number.isFinite(em)) { const l = leituraDoRitmo(b); if (l) r.energia.push({ em, ...l }); ritmoDe.delete(b.tool_use_id); }
+          if (!porChamada.has(b.tool_use_id)) continue;
           const res = e.toolUseResult && typeof e.toolUseResult === 'object' ? e.toolUseResult : {};
-          porChamada.get(b.tool_use_id).id = String(res.agentId || res.taskId || '') || null;
+          const a = porChamada.get(b.tool_use_id);
+          a.id = String(res.agentId || res.taskId || '') || null;
+          if (!a.fluxo && familiaDoModelo(res.resolvedModel) !== 'herdado' && a.modelo === 'herdado') a.modelo = familiaDoModelo(res.resolvedModel);
+          // a equipe que roda em primeiro plano volta no próprio resultado
+          if (!a.fluxo && res.status === 'completed' && res.isAsync !== true && Number.isFinite(em)) { a.voltaEm = em; a.prevoto = prevotoDe(textoDoResultado(b)); }
         }
+      }
+      // as mensagens de outras sessões (o arauto): só a hora; a mesma mensagem na fila e no turno conta uma vez
+      let recado = null;
+      if (e.type === 'user' && e.origin?.kind === 'peer') recado = textoDosBlocos(e.message?.content);
+      else if (e.type === 'attachment' && e.attachment?.type === 'queued_command' && e.attachment.origin?.kind === 'peer') recado = textoDosBlocos(e.attachment.prompt);
+      if (recado != null && Number.isFinite(em)) {
+        const h = crypto.createHash('sha256').update(recado).digest('hex');
+        if (!recebidosVistos.some((v) => v[0] === h && Math.abs(v[1] - em) < 30 * MIN)) { recebidosVistos.push([h, em]); r.recebidos.push({ em }); }
       }
       // os avisos de fim das equipes chegam como turno, como anexo de fila ou como operação de fila
       let t = null;
       if (e.type === 'user' && e.origin?.kind === 'task-notification') t = textoDosBlocos(e.message?.content);
       else if (e.type === 'attachment' && e.attachment?.type === 'queued_command' && e.attachment.origin?.kind === 'task-notification') t = textoDosBlocos(e.attachment.prompt);
       else if (e.type === 'queue-operation' && e.operation === 'enqueue' && typeof e.content === 'string' && e.content.includes('<task-notification>')) t = e.content;
-      if (t && Number.isFinite(em)) for (const x of avisosDe(t)) r.avisos.push({ em, ...x });
+      if (t && Number.isFinite(em)) for (const x of avisosDe(t)) { r.avisos.push({ em, id: x.id, estado: x.estado }); if (x.prevoto != null && !r.prevotos.has(x.id)) r.prevotos.set(x.id, x.prevoto); }
     },
   });
   r.horas.sort((a, b) => a - b);
@@ -259,10 +476,11 @@ function lerVotos(repo, fuso) {
     const dia = /(\d{2})\/(\d{2})\/(\d{4})/.exec(linha);
     const horas = [...linha.matchAll(/\b(\d{1,2})h(\d{2})\b/g)].map((x) => horaDoDia(dia, +x[1], +x[2], fuso));
     const med = nota((/Mediana[:*\s]*([0-9]+(?:,[0-9]+)?)/.exec(t) || [])[1]);
+    const menor = nota((/Menor voto[:*\s]*([0-9]+(?:,[0-9]+)?)/i.exec(t) || [])[1]);
     if (!dia || !horas.length || med == null) continue;
     // "das 14h10 às 14h36" abre e fecha; uma hora só é a do voto (a abertura fica para quem chama)
     const unicas = [...new Set(horas)];
-    out.push({ equipe: m[1], rodada: +m[2], abre: unicas.length > 1 ? Math.min(...unicas) : null, fecha: Math.max(...unicas), nota: med });
+    out.push({ equipe: m[1], rodada: +m[2], abre: unicas.length > 1 ? Math.min(...unicas) : null, fecha: Math.max(...unicas), nota: med, menor });
   }
   return out.sort((a, b) => a.fecha - b.fecha);
 }
@@ -276,7 +494,7 @@ function lerQuando(repo, doc, fuso) {
 }
 
 // ---------------- principal ----------------
-export async function gerar({ transcricao, local, saida = local, repo = RAIZ, ate = null, diagnostico = false }) {
+export async function gerar({ transcricao, local, saida = local, repo = RAIZ, ate = null, diagnostico = false, subagentes = true }) {
   const M = await importar('public/arena/partida/index.js');
   const G = await importar('public/arena/partida/git.js');
   const T = await importar('public/arena/partida/texto.js');
@@ -304,14 +522,16 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
   if (!pessoa || !direcao) throw new Error('fatos.json precisa de "dono" e "direcao" com ids do elenco');
 
   const { commits, push } = lerGit(repo, ateMs);
-  const tr = await lerTranscricao(transcricao, ateMs, (texto) => A.assinaturaDoPedido(texto));
+  const tr = await lerTranscricao(transcricao, ateMs, (texto) => A.assinaturaDoPedido(texto), repo);
+  // os comandos das equipes: as transcrições dos subagentes, na pasta da sessão ao lado da transcrição
+  const comandosDasEquipes = subagentes ? await lerSubagentes(path.join(transcricao.replace(/\.jsonl$/, ''), 'subagents'), ateMs) : [];
   const votos = lerVotos(repo, fuso).filter((v) => ateMs == null || v.fecha <= ateMs);
 
   // ---- os fatos limpos (a linha do tempo) e os envelopes saem juntos ----
   const fatos = [];
   let ordem = 0;
   const fato = (em, quem, tipo, campos = {}, ev = null, projeto = null) => {
-    const f = { em, ordem: ordem++, quem: quem ? quem.id : null, tipo, ...campos, ...(ev ? { _ev: ev, _projeto: projeto } : {}) };
+    const f = { em, ordem: ordem++, quem: quem ? quem.id : null, tipo, ...campos, ...(ev ? { _ev: ev, _projeto: projeto } : {}), ...(tipo === 'acao' ? { _acao: true } : {}) };
     fatos.push(f);
     return f;
   };
@@ -414,8 +634,10 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
     const pa = a.id ? paradaDe.get(a.id) : null;
     let fim = null, estado = null;
     if (av) { fim = av.em; estado = av.estado === 'completed' ? 'concluida' : 'parada'; }
+    else if (a.voltaEm != null) { fim = a.voltaEm; estado = 'concluida'; }
     if (pa != null && (fim == null || pa < fim)) { fim = pa; estado = 'parada'; }
-    return { n: i, em: a.em, classe: a.classe, fluxo: !!a.fluxo, fim, estado };
+    const prevoto = (a.id && tr.prevotos.get(a.id)) ?? a.prevoto ?? null;
+    return { n: i, em: a.em, classe: a.classe, fluxo: !!a.fluxo, fim, estado, papeis: a.papeis, modelo: a.modelo, fundo: !!a.fundo, prevoto };
   });
   // primeiro as equipes sem aviso de fim cujo trabalho entrou num commit (fatos.json); depois os incidentes
   for (const regra of F.equipes_sem_aviso_de_fim || []) {
@@ -498,7 +720,7 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
       const antes = daPartida.filter((c) => c.em <= v.fecha).at(-1);
       abre = antes ? push.get(antes.hash) ?? antes.em : v.fecha - MIN; deduzido = 'abre no push do estado julgado';
     }
-    juris.push({ id: `juri-${v.equipe}-${v.rodada}`, equipe: v.equipe, rodada: v.rodada, abre, fecha: ep?.fim ?? v.fecha, nota: v.nota, deduzido, vezes: ep?.vezes || 1 });
+    juris.push({ id: `juri-${v.equipe}-${v.rodada}`, equipe: v.equipe, rodada: v.rodada, abre, fecha: ep?.fim ?? v.fecha, nota: v.nota, menor: v.menor, deduzido, vezes: ep?.vezes || 1 });
   }
   for (const e of episodios) if (!e.usado && e.abre >= inicioEm) juris.push({ id: `juri-${e.classe.slice(5)}-aberto`, equipe: e.classe.slice(5), rodada: null, abre: e.abre, fecha: e.fechado ? e.fim : null, nota: null, vezes: e.vezes });
   for (const j of juris.sort((a, b) => a.abre - b.abre)) {
@@ -575,7 +797,7 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
   // ---- presença da direção enquanto as equipes dela estão em campo (dedução, marcada): 14 min sem nenhum evento
   // dela, um sinal de presença; assim ela não "sai da arena" (15 min) com os aliados ainda trabalhando ----
   {
-    const dela = [...fatos.filter((f) => f.quem === direcao.id && f._ev).map((f) => f.em), FIM].sort((a, b) => a - b);
+    const dela = [...fatos.filter((f) => f.quem === direcao.id && f._ev && !f._acao).map((f) => f.em), FIM].sort((a, b) => a - b);
     const intervalos = equipes.filter((q) => !julgam(q.classe)).map((q) => [q.em, q.fim ?? FIM]);
     const emCampoEm = (t) => intervalos.some(([a, b]) => a <= t && t < b);
     for (let i = 1; i < dela.length; i++) {
@@ -583,6 +805,85 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
         if (!emCampoEm(s)) break;
         fato(s, direcao, 'presenca', { deduzido: 'equipes em campo' }, { tipo: 'ativo' });
       }
+    }
+  }
+
+  // ---- as nossas ações (o contrato dos dados de docs/arena/DIRECAO.md): um fato por ação real, sem texto ----
+  // O fato vai à linha do tempo com tudo o que se sabe (só números, opções e códigos). O envelope da gravação leva
+  // só os campos do contrato da partida (public/arena/partida/acoes.js), que devolve cada um como lance "acao"; o
+  // fato que não cabe no contrato (a medida sem valor, o júri que abre, o teste sem resultado) fica só na linha do
+  // tempo e no texto. As ações não contam para a presença nem para a experiência (essas seguem as regras do trabalho).
+  {
+    const acao = (em, quem, rico, ev = null) => {
+      if (em < inicioEm || (ateMs != null && em > ateMs)) return;
+      const f = fato(em, quem, 'acao', { acao: rico.tipo, ...rico, tipo: 'acao' }, ev ? { tipo: rico.tipo, ...ev } : null);
+      f._acao = true;
+    };
+    const minutos = (ms) => Math.max(0, Math.round(ms / MIN));
+    const rotaDe = (classe) => ROTA_DA_EQUIPE[classe] || 'meio';
+    const OFICIO = { mapa: 'codigo', partida: 'codigo', elenco: 'codigo', medicao: 'medida', roadmap: 'documento', auditoria: 'documento', 'juri-mapa': 'documento', 'juri-partida': 'documento', outras: 'outro' };
+    const TAMANHO = { pequena: 'curta', media: 'media', epica: 'longa' };
+    // a ordem do dono: cada mensagem digitada, pela assinatura
+    for (const p of tr.pedidos) acao(p.em, pessoa, { tipo: 'ordem', energia: p.energia, escala: p.escala, intencao: p.intencao },
+      { intencao: p.intencao, forca: p.energia, tamanho: TAMANHO[p.escala] || 'media' });
+    // a entrega ao dono e a reação: a primeira mensagem dele depois de cada entrega (antes da entrega seguinte)
+    entregas.forEach((e, i) => {
+      const id = `e${i + 1}`;
+      acao(e.em, direcao, { tipo: 'entrega', entrega: id, formato: e.formato, arquivos: e.arquivos ?? 1 }, { id, formato: e.formato });
+      const prox = entregas[i + 1]?.em ?? Infinity;
+      const r = tr.pedidos.find((p) => p.em > e.em && p.em < prox);
+      if (r) acao(r.em, pessoa, { tipo: 'reacao', reacao: r.reacao, entrega: id, minutos: minutos(r.em - e.em), energia: r.energia }, { veredito: r.reacao, forca: r.energia, alvo: id });
+    });
+    // o plano da direção: abre, acende passos, fecha
+    for (const p of tr.planos) {
+      const ev = p.fase === 'abre' ? { fase: 'abre', passos: Math.max(1, p.passos) } : p.fase === 'passo' ? { fase: 'passo', passos: Math.max(1, p.passos), passo: Math.max(1, p.feitos) } : { fase: 'fecha', passos: Math.max(1, p.passos) };
+      acao(p.em, direcao, { tipo: 'plano', fase: p.fase, passos: p.passos, feitos: p.feitos, fechou: p.fechou, novo: p.novo, ...(p.pelo_fecho ? { pelo_fecho: true } : {}) }, p.passos ? ev : null);
+    }
+    // a convocação e a volta de cada equipe (o júri e a auditoria também são convocados); o código da equipe é a
+    // classe e o número da chamada; a frente no palco é a rota da classe
+    for (const q of equipes) {
+      const equipe = `${q.classe}-${q.n + 1}`;
+      const modelo = q.modelo && q.modelo !== 'herdado' ? q.modelo : null;
+      acao(q.em, direcao, { tipo: 'convocacao', equipe, classe: q.classe, papeis: q.papeis ?? 1, modelo: q.modelo || 'herdado', fundo: q.fundo, fluxo: q.fluxo },
+        { equipe, frente: rotaDe(q.classe), papeis: q.papeis ?? 1, ...(modelo ? { modelo } : {}), oficio: OFICIO[q.classe] || 'outro' });
+      if (q.fim == null) continue;
+      const caiu = q.estado !== 'concluida';
+      acao(q.fim, null, { tipo: 'equipe_volta', equipe, classe: q.classe, resultado: caiu ? 'caiu' : 'entregou', motivo: q.deduzido ? 'commit' : q.estado === 'derrubada' ? 'derrubada' : caiu ? 'parada' : 'concluida', prevoto: q.prevoto ?? null, minutos: minutos(q.fim - q.em) },
+        { equipe, frente: rotaDe(q.classe), resultado: caiu ? 'caiu' : 'entregou', ...(q.prevoto != null ? { nota: q.prevoto } : {}), oficio: OFICIO[q.classe] || 'outro', ...(q.deduzido ? { deduzido: true } : {}) });
+    }
+    // o júri: abre (só na linha do tempo: o contrato da partida não tem a abertura) e fecha, com a mediana, o menor
+    // voto e o resultado (passa com 9,5 e nenhum voto abaixo de 9)
+    for (const j of juris) {
+      acao(j.abre, null, { tipo: 'juri', fase: 'abre', equipe: j.equipe, rodada: j.rodada ?? null, ...(j.vezes > 1 ? { chamadas: j.vezes } : {}), ...(j.deduzido ? { deduzido: true } : {}) });
+      if (j.fecha == null) continue;
+      const aprovado = j.nota != null && j.nota >= PASSA && (j.menor == null || j.menor >= 9);
+      acao(j.fecha, null, { tipo: 'juri', fase: 'fecha', equipe: j.equipe, rodada: j.rodada ?? null, mediana: j.nota ?? null, menor: j.menor ?? null, aprovado },
+        j.nota != null ? { fase: 'fecha', equipe: `juri-${j.equipe}${j.rodada ? `-r${j.rodada}` : ''}`, frente: rotaDe(`juri-${j.equipe}`), mediana: j.nota, resultado: aprovado ? 'aprovado' : 'refaz' } : null);
+    }
+    // os comandos de terminal: captura, medida, teste, envio ao git (da direção e das equipes)
+    for (const x of [...tr.comandos, ...comandosDasEquipes].sort((a, b) => a.em - b.em)) {
+      const rico = { tipo: x.tipo, por: x.por, ...(x.por === 'equipe' ? { classe: x.frente } : {}) };
+      const palco = x.por === 'equipe' ? { frente: rotaDe(x.frente) } : {};
+      let ev = null;
+      if (x.tipo === 'captura') { rico.script = x.script; ev = { ...palco, fase: 'tira' }; }
+      else if (x.tipo === 'medida') ev = null; // sem o valor medido (a saída do comando não é lida), não cabe no contrato
+      else if (x.tipo === 'teste') {
+        rico.bateria = x.bateria;
+        if (x.resultado) rico.resultado = x.resultado;
+        if (x.passaram != null) { rico.passaram = x.passaram; rico.falharam = x.falharam; ev = { ...palco, bateria: x.bateria, passou: x.passaram, falhou: x.falharam }; }
+      } else if (x.tipo === 'envio_git') { rico.remotos = x.remotos; ev = { ...palco, remotos: Math.max(1, x.remotos) }; }
+      acao(x.em, x.por === 'direcao' ? direcao : null, rico, ev);
+    }
+    // a energia: cada leitura do controle de ritmo; a troca de conta (o dono troca o cristal que esvaziou)
+    for (const x of tr.energia) acao(x.em, direcao, { tipo: 'energia', estado: x.estado, janela: x.janela },
+      { ritmo: x.estado === 'liberado' ? 'solta' : 'segura', ...(x.janela != null ? { janela: Math.round(x.janela * 10) / 1000 } : {}) });
+    for (const x of tr.contas) acao(x.em, pessoa, { tipo: 'troca_de_conta', conta: x.conta, de: x.de }, { de: `conta-${x.de}`, para: `conta-${x.conta}` });
+    // o recado de outra sessão
+    for (const x of tr.recebidos) acao(x.em, null, { tipo: 'recado' }, {});
+    // o portão: o commit que o fecha prova que estava aberto antes (dedução, marcada); depois, fechado
+    if (portao) {
+      acao(inicioEm, null, { tipo: 'portao', estado: 'aberto', deduzido: true }, { estado: 'aberto', deduzido: true });
+      acao(portao.em, null, { tipo: 'portao', estado: 'fechado', prova: `c${curto(portao.hash)}` }, { estado: 'fechado' });
     }
   }
 
@@ -595,8 +896,8 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
     if (h.tipo === 'agente') ficha.agente = true;
     ficha.xp = R.xpInicial(hist);
     let nivel = R.nivelDe(ficha.xp).nivel;
-    config_herois.push({ quem: quemDe(h), nome: h.nome, agente: h.tipo === 'agente', historico: hist, nivel });
-    for (const f of fatos.filter((x) => x.quem === h.id && x._ev)) {
+    config_herois.push({ quem: quemDe(h), nome: h.nome, agente: h.tipo === 'agente', ...(h.epiteto ? { epiteto: h.epiteto } : {}), historico: hist, nivel });
+    for (const f of fatos.filter((x) => x.quem === h.id && x._ev && !x._acao)) {
       const ev = f._ev.tipo === 'commit' ? { tipo: 'commit', commit: f._ev.commit } : f._ev;
       R.ganhar(ficha, ev, f.em);
       const n = R.nivelDe(ficha.xp).nivel;
@@ -640,9 +941,50 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
   // ---- a partida em texto ----
   const nomeDe = Object.fromEntries(config_herois.map((h) => [h.quem, h.nome]));
   const classeAgora = Object.fromEntries(config_herois.map((h) => [h.quem, Q.arquetipoDe(h.historico).id]));
-  const opcoes = { nome: nomeDe, heroiTitulo: (id) => (classeAgora[id] ? T.tituloDaClasse(classeAgora[id]) : null) };
+  // para pessoa, a classe do jogo não aparece: no lugar, o epíteto do elenco (o dono, 01/12/2026)
+  const pessoaDe = Object.fromEntries(config_herois.map((h, i) => [h.quem, elenco.herois[i].tipo !== 'agente']));
+  const epitetoDe = Object.fromEntries(config_herois.map((h, i) => [h.quem, elenco.herois[i].epiteto || null]));
+  const tituloDe = (id, classe) => (pessoaDe[id] ? epitetoDe[id] : classe ? T.tituloDaClasse(classe) : null);
+  const opcoes = { nome: nomeDe, heroiTitulo: (id) => tituloDe(id, classeAgora[id]) };
+  const ROTA_TXT = { cima: 'rota de cima', meio: 'rota do meio', baixo: 'rota de baixo', nucleo: 'Núcleo' };
+  const fraseDoLance = (l) => {
+    if (!pessoaDe[l.heroi]) return T.frase(l, opcoes);
+    if (l.tipo === 'heroi_entra') return `${nomeDe[l.heroi]}${epitetoDe[l.heroi] ? `, ${epitetoDe[l.heroi]},` : ''} entra na arena na ${ROTA_TXT[l.rota] || l.rota}: nível ${l.nivel}`;
+    if (l.tipo === 'classe') return null; // a troca de classe da pessoa não aparece
+    return T.frase(l, opcoes);
+  };
   const ROTULO_EQUIPE = { mapa: 'mapa', partida: 'partida', elenco: 'elenco', medicao: 'medição', roadmap: 'roadmap', auditoria: 'auditoria', outras: 'outras', 'juri-mapa': 'júri do mapa', 'juri-partida': 'júri da partida' };
   const virgula = (n) => String(n).replace('.', ',');
+  // a frase de cada ação: seca, só o tipo, os números e as opções do fato
+  const ESCALA_TXT = { pequena: 'pequena', media: 'média', epica: 'épica' };
+  const REACAO_TXT = { aprova: 'aprova', reprova: 'reprova', pede_mais: 'pede mais' };
+  const FORMATO_TXT = { video: 'vídeo', imagem: 'imagem', pagina: 'página', audio: 'áudio', documento: 'documento', arquivo: 'arquivo' };
+  const rotuloEq = (classe) => ROTULO_EQUIPE[classe] || classe;
+  const numEq = (eq) => String(eq).split('-').at(-1);
+  const POR_TXT = (f) => (f.por === 'direcao' ? 'pela direção' : `pela equipe (${rotuloEq(f.classe)})`);
+  const doJuri = (e) => (e === 'mapa' ? 'do mapa' : `da ${e}`);
+  const fraseDaAcao = (f) => {
+    const q = f.quem ? `[${nomes(f.quem)}]` : '';
+    switch (f.acao) {
+      case 'ordem': return `ordem do dono ${q}: energia ${virgula(f.energia)}, escala ${ESCALA_TXT[f.escala] || f.escala}, intenção ${f.intencao}`;
+      case 'reacao': return `reação do dono à entrega ${f.entrega.slice(1)} ${q}: ${REACAO_TXT[f.reacao]} (${f.minutos} min depois)`;
+      case 'entrega': return `entrega ao dono ${f.entrega.slice(1)} ${q}: ${f.arquivos} arquivo(s), ${FORMATO_TXT[f.formato] || f.formato}`;
+      case 'plano': return `plano ${q}: ${f.fase === 'abre' ? 'abre' : f.fase === 'passo' ? 'passo' : 'fecha'}, ${f.passos} passos, ${f.feitos} feitos${f.pelo_fecho ? ' (no fecho do turno)' : ''}`;
+      case 'convocacao': return `convocação ${q}: equipe ${numEq(f.equipe)} (${rotuloEq(f.classe)}), ${f.papeis} papel(éis), modelo ${f.modelo}${f.fluxo ? ', fluxo' : ''}${f.fundo ? ', em segundo plano' : ''}`;
+      case 'equipe_volta': return `volta da equipe ${numEq(f.equipe)} (${rotuloEq(f.classe)}): ${f.resultado}${f.motivo === 'derrubada' ? ' (derrubada por incidente)' : f.motivo === 'parada' ? ' (parada)' : f.motivo === 'commit' ? ' (dedução: o trabalho entrou num commit)' : ''}, ${f.minutos} min${f.prevoto != null ? `, pré-voto ${virgula(f.prevoto)}` : ''}`;
+      case 'juri': return f.fase === 'abre' ? `júri ${doJuri(f.equipe)}${f.rodada ? `, rodada ${f.rodada}` : ''}: abre${f.chamadas ? ` (chamado ${f.chamadas} vezes)` : ''}${f.deduzido ? ' (hora deduzida)' : ''}`
+        : `júri ${doJuri(f.equipe)}${f.rodada ? `, rodada ${f.rodada}` : ''}: fecha, mediana ${f.mediana != null ? virgula(f.mediana) : '-'}, menor ${f.menor != null ? virgula(f.menor) : '-'}, ${f.aprovado ? 'aprovado' : 'reprovado'}`;
+      case 'captura': return `captura (${f.script}) ${POR_TXT(f)}`;
+      case 'medida': return `medida contra a referência ${POR_TXT(f)}`;
+      case 'teste': return `teste (${f.bateria}) ${POR_TXT(f)}${f.resultado ? `: ${f.resultado}` : ''}${f.passaram != null ? ` (${f.passaram} ok, ${f.falharam} falha(s))` : ''}`;
+      case 'envio_git': return `envio ao git ${POR_TXT(f)}: ${f.remotos} push(es)`;
+      case 'energia': return `energia ${q}: ${f.estado === 'liberado' ? 'liberado' : 'segure'}${f.janela != null ? `, janela de 5 h em ${virgula(f.janela)}%` : ''}`;
+      case 'troca_de_conta': return `troca de conta ${q}: conta ${f.de} para conta ${f.conta}`;
+      case 'recado': return 'recado de outra sessão';
+      case 'portao': return `portão do site: ${f.estado}${f.prova ? ` (${f.prova.slice(1)})` : ''}${f.deduzido ? ' (dedução: o commit que fecha prova que estava aberto)' : ''}`;
+      default: return f.acao;
+    }
+  };
   const quando = (t) => { const d = new Date(t + fuso * MIN); const p2 = (n) => String(n).padStart(2, '0'); return `${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`; };
   const notaDoLance = (l) => {
     const f = typeof l.causa === 'number' ? notaDe.get(l.causa) : null;
@@ -673,18 +1015,31 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
   linhas.push(`# Heróis: ${elenco.herois.map(descricaoDoHeroi).join('; ')}.`);
   linhas.push(`# Objetivo: ${O.titulo || O.id}. ${O.marcos} marcos, um por torre; ${listaMarcos.length} cumpridos com prova; faltam: ${(O.pendentes || []).join('; ')}.`);
   if (prologo.commits) linhas.push(`# Prólogo (fora da partida): de ${quando(prologo.de).slice(0, 5)} a ${quando(prologo.ate).slice(0, 5)}, ${Object.entries(prologo.porAutor).map(([id, n]) => `${nomes(id)} com ${n} commits`).join(', ')}, ${prologo.comCoautor} deles com o Claude como coautor (por tipo: ${fmtTipos(prologo.porTipo)}). Fora do elenco: ${prologo.foraDoElenco} commits do vigia de dependências, que não entram.`);
-  linhas.push('# Hora de Brasília · lance · (de onde vem)');
+  linhas.push('# Hora de Brasília · lance · (de onde vem). As linhas "ação" são as nossas ações, escritas por este leitor a partir dos envelopes.');
+  // as nossas ações, pelo leitor daqui (a partida ainda pode recusar os tipos novos; se aceitar, o lance "acao" dela
+  // não é escrito duas vezes)
+  const acoesTxt = doPeriodo.filter((f) => f._acao).map((f) => ({ em: f.em, texto: `${fraseDaAcao(f)}${f.seq == null ? ' (só na linha do tempo)' : ''}` }));
+  let ia = 0;
   for (const l of lances) {
+    while (ia < acoesTxt.length && acoesTxt[ia].em <= l.em) { linhas.push(`${quando(acoesTxt[ia].em)} · ação ${acoesTxt[ia].texto}`); ia++; }
     if (l.tipo === 'heroi_entra' || l.tipo === 'classe') classeAgora[l.heroi] = l.classe;
-    linhas.push(`${quando(l.em)} · ${T.frase(l, opcoes)}${notaDoLance(l)}`);
+    if (l.tipo === 'acao') continue;
+    const fr = fraseDoLance(l);
+    if (fr != null) linhas.push(`${quando(l.em)} · ${fr}${notaDoLance(l)}`);
   }
+  for (; ia < acoesTxt.length; ia++) linhas.push(`${quando(acoesTxt[ia].em)} · ação ${acoesTxt[ia].texto}`);
   const ret = M.retrato(partida);
   const contagem = {};
   for (const l of lances) contagem[l.tipo] = (contagem[l.tipo] || 0) + 1;
   linhas.push('');
   linhas.push(`# contagem por tipo (${lances.length} lances): ${fmtTipos(contagem)}`);
   linhas.push(`# fim: ${ret.fim || 'em curso'} · torres deles caídas: ${ret.placar.torres} de 11 · Núcleo deles de pé: ${ret.nucleos.eles.caido ? 'não' : 'sim'} · marcos ${ret.objetivo.cumpridos} de ${ret.objetivo.marcos}`);
-  linhas.push(`# heróis no fim: ${ret.herois.map((h) => `${nomeDe[h.id]}: ${T.tituloDaClasse(h.classe)}, nível ${h.nivel}${h.itens.length ? `, itens ${h.itens.join(' ')}` : ''}`).join('; ')}`);
+  linhas.push(`# heróis no fim: ${ret.herois.map((h) => `${nomeDe[h.id]}: ${tituloDe(h.id, h.classe)}, nível ${h.nivel}${h.itens.length ? `, itens ${h.itens.join(' ')}` : ''}`).join('; ')}`);
+  const contaAcoes = {};
+  for (const f of doPeriodo) if (f._acao) contaAcoes[f.acao] = (contaAcoes[f.acao] || 0) + 1;
+  const acaoNaPartida = lances.filter((l) => l.tipo === 'acao').length;
+  const naGravacao = doPeriodo.filter((f) => f._acao && f.seq != null).length;
+  linhas.push(`# as nossas ações (${Object.values(contaAcoes).reduce((s2, v) => s2 + v, 0)} fatos, ${naGravacao} deles com envelope na gravação): ${fmtTipos(contaAcoes)}; a partida devolveu ${acaoNaPartida} como lance "acao"${acaoNaPartida ? '' : ' (ainda recusa os tipos novos: as linhas "ação" vêm deste leitor)'}`);
   linhas.push(`# placar do time: ${JSON.stringify(ret.placar)}`);
 
   // ---- a linha do tempo (só números, opções de lista e os rótulos dos marcos) ----
@@ -693,7 +1048,7 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
     versao: 1, fuso, inicio: iso(inicioEm), fim: iso(FIM),
     leia: 'Os fatos limpos da nossa partida, em ordem. Quem: o id do elenco (elenco-real.json); null é do time ou do lado deles. Nenhum texto da transcrição, nenhuma mensagem, nenhum assunto de commit.',
     prologo: { de: prologo.de ? iso(prologo.de) : null, ate: prologo.ate ? iso(prologo.ate) : null, commits: prologo.commits, por_autor: prologo.porAutor, com_coautor: prologo.comCoautor, por_tipo: prologo.porTipo, fora_do_elenco: prologo.foraDoElenco },
-    historico_inicial: Object.fromEntries(config_herois.map((h, i) => [elenco.herois[i].id, { classe: Q.arquetipoDe(h.historico).id, nivel: h.nivel, commits: h.historico }])),
+    historico_inicial: Object.fromEntries(config_herois.map((h, i) => [elenco.herois[i].id, { ...(pessoaDe[h.quem] ? { epiteto: epitetoDe[h.quem] } : { classe: Q.arquetipoDe(h.historico).id }), nivel: h.nivel, commits: h.historico }])),
     objetivo: { id: O.id, titulo: O.titulo, marcos: O.marcos, cumpridos: listaMarcos.map((m) => ({ id: m.id, titulo: m.titulo, em: iso(m.em), prova: m.prova })), pendentes: O.pendentes || [] },
     fatos: doPeriodo.map((f) => { const { em, ordem: _o, _ev, _projeto, ...resto } = f; return { em: iso(em), ...resto }; }),
   };
@@ -712,6 +1067,9 @@ export async function gerar({ transcricao, local, saida = local, repo = RAIZ, at
     console.log(`absorvidos: ${fmtTipos(absorvidos) || 'nenhum'}`);
     console.log(`contagem: ${fmtTipos(contagem)}`);
     console.log(`reprovação do dono: ${reprovacaoEm ? quando(reprovacaoEm) : 'não achada'}`);
+    console.log(`ações: ${fmtTipos(contaAcoes)} · a partida devolveu ${acaoNaPartida} como lance "acao"`);
+    const comTexto = doPeriodo.filter((f) => f._acao && !Object.entries(f).every(([k, v]) => k.startsWith('_') || k === 'em' || k === 'ordem' || valorSemTexto(v))).length;
+    console.log(`ações com texto num campo: ${comTexto}; recusadas pela partida: ${fmtTipos(Object.fromEntries(Object.entries(absorvidos).filter(([k]) => / ação: /.test(k)))) || 'nenhuma'}`);
   }
   return { gravacao, lances, contagem, absorvidos, partida, linhaDoTempo, marcos: listaMarcos, retrato: ret };
 }
@@ -721,16 +1079,16 @@ const souPrincipal = process.argv[1] && pathToFileURL(path.resolve(process.argv[
 if (souPrincipal) {
   const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : process.argv.includes(`--${k}`) ? true : d; };
   const transcricao = arg('transcricao'), local = arg('local');
-  if (!transcricao || !local) { console.error('uso: node scripts/nossa-historia.mjs --transcricao=<sessao.jsonl> --local=<pasta> [--copia=<pasta>] [--saida=<pasta>] [--ate=<ISO>] [--repo=<pasta>] [--diagnostico]'); process.exit(2); }
+  if (!transcricao || !local) { console.error('uso: node scripts/nossa-historia.mjs --transcricao=<sessao.jsonl> --local=<pasta> [--copia=<pasta>] [--saida=<pasta>] [--ate=<ISO>] [--repo=<pasta>] [--sem-subagentes] [--diagnostico]'); process.exit(2); }
   const saida = arg('saida', local);
-  const r = await gerar({ transcricao, local, saida, repo: arg('repo', RAIZ), ate: arg('ate', null), diagnostico: !!arg('diagnostico') });
+  const r = await gerar({ transcricao, local, saida, repo: arg('repo', RAIZ), ate: arg('ate', null), diagnostico: !!arg('diagnostico'), subagentes: !arg('sem-subagentes') });
   const copia = arg('copia');
   if (copia) {
     fs.mkdirSync(copia, { recursive: true });
     for (const f of ['linha-do-tempo.json', 'gravacao.json', 'partida.txt']) fs.copyFileSync(path.join(saida, f), path.join(copia, f));
     // as entradas locais e as fotos que o elenco cita (só o nome do arquivo, dentro da pasta local)
     const fotos = (() => { try { return JSON.parse(fs.readFileSync(path.join(local, 'elenco-real.json'), 'utf8')).herois.map((h) => h.foto).filter((f) => typeof f === 'string' && f === path.basename(f)); } catch { return []; } })();
-    for (const f of ['elenco-real.json', 'fatos.json', 'LEIA.md', ...fotos]) if (fs.existsSync(path.join(local, f))) fs.copyFileSync(path.join(local, f), path.join(copia, f));
+    for (const f of ['elenco-real.json', 'fatos.json', 'privacidade.json', 'LEIA.md', ...fotos]) if (fs.existsSync(path.join(local, f))) fs.copyFileSync(path.join(local, f), path.join(copia, f));
   }
   console.log(`${r.gravacao.envelopes.length} eventos, ${r.lances.length} lances; marcos com prova: ${r.marcos.length}; torres caídas: ${r.retrato.placar.torres}; arquivos em ${saida}${copia ? ' (e a cópia)' : ''}`);
 }

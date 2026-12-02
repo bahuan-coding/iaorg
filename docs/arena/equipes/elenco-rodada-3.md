@@ -1,6 +1,6 @@
 # Elenco e encaixes: pedido da rodada 3
 
-Para o mesmo time de [`partida-na-tela.md`](partida-na-tela.md) (sete papéis, Opus). Leia antes o seu pré-voto da rodada 2 ([`../votos/elenco-rodada-2.md`](../votos/elenco-rodada-2.md)), [`../ELENCO.md`](../ELENCO.md) e a regra de máquina das capturas em [`LEIA.md`](LEIA.md) (uma por vez, por software, sem `--gpu`). **Não faça commit nem mexa em git.** Seus arquivos são os das rodadas 1 e 2; nesta rodada a direção empresta também, em `construcoes.js`, o pavilhão branco da cova do nosso lado (só ele).
+Para o mesmo time de [`partida-na-tela.md`](partida-na-tela.md) (oito papéis, com o roteirista, Opus). Leia antes o seu pré-voto da rodada 2 ([`../votos/elenco-rodada-2.md`](../votos/elenco-rodada-2.md)), [`../ELENCO.md`](../ELENCO.md) e a regra de máquina das capturas em [`LEIA.md`](LEIA.md) (uma por vez, por software, sem `--gpu`). **Não faça commit nem mexa em git.** Seus arquivos são os das rodadas 1 e 2; nesta rodada a direção empresta também, em `construcoes.js`, o pavilhão branco da cova do nosso lado (só ele).
 
 A rodada 2 deu 7,5 no pré-voto. O Guardião virou um momento e os nomes estão na tela. O que ainda separa da referência do gênero é a luta das tropas, que parece parada entre um golpe e outro, e a leitura de longe. É a terceira rodada: ao fim dela a direção chama o júri do elenco.
 

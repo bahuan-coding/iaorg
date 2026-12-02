@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { buildCharacter } from '/avatars.js';
 
 // ---------------- o vocabulário (palavras → cores) ----------------
-const PELES = [['muito clara', '#f2d3bb'], ['morena clara', '#c8916a'], ['morena escura', '#8a5839'], ['clara', '#e9be9c'], ['morena', '#a36c49'], ['parda', '#9e6947'], ['oliva', '#b58a60'], ['negra', '#684029'], ['preta', '#5d3823'], ['escura', '#6e4430']];
+const PELES = [['muito clara', '#f2d3bb'], ['morena clara', '#c8916a'], ['morena escura', '#8a5839'], ['clara', '#e9be9c'], ['morena', '#985f40'], ['parda', '#9e6947'], ['oliva', '#b58a60'], ['negra', '#684029'], ['preta', '#5d3823'], ['escura', '#6e4430']];
 const CABELOS = [['grisalho', '#8f8a84'], ['branco', '#d8d4cc'], ['loiro', '#c9a45a'], ['ruivo', '#9a4a26'], ['castanho', '#4a3324'], ['preto', '#16120f'], ['escuro', '#1d1713']];
 const ROUPAS = [['preta', '#1a1a1e'], ['preto', '#1a1a1e'], ['branca', '#e6e3dc'], ['branco', '#e6e3dc'], ['cinza', '#595a60'], ['azul', '#2b4e8c'], ['vermelha', '#8c2a2a'], ['verde', '#2e6941'], ['marrom', '#5a3a26'], ['bege', '#c8b18c'], ['amarela', '#d6af3a'], ['roxa', '#58398a']];
 const LUZES = [['âmbar', '#ffaa28'], ['ambar', '#ffaa28'], ['dourad', '#ffd76a'], ['ouro', '#ffd76a'], ['laranja', '#ff8a2a'], ['azul', '#58b8ff'], ['ciano', '#4fe0ff'], ['verde', '#6cf0a0'], ['vermelh', '#ff4a5a'], ['roxa', '#b48cff'], ['rosa', '#ff8ad0'], ['branca', '#f4f0e6']];
@@ -26,9 +26,11 @@ const achar = (t, lista, padrao) => { const s = baixo(t); for (const [k, v] of l
 export function lerAparencia(a = {}) {
   const pele = achar(a.pele, PELES, '#c8916a');
   const cab = baixo(a.cabelo);
-  const cabelo = { estilo: tem(cab, 'careca', 'sem cabelo') ? 'careca' : tem(cab, 'raspad', 'máquina', 'maquina', 'bem curto') ? 'raspado' : 'curto', cor: achar(cab, CABELOS, '#1f1915') };
+  const cabelo = { estilo: tem(cab, 'careca', 'sem cabelo') ? 'careca' : tem(cab, 'raspad', 'máquina', 'maquina', 'bem curto') ? 'raspado' : 'curto', cor: achar(cab.replace(/(com\s+)?(alguns\s+)?(fios|pelos)\s+(grisalh|branc)\w*/g, ' '), CABELOS, '#1f1915') };
   const bb = baixo(a.barba);
-  const barba = !bb || tem(bb, 'sem barba', 'nenhuma', 'sem ') ? null : { cor: achar(bb, CABELOS, '#1d1713'), grisalha: tem(bb, 'grisalh', 'fios brancos') ? (tem(bb, 'muito', 'bastante') ? 0.34 : 0.2) : 0, cheia: tem(bb, 'cheia', 'grande', 'longa') };
+  // a cor de base sai sem os "fios grisalhos" (eles são uma parte dos fios, não a cor da barba toda)
+  const semFios = (t) => t.replace(/(com\s+)?(alguns\s+)?(fios|pelos)\s+(grisalh|branc)\w*/g, ' ');
+  const barba = !bb || tem(bb, 'sem barba', 'nenhuma', 'sem ') ? null : { cor: achar(semFios(bb), CABELOS, '#1d1713'), grisalha: tem(bb, 'grisalh', 'fios brancos') ? (tem(bb, 'muito', 'bastante') ? 0.34 : 0.2) : 0, cheia: tem(bb, 'cheia', 'grande', 'longa') };
   const roupa = baixo(a.roupa);
   const br = baixo(a.brinco);
   const brinco = !br || tem(br, 'sem', 'nenhum') ? null : { lados: tem(br, 'duas', 'ambas') ? [1, -1] : tem(br, 'direit') ? [-1] : [1], cor: tem(br, 'ouro', 'dourad') ? '#e8c35a' : '#dcd8d0', grande: tem(br, 'grande') };
@@ -106,7 +108,7 @@ function presoAoOsso(c, malha, nome) {
 const malhaDe = (c, sufixo) => { let m = null; c.root.traverse((o) => { if (!m && o.isSkinnedMesh && o.name.endsWith(sufixo)) m = o; }); return m; };
 
 // ---------------- a pessoa ----------------
-const NOMES_PESSOA = ['pele', 'cabelo', 'barba', 'grisalho', 'olhos', 'camiseta', 'calca', 'sapato', 'gola'];
+const NOMES_PESSOA = ['pele', 'cabelo', 'barba', 'grisalho', 'olhos', 'camiseta', 'calca', 'sapato', 'gola', 'sobrancelha'];
 // A linha do cabelo no modelo do Bárbaro (careca e de barba cheia, o corpo que lê melhor um cabelo raspado com
 // barba): alta na testa, acima da orelha dos lados, na nuca atrás. Medida nos vértices do modelo (altura 1,13 a 2,19).
 const linhaDoCabelo = (z) => (z > 0.28 ? 1.93 : z > -0.1 ? 1.74 + ((z + 0.1) / 0.38) * 0.19 : Math.max(1.42, 1.74 + (z + 0.1) * 0.9));
@@ -121,19 +123,21 @@ export async function montarPessoa(ap, id) {
   const c = await buildCharacter({ char, outfit: '', parts: { BearHat: false, Helmet: false, HelmetVisor: false, Cape: false } }, id);
   const cores = {
     pele: ap.pele,
-    cabelo: ap.cabelo.estilo === 'careca' ? misturar(ap.pele, '#000000', 0.08) : ap.cabelo.estilo === 'raspado' ? misturar(ap.cabelo.cor, ap.pele, 0.22) : ap.cabelo.cor,
-    barba: ap.barba?.cor || ap.pele, grisalho: misturar(ap.barba?.cor || '#888888', '#c9c4bc', 0.82), olhos: '#120e0c',
+    cabelo: ap.cabelo.estilo === 'careca' ? misturar(ap.pele, '#000000', 0.08) : ap.cabelo.estilo === 'raspado' ? misturar(ap.cabelo.cor, ap.pele, 0.3) : ap.cabelo.cor,
+    barba: ap.barba?.cor || ap.pele, grisalho: misturar(ap.barba?.cor || '#888888', '#c9c4bc', 0.6), olhos: '#120e0c',
+    // as sobrancelhas do Bárbaro são grandes: um tom acima da barba, misturado à pele, para o rosto não ler bravo
+    sobrancelha: misturar(ap.barba?.cor || ap.cabelo.cor, ap.pele, 0.42),
     camiseta: ap.roupa.cor, gola: misturar(ap.roupa.cor, '#ffffff', 0.1), calca: ap.calca, sapato: ap.sapato,
   };
   const tex = atlas(cores, NOMES_PESSOA);
   const regiao = {
     // (no Bárbaro o quadradinho da barba é também o das sobrancelhas, acima de 1,6: elas ficam escuras, sem fio cinza)
-    Head: (t) => (t.q === 'c2r0' ? 'olhos' : t.q === 'c1r0' && char === 'barbarian' ? (ap.barba?.grisalha && t.y < 1.58 && sorteio(t.n, 7) < ap.barba.grisalha ? 'grisalho' : 'barba')
+    Head: (t) => (t.q === 'c2r0' ? 'olhos' : t.q === 'c1r0' && char === 'barbarian' ? (t.y >= 1.6 ? 'sobrancelha' : ap.barba?.grisalha && sorteio(t.n, 7) < ap.barba.grisalha * 0.8 ? 'grisalho' : 'barba')
       : t.q === 'c1r0' ? 'cabelo' : (t.y > linhaDoCabelo(t.z) && (Math.abs(t.x) < 0.48 || t.y > 1.95)) ? 'cabelo' : 'pele'),
     // tronco: camiseta; o pescoço fica pele; da cintura para baixo, calça
     Body: (t) => (t.y > 1.2 && Math.abs(t.x) < 0.2 && t.q === 'c0r0' ? 'pele' : t.y > 0.78 ? 'camiseta' : 'calca'),
     // braços (abertos em x no modelo): manga curta até a metade do braço; dali para fora, pele (braço e mão)
-    Arm: (t) => (Math.abs(t.x) < (ap.roupa.mangas === 'longas' ? 0.78 : 0.36) ? (Math.abs(t.x) > (ap.roupa.mangas === 'longas' ? 0.74 : 0.33) ? 'gola' : 'camiseta') : 'pele'),
+    Arm: (t) => (Math.abs(t.x) < (ap.roupa.mangas === 'longas' ? 0.78 : 0.43) ? (Math.abs(t.x) > (ap.roupa.mangas === 'longas' ? 0.74 : 0.4) ? 'gola' : 'camiseta') : 'pele'),
     Leg: (t) => (t.y < 0.25 || t.q === 'c6r1' || t.q === 'c3r1' ? 'sapato' : 'calca'),
   };
   c.root.traverse((o) => {

@@ -1,6 +1,6 @@
 # Equipe da multiempresa
 
-Três papéis, quem constrói: engenheiro de separação de dados entre empresas, desenhista da chegada de uma empresa nova (do cadastro à primeira partida) e engenheiro de limites e custos por empresa. Modelo: Opus.
+Quatro papéis, quem constrói: engenheiro de separação de dados entre empresas, desenhista da chegada de uma empresa nova (do cadastro à primeira partida) e engenheiro de limites e custos por empresa e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), a fase [`../roadmap/19-multiempresa.md`](../roadmap/19-multiempresa.md), `docs/arena/PRIVACIDADE.md` (quando existir) e o tópico "multiempresa" de [`../ACERVO.md`](../ACERVO.md). Outras empresas vão usar a Arena para contar a própria história. O defeito mais grave possível aqui é um dado de uma empresa aparecer na outra.
 
@@ -72,6 +72,7 @@ Votos cruzados: `mapa` (`AR-MULT-009`, `AR-MULT-011`), `historia` (`AR-MULT-010`
 | 8 | Texto público sob cuidado | nomes e objetivos públicos passam pela lista de termos, e um texto retirado some em minutos | há regra, mas a retirada é manual e lenta |
 | 9 | Custo | o custo de cada empresa a mais está medido e tem teto | estimado, sem medida |
 | 10 | Uma empresa de verdade | uma segunda empresa usou por uma semana e as observações viraram fichas e correções | testado só com empresas de mentira |
+| 11 | Roteiro | uma empresa nova vê a própria história em primeiro plano, com as próprias ações e o próprio nome, sem nome nem fato de outra empresa; a mecânica do gênero é só o palco dela | a empresa nova usa, mas os rótulos são genéricos e as ações dela não aparecem em primeiro plano |
 
 ## Resposta final
 

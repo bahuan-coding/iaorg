@@ -1,6 +1,6 @@
 # Equipe dos testes e do CI
 
-Três papéis, quem constrói: engenheiro de testes (regras e propriedades), engenheiro de testes de tela (navegador sem tela, fotos de regressão) e engenheiro de integração contínua. Modelo: Opus. Rodar os testes e juntar as saídas é coleta: Sonnet ou Haiku.
+Quatro papéis, quem constrói: engenheiro de testes (regras e propriedades), engenheiro de testes de tela (navegador sem tela, fotos de regressão) e engenheiro de integração contínua e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus. Rodar os testes e juntar as saídas é coleta: Sonnet ou Haiku.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md) (a tabela de arquivos da seção 5 é a base de um dos guardas), [`../INTERFACES.md`](../INTERFACES.md), a fase [`../roadmap/16-testes-e-ci.md`](../roadmap/16-testes-e-ci.md), o `.github/workflows/ci.yml` de hoje e o tópico "testes" de [`../ACERVO.md`](../ACERVO.md). O que dá para conferir por máquina tem que ser conferido por máquina, para o voto dos júris ficar com o que só o olho julga.
 
@@ -74,6 +74,7 @@ Votos cruzados: `partida` (`AR-TEST-007`), `mapa` (`AR-TEST-009`), `interface` (
 | 9 | Sem custo e sem rede | nenhum teste chama serviço externo; nenhum segredo de verdade | um teste depende da rede, com alternativa |
 | 10 | Qualquer um roda | o contribuidor de fora roda tudo do zero só com `TESTES.md` | roda, depois de adivinhar um passo |
 | 11 | Honestidade do verde | o documento diz o que cada conferência **não** garante | o documento lista o que é testado, sem dizer os limites |
+| 12 | Roteiro | os testes e as fotos de regressão pegam o que o roteiro proíbe: texto de pedido, nome trocado por rótulo, lance sem fato, simulação sem marca e mecânica do gênero sem ação nossa; defeito plantado de roteiro faz o teste falhar | os testes pegam texto de pedido, mas não pegam um rótulo no lugar do nome nem lance sem fato |
 
 ## Resposta final
 

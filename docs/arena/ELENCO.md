@@ -144,14 +144,44 @@ Provas em `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/`.
 
 Vídeo: `partida-simulada-v4.mp4` e `partida-simulada-v4-leve.mp4`, os mesmos segmentos e instantes da v3 (roteiro em `video/gravar-v4.sh`).
 
-## Rodada 4: a nossa partida (pedido da direção, 01/12/2026, 19h44; em obra)
+## Rodada 4: a nossa partida (pedido da direção, 01/12/2026, 19h44 e 21h20)
 
-Pedido: tocar a partida real da pasta local (`?fonte=nossa`), com o elenco real, o nome sempre primeiro e a marca da empresa no nosso lado. Os dados reais e a marca ficam só em `public/arena/local/` (fora do git, servidos só nesta máquina); o código lê o que estiver lá e, sem a pasta, a página segue como antes.
+Pedido: tocar a partida real da pasta local (`?fonte=nossa`), com o elenco real, o nome sempre primeiro e a marca da empresa no nosso lado; e, pela direção nova do dono (21h20, topo de [`DIRECAO.md`](DIRECAO.md)), a direção entra no jogo como personagem. Os dados reais e a marca ficam só em `public/arena/local/` (fora do git, servidos só nesta máquina); o código lê o que estiver lá e, sem a pasta, a página segue como antes. Nenhum nome, foto, perfil ou cor de marca está no código: tudo vem do elenco real e de `empresa.json` da pasta local.
 
 O roteiro (cinco linhas, escritas antes de mexer; conferidas no fim desta seção):
 
-1. Abre a cartela: a marca da empresa, a partida, as horas de começo e fim, e o elenco pelo nome e pelo epíteto.
-2. O dono do produto entra pela fonte com o rosto dele (pele, cabelo, barba, camiseta, brinco) e deixa um rastro de luz âmbar e dourada a cada passo; a placa diz só o nome.
-3. Ele pede: o pedido vira habilidade, a suprema corta a tela em luz dourada, e o registro escreve o nome dele, sem a classe.
-4. O Claude, de capuz e sem rosto, chama as equipes: figuras de luz encapuzadas, cada uma na cor da sua frente, andam em volta dele; os quartéis e as torres nossas levam a marca da empresa.
-5. Quem clica num herói (ou a câmera que o segue) vê a ficha: a foto, o nome grande, o epíteto, o perfil e o que ele fez na partida.
+1. Abre a cartela: o logotipo da empresa, a partida, as horas de começo e fim, e o elenco pelo nome, com o papel da direção e os epítetos.
+2. O dono do produto entra pela fonte com o rosto dele (pele, cabelo, barba, camiseta, brinco, da aparência do elenco real) e deixa um rastro na luz da identidade visual dele a cada passo; a placa diz só o nome.
+3. Ele pede: o pedido vira habilidade, a suprema corta a tela, e o registro escreve o nome dele, sem a classe.
+4. A direção, figura de luz quente sem rosto, espera ao lado dele na base e anda até onde a ação dela acontece; as equipes de agentes que ela chama são figuras de capuz sem rosto, cada uma na cor da sua frente; os quartéis e as torres nossas levam a marca da empresa.
+5. Quem clica num herói (ou a câmera que o segue) vê a ficha: a foto (só a da pasta local), o nome grande, o papel curto, o epíteto, o perfil e o que ele fez na partida.
+
+### O que entrou
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| A nossa partida | `main.js` (`lerNossa`) | `?fonte=nossa` lê `gravacao.json` e `elenco-real.json` da pasta local; casa os heróis pelo nome, pelo código ou pelos apelidos; nome, tipo, papel e epíteto vão para a configuração da partida, e aparência, perfil e foto ficam em `arena.nossa`. Toca comprimida (escala 75, os trechos parados até 10 vezes mais rápido: ~8 min de tela para 25 h), com a hora real no relógio do topo; `?t=` aceita a hora (`t=21h46`, `t=01/12-09h56`). Sem os arquivos, a demonstração, como antes. O selo diz DADOS REAIS |
+| O nome primeiro | `nomes.js` (`quemE`, `fraseSeca`), `herois.js`, `tela.js` | placa, disco do topo e registro dizem só o nome; a classe da pessoa do elenco real não aparece em lugar nenhum (no lugar, o epíteto); a do agente vai pequena na ficha; o nível aparece sempre. A demonstração segue com os nomes fictícios dela |
+| A pessoa com a cara dela | `pessoas.js` (`lerAparencia`, `montarPessoa`) | a aparência em palavras vira cores e peças: o Bárbaro do KayKit repintado triângulo a triângulo (pele, cabelo raspado, barba com uma parte dos fios grisalhos, sobrancelhas suaves, camiseta, calça), brinco e sorriso por código, presos ao osso da cabeça. A cor de base da barba sai sem os "fios grisalhos" (eles são uma parte dos fios, não a cor toda) |
+| O rastro de luz | `rastros.js` | três fitas na luz da identidade visual da pessoa, com faíscas, quando ela anda e quando lança habilidade |
+| A direção no jogo | `direcao.js` (`montarDirecao`, `ehDirecao`), `herois.js` | o agente do elenco real cujo papel começa por "a direção" ganha corpo próprio, feito por código: manto de pano claro iluminado por dentro, capuz inclinado para trás com o miolo de luz no lugar do rosto, duas mãos de luz soltas que fazem os gestos, pontos de luz em órbita e o brilho no chão; flutua, sem pernas, a 0,9 do tamanho do herói. Sem marca de empresa nenhuma. Sem ação (descansa ou fora), não some nem senta na rota: vai para o lado do líder (a pessoa cujo papel diz "líder") quando ele está na base, ou espera na praça; com ação (rota, cova do Guardião), anda até lá. Na tela, a cor dela é creme; o âmbar fica para o líder |
+| As equipes de agentes | `pessoas.js` (`geometriaDoAliado`, `FRENTE`), `efeitos.js` | capuz sem rosto e fenda de luz, na cor da frente da equipe (mapa e motor, partida e dados, elenco e tela), lida da linha do tempo |
+| A ficha | `ficha.js` | abre no clique (placa, disco ou corpo) e, curta, quando a câmera acompanha um herói; foto só da pasta local (sem foto: a inicial; agente: o capuz; direção: a figura de luz), nome, papel curto (o começo do papel, até os dois-pontos), epíteto, nível, perfil, o que fez até o instante e os três últimos lances com a hora real; o botão Acompanhar |
+| A marca da empresa | `marca.js` | só com `empresa.json` na pasta local: o sinal em papel sobre o ladrilho na cor da marca (disco do time no topo, escudos dos quartéis, placas das torres, marcos da praça e da fonte; nunca em pano), o logotipo (o arquivo) na cartela e no topo, os pictogramas da família da marca no registro. De noite, o ladrilho no tom da noite |
+| Câmera | `diretor.js` | a entrada e as habilidades da pessoa chamam a câmera (prioridade 2,5); o pedido espera até 3 s o corpo de quem acabou de entrar (antes, a câmera perdia a entrada) |
+| Laboratório | `lab.js` | `?lab=retrato` (com `?fonte=nossa` e `?cam=`): a pessoa, a direção e uma figura de equipe lado a lado, de frente para a câmera, a zoom 18 |
+
+### Provas (fora do repositório)
+
+`/hd/home/obra/iaorg-apoio/fotos/arena/nossa/`: `retrato-lab.png` e `lider-de-perto-com-foto.png` (o herói de perto e, ao lado, a foto: montagem só local), `topo-nomes.png`, `ficha-lider.png`, `ficha-direcao.png`, `direcao-ao-lado-do-lider.png`, `lance-1-*`, `lance-2-*`, `lance-3-*`, `demo-sem-local.png` (a demonstração com os nomes fictícios), `nossa-partida-amostra.mp4` (38 s, 1280×720, 12 q/s, 25 MB) e `nossa-partida-amostra-leve.mp4` (8 MB); roteiro de gravação em `video/gravar-nossa.sh`. Console sem erro nem aviso em todas as capturas.
+
+### O roteiro conferido
+
+1 a 3 e 5 batem com o vídeo e as fotos. O 4 bate em parte: a direção espera ao lado do líder e anda até a cova e as rotas; a marca está nos escudos e torres. As ações da direção (o plano, a convocação, o júri) ainda são as do gênero ou linhas do registro: as mecânicas das nossas ações vêm na próxima etapa, pelo roteiro.
+
+### O que falta
+
+- O "parecido com a pessoa" só o dono confirma.
+- Os heróis somem sob a copa das árvores quando a câmera os segue pela mata (a vista fica no chão da floresta).
+- De noite, a pessoa de camiseta escura lê pelo anel e pelo rastro, pouco pelo corpo.
+- A imagem Docker (`Dockerfile` copia `public/`) levaria a pasta local se fosse montada nesta máquina; o Netlify não a leva (só copia arquivos listados). Falta `public/arena/local` no `.dockerignore`, que não é arquivo desta equipe.

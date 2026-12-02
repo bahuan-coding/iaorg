@@ -1,6 +1,6 @@
 # Partida e sistemas: pedido da rodada 4
 
-Para a mesma equipe de [`partida.md`](partida.md) (três papéis, Opus). Leia antes o seu pré-voto da rodada 3 ([`../votos/partida-rodada-3.md`](../votos/partida-rodada-3.md)) e o voto do júri ([`../votos/partida-juri-rodada-2.md`](../votos/partida-juri-rodada-2.md)). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`; nesta rodada a direção empresta também `public/arquetipos.js`, só a função `classificarCommit`.
+Para a mesma equipe de [`partida.md`](partida.md) (quatro papéis, com o roteirista, Opus). Leia antes o seu pré-voto da rodada 3 ([`../votos/partida-rodada-3.md`](../votos/partida-rodada-3.md)) e o voto do júri ([`../votos/partida-juri-rodada-2.md`](../votos/partida-juri-rodada-2.md)). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`; nesta rodada a direção empresta também `public/arquetipos.js`, só a função `classificarCommit`.
 
 A rodada 3 fechou a porta do envelope e pôs os consertos de comportamento na versão 3 das regras; pré-voto 7,5. Esta rodada é curta. Ao fim dela a direção chama o júri de novo.
 

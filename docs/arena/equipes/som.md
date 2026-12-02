@@ -1,6 +1,6 @@
 # Equipe da trilha e do som
 
-Três papéis, quem constrói: autor de música adaptativa para jogos, criador de efeitos sonoros por síntese e programador de áudio (Web Audio API). Modelo: Opus.
+Quatro papéis, quem constrói: autor de música adaptativa para jogos, criador de efeitos sonoros por síntese e programador de áudio (Web Audio API) e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (a lista de lances), a fase [`../roadmap/10-trilha-e-som.md`](../roadmap/10-trilha-e-som.md) e o tópico "som" de [`../ACERVO.md`](../ACERVO.md). A trilha tem que aguentar uma sessão longa: quem deixa a Arena aberta o dia inteiro não pode querer desligar o som.
 
@@ -72,6 +72,7 @@ Votos cruzados: `desempenho` (`AR-SOM-020`), `interface` (`AR-SOM-002`), `acesso
 | 9 | Liga, desliga e pausa | nada toca sem clique; pausa com a aba escondida; lembra a escolha | funciona, mas volta ligado ou continua tocando com a aba escondida |
 | 10 | Custo | o áudio cabe no orçamento de CPU do aparelho fraco, com folga | cabe no limite, ou engasga nos picos |
 | 11 | Ninguém depende do som | com o som desligado, nenhuma informação se perde | uma informação só existe no som |
+| 12 | Roteiro | o som e a trilha acompanham a ação nossa, com cada lance anunciado antes e pago depois; o som da mecânica do gênero nunca cobre o da ação nossa; nenhuma informação do roteiro só existe no som | o som é bom, mas o lance do gênero soa mais forte que a ação nossa que o causou |
 
 ## Resposta final
 

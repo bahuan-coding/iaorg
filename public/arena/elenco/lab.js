@@ -4,11 +4,15 @@
 //   ?lab=tamanhos   ondas de 3, 5 e 7 tropas lado a lado (o tamanho do commit: p, m, g)
 //   ?lab=habilidades as dez formas (nove famílias e a simples) nas três escalas, em grade, disparadas juntas
 //   ?lab=carga      200 tropas e 10 heróis no quadro: a conta do orçamento do modo leve
+//   ?lab=retrato    (rodada 4) quem é de verdade, de perto: a pessoa do elenco real e a direção lado a lado, de
+//                   frente para a câmera, na praça (só com a nossa partida: os corpos vêm do elenco real da pasta local)
 // Use com ?cam= (o diretor não mexe) e ?vel=1 (a partida quase parada).
 import { CORPOS } from './corpos.js';
 import { TROPA, CLASSE } from './comum.js';
 import { ROTAS } from '../planta.js';
 import { naRota } from './comum.js';
+import { lerAparencia, montarPessoa, montarAgente } from './pessoas.js';
+import { montarDirecao, ehDirecao } from './direcao.js';
 
 export async function instalar(arena, pecas) {
   const lab = new URLSearchParams(location.search).get('lab');
@@ -58,6 +62,35 @@ export async function instalar(arena, pecas) {
     const classes = Object.keys(CLASSE).slice(0, 10);
     for (let i = 0; i < 10; i++) pecas.herois?.criar?.({ id: `lab-${i}`, classe: classes[i % classes.length], nivel: 1 + i * 2, estado: 'trabalha', rota: 'cima' });
     arena.labCarga = { tropas: k, herois: 10 };
+  }
+  if (lab === 'retrato' && arena.nossa) {
+    // os corpos de quem é de verdade, na escala dos heróis (1,42), em fila de frente para a câmera
+    const reais = Object.values(arena.nossa.herois || {});
+    // num trecho limpo da rota do meio, perto da nossa base (a terra batida não briga com as figuras)
+    const meio = naRota(1, 0.16, 0), px = meio.x, pz = meio.z;
+    const corpos = [];
+    let i = 0;
+    for (const h of reais) {
+      let c = null;
+      try {
+        if (h.tipo === 'pessoa' && h.aparencia) c = await montarPessoa(lerAparencia(h.aparencia), `lab-${h.quem}`);
+        else if (ehDirecao(h)) c = await montarDirecao(`lab-${h.quem}`);
+        else if (h.tipo === 'agente') c = await montarAgente(`lab-${h.quem}`);
+      } catch (e) { console.warn(`lab retrato: ${e.message}`); }
+      if (!c) continue;
+      const x = px + (i - 1) * 3.2, z = pz; i++;
+      c.root.scale.setScalar(1.42); c.root.position.set(x, arena.alturaEm(x, z), z); c.root.rotation.y = 0;
+      c.play('Idle_A', { fade: 0 }); arena.cena.add(c.root); corpos.push(c);
+      rotulo(h.nome || '', x, 4.3, z);
+    }
+    // e, para comparar, uma figura de equipe de agentes (o capuz sem rosto, na cor da frente do elenco e da tela)
+    try {
+      const c = await montarAgente('lab-equipe', { luz: '#6df0a6', tinta: '#6df0a6' }), x = px + (i - 1) * 3.2;
+      c.root.scale.setScalar(1.42 * 0.8); c.root.position.set(x, arena.alturaEm(x, pz), pz); c.play('Idle_A', { fade: 0 }); arena.cena.add(c.root); corpos.push(c);
+      rotulo('equipe de agentes', x, 3.6, pz);
+    } catch (e) { console.warn(`lab retrato: ${e.message}`); }
+    arena.camera.irPara(px, pz - 0.4, zoomLab || 18, true);
+    arena.aoQuadro((dt) => { for (const c of corpos) c.update(dt || 1 / 30); });
   }
   if (lab === 'habilidades') {
     const fams = Object.keys(pecas.efeitos?.FAMILIA || {});

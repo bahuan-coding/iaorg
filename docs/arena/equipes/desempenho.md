@@ -1,6 +1,6 @@
 # Equipe do desempenho
 
-Três papéis, quem constrói: engenheiro de medição (as ferramentas e as cenas fixas), especialista em otimização gráfica e engenheiro de carregamento e rede. Modelo: Opus. Rodar as medidas é coleta: Sonnet ou Haiku.
+Quatro papéis, quem constrói: engenheiro de medição (as ferramentas e as cenas fixas), especialista em otimização gráfica e engenheiro de carregamento e rede e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus. Rodar as medidas é coleta: Sonnet ou Haiku.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), a fase [`../roadmap/11-desempenho.md`](../roadmap/11-desempenho.md) e o tópico "desempenho" de [`../ACERVO.md`](../ACERVO.md). O modo leve é o padrão, sempre. O modo pesado é escolha de quem assiste e nunca liga sozinho. Toda afirmação vem com a medida e com o aparelho.
 
@@ -69,6 +69,7 @@ Este júri é chamado em votos cruzados por quase todas as equipes: sempre que u
 | 9 | Navegadores | a matriz dos três motores está preenchida com medida no computador; no celular, fica marcada 'aparelho pendente' até a sessão com o dono | preenchida para um motor; os outros "devem funcionar" |
 | 10 | O guarda | um estouro plantado de chamadas, de triângulos ou de bytes é barrado antes de ser gravado | o guarda existe, mas só avisa |
 | 11 | Diagnóstico que serve | cada pedido a outra equipe diz o arquivo, a mudança e o ganho medido | os pedidos dizem "otimizar" sem dizer o quê nem quanto |
+| 12 | Roteiro | as cenas fixas medidas mostram ações nossas em primeiro plano (a ordem, o plano, as equipes, a entrega), e o orçamento protege o que o roteiro põe na câmera; nenhum corte de desempenho apaga a ação nossa | as cenas medem o gênero, mas uma corta ou esconde uma ação nossa para caber no orçamento |
 
 ## Resposta final
 

@@ -6,6 +6,7 @@
 // comparação byte a byte funcionem com JSON.stringify.
 import { VERSOES, VERSAO_REGRAS, ITENS, LANCES } from './regras.js';
 import { arquetipoDe, normalizarTipo, TIPOS } from '../../arquetipos.js';
+import { eAcao, validarAcao, codigoDeAcao, mediana, resultadoDoJuri, MOTIVOS_ACAO, TIPOS_ACAO } from './acoes.js';
 
 export const ROTAS = ['cima', 'meio', 'baixo'];
 const ORDEM_EMPATE = [1, 0, 2]; // meio, cima, baixo
@@ -30,7 +31,10 @@ const curto = (v, n = 64) => (v == null ? null : String(v).slice(0, n));
 // número, aparados, e nunca um nome que o próprio JavaScript usa por dentro (`__proto__`, `constructor`,
 // `toString`…): esses escreveriam em Object.prototype ou em Object. O `seq` é inteiro seguro e não salta mais que
 // SALTO_SEQ; o `em` é número e não salta mais que SALTO_EM à frente do relógio da partida.
-export const PORTA = Object.freeze({ SALTO_SEQ: 1_000_000, SALTO_EM: 400 * DIA_MS, QUEM: 40, PROJETO: 64, ID: 64, TIPO: 32, HEROIS: 200 });
+export const PORTA = Object.freeze({ SALTO_SEQ: 1_000_000, SALTO_EM: 400 * DIA_MS, QUEM: 40, PROJETO: 64, ID: 64, TIPO: 32, HEROIS: 200,
+  // as nossas ações (direção de 01/12/2026, 21h20): o teto de lances por minuto não as corta (elas são a história);
+  // a porta só recusa a rajada absurda: mais de 120 ações num minuto, ou mais de 40 do mesmo tipo
+  ACOES_MINUTO: 120, ACAO_TIPO_MINUTO: 40 });
 const NOME_INTERNO = (s) => s === '__proto__' || Object.prototype.hasOwnProperty.call(Object.prototype, s) || s === 'prototype';
 /** Um código opaco: texto ou número finito, aparado em `n`, sem nome interno. Inválido: undefined; ausente: null. */
 export function codigo(v, n = 64) {
@@ -223,6 +227,16 @@ function aplicarBruto(p, env, info) {
     if (projeto === undefined) { saida.absorvido = 'projeto inválido'; return saida; }
     // o apelido (outro código da mesma pessoa, informado na configuração) é o próprio herói
     if (quem && p.apelidos && Object.prototype.hasOwnProperty.call(p.apelidos, quem)) quem = p.apelidos[quem];
+    // as nossas ações: cada campo conferido (número na faixa, opção da lista, código opaco); texto livre, campo que o
+    // tipo não tem e rajada absurda recusam o envelope inteiro, antes de qualquer mudança
+    let acao = null;
+    if (ev && eAcao(tipo, ev)) {
+      if (quem && !codigoDeAcao(quem)) { saida.absorvido = MOTIVOS_ACAO.quem; return saida; }
+      const v = validarAcao(tipo, ev);
+      if (!v.ok) { saida.absorvido = v.motivo; if (v.campo) saida.campo = v.campo; return saida; }
+      if (rajadaDeAcoes(p, tipo, Math.max(p.agora, emBruto))) { saida.absorvido = MOTIVOS_ACAO.rajada; return saida; }
+      acao = v.campos;
+    }
     // ---- o envelope vale: o relógio anda e o fato entra ----
     p.ultimoSeq = seq;
     const em = Math.max(p.agora, emBruto);
@@ -230,6 +244,7 @@ function aplicarBruto(p, env, info) {
     info.nTempo = saida.length; info.seq = seq;
     if (p.fim) { saida.absorvido = 'partida encerrada'; return saida; }
     const P = VERSOES[p.versao];
+    if (acao) { const antesA = saida.length; const m = aplicarAcao(p, seq, em, { quem, projeto }, tipo, acao, saida); if (saida.length === antesA) saida.absorvido = m || 'sem tradução'; return saida; }
     if (quem && !p.herois[quem] && p.ordemHerois.length >= PORTA.HEROIS) { saida.absorvido = 'heróis demais na partida'; return saida; }
     // teto de lances por minuto (versão 3): por herói, e os eventos do time juntos; sair e os frequentes passam.
     // A conta é do minuto corrente só (a memória não cresce): { min, n: { quem: lances } }, '' para o time.
@@ -317,6 +332,8 @@ export function retrato(p) {
     regras: { tropasPorTamanho: { ...P.TROPAS } },
     // o nosso lado: o nome e a marca da empresa, quando a configuração dá (rodada 5)
     ...(p.time ? { time: { ...p.time } } : {}),
+    // as nossas ações (direção de 01/12/2026, 21h20): só quando houve alguma
+    ...(p.acoes ? { acoes: retratoDasAcoes(p) } : {}),
   };
 }
 
@@ -879,7 +896,7 @@ function cair(p, q, em, out) {
     out.push({ tipo: 'partida_fim', em, causa: q.causa, resultado: 'vitoria' });
     return;
   }
-  const t = proximaACair(p);
+  const t = q.juri ? torreDoJuri(p, q.rota) : proximaACair(p);
   if (!t) return;
   t.caida = true; t.vida = 0; p.placar.torres++;
   out.push({ tipo: 'torre_cai', em, causa: q.causa, torre: t.id, rota: rotaDaTorre(t), lado: 'eles' });
@@ -1196,6 +1213,126 @@ function prazos(p, out) {
   }
   if (p.falhas.length) recalcularPressao(p, t, null, out);
   mudaDia(p, out);
+}
+
+// ---------------- as nossas ações ----------------
+// Direção do dono, 01/12/2026, 21h20: as mecânicas da Arena são as nossas ações. Cada ação válida vira um lance
+// `acao` com o tipo, os campos conferidos, `quem` e `causa`; nada dela é traduzido para mecânica do jogo. O contrato
+// de cada tipo está em ./acoes.js. Só cinco mudam o estado: a convocação e a volta (as equipes em campo, por frente),
+// a energia e a troca de conta (a ampulheta e os cristais), o portão, o plano e o júri que fecha aprovado (é marco).
+const MINUTO_A = 60_000;
+const novoEstadoDasAcoes = () => ({ vistos: {}, campo: [], energia: null, contas: null, portao: 'fechado', plano: null, minuto: null });
+
+/** A rajada absurda: mais de PORTA.ACOES_MINUTO ações no minuto, ou mais de PORTA.ACAO_TIPO_MINUTO do mesmo tipo. Só lê. */
+function rajadaDeAcoes(p, tipo, em) {
+  const M = p.acoes && p.acoes.minuto;
+  if (!M || M.m !== Math.floor(em / MINUTO_A)) return false;
+  return M.n >= PORTA.ACOES_MINUTO || (M.tipos[tipo] || 0) >= PORTA.ACAO_TIPO_MINUTO;
+}
+
+/**
+ * A rota de uma frente: a do projeto, quando ele já está na partida; senão, uma conta própria das ações (a mesma
+ * regra: meio, cima, baixo, depois a rota com menos frentes), que nunca mexe na rota que um projeto vai ter. Até 64.
+ */
+function rotaDaFrente(p, A, k) {
+  if (k == null) return null;
+  if (Object.prototype.hasOwnProperty.call(p.rotaDe, k)) return p.rotaDe[k];
+  const R = A.rotas || (A.rotas = { de: {}, porRota: [0, 0, 0], n: 0 });
+  if (Object.prototype.hasOwnProperty.call(R.de, k)) return R.de[k];
+  if (R.n >= 64) return null;
+  const rota = R.n < 3 ? ORDEM_EMPATE[R.n] : ORDEM_EMPATE.reduce((m, r) => (R.porRota[r] < R.porRota[m] ? r : m), ORDEM_EMPATE[0]);
+  R.de[k] = rota; R.porRota[rota]++; R.n++;
+  return rota;
+}
+
+/** A torre que o júri aprovado derruba: a de fora ainda de pé na rota da frente; sem frente, a de fora mais rachada (empate: meio, cima, baixo). Nunca as do Núcleo. */
+function torreDoJuri(p, rota) {
+  const de = p.torres.filter((t) => !t.caida && t.rota >= 0 && (rota == null || t.rota === rota));
+  return de.sort((a, b) => a.tier - b.tier || (rota == null ? a.vida - b.vida || ORDEM_EMPATE.indexOf(a.rota) - ORDEM_EMPATE.indexOf(b.rota) : 0))[0] || null;
+}
+
+function aplicarAcao(p, seq, em, env, tipo, c, out) {
+  const A = p.acoes || (p.acoes = novoEstadoDasAcoes());
+  // o que não muda nada é recusado antes de contar (o portão já está assim)
+  if (tipo === 'portao' && A.portao === c.estado) return MOTIVOS_ACAO.portao;
+  const m = Math.floor(em / MINUTO_A);
+  if (!A.minuto || A.minuto.m !== m) A.minuto = { m, n: 0, tipos: {} };
+  A.minuto.n++; A.minuto.tipos[tipo] = (A.minuto.tipos[tipo] || 0) + 1;
+  // a rota é só o lugar no palco: a da frente (ou a do projeto do envelope), sem mexer na rota dos projetos
+  const rota = rotaDaFrente(p, A, c.frente != null ? c.frente : env.projeto != null && env.projeto !== '' ? curto(env.projeto) : null);
+  const l = { tipo: 'acao', em, causa: seq, acao: tipo, ...(env.quem ? { quem: env.quem } : {}) };
+  for (const [k, v] of Object.entries(c)) l[k] = Array.isArray(v) ? [...v] : v;
+  // a energia na versão pública vai em faixas (como a mana): a fração fica por dentro
+  if (tipo === 'energia' && p.publica) { if (l.janela != null) l.janela = faixaDaMana(l.janela); if (l.semanal != null) l.semanal = faixaDaMana(l.semanal); }
+  if (rota != null) l.rota = ROTAS[rota];
+  if (!A.vistos[tipo]) l.primeira = true; // a primeira vez de cada tipo: o texto explica o que a empresa está fazendo
+  A.vistos[tipo] = (A.vistos[tipo] || 0) + 1;
+  out.push(l);
+  const frente = c.frente ?? null;
+  switch (tipo) {
+    case 'convocacao': {
+      const i = A.campo.findIndex((x) => x.equipe === c.equipe && x.frente === frente);
+      if (i >= 0) A.campo.splice(i, 1);
+      A.campo.push({ frente, equipe: c.equipe, ...(c.papeis != null ? { papeis: c.papeis } : {}), ...(c.modelo ? { modelo: c.modelo } : {}), ...(c.oficio ? { oficio: c.oficio } : {}), desde: em, causa: seq });
+      if (A.campo.length > 48) A.campo.shift();
+      break;
+    }
+    case 'equipe_volta': {
+      const i = A.campo.findIndex((x) => x.equipe === c.equipe && (frente == null || x.frente === frente));
+      if (i >= 0) { l.convocadaEm = A.campo[i].causa; A.campo.splice(i, 1); } else l.semConvocacao = true;
+      break;
+    }
+    case 'energia':
+      A.energia = { ...(A.energia || {}), ...Object.fromEntries(['janela', 'semanal', 'ritmo', 'conta'].filter((k) => c[k] != null).map((k) => [k, c[k]])) };
+      break;
+    case 'troca_de_conta': {
+      const C = A.contas || { atual: null, trocas: 0, vistas: [] };
+      for (const x of [c.de, c.para]) if (x != null && !C.vistas.includes(x)) { C.vistas.push(x); if (C.vistas.length > 16) C.vistas.shift(); }
+      A.contas = { atual: c.para, trocas: C.trocas + 1, vistas: C.vistas };
+      if (A.energia) A.energia = { ...A.energia, conta: c.para };
+      break;
+    }
+    case 'portao': A.portao = c.estado; break;
+    case 'plano':
+      if (c.fase === 'abre') A.plano = { ...(c.id ? { id: c.id } : {}), passos: c.passos ?? null, aceso: 0, desde: em };
+      else if (c.fase === 'passo') A.plano = { ...(A.plano || { passos: null, desde: em }), aceso: c.passo ?? ((A.plano && A.plano.aceso) || 0) + 1 };
+      else A.plano = null;
+      break;
+    case 'juri': {
+      if (c.fase !== 'fecha') break;
+      // o fecho sem mediana ou sem resultado: saem das notas, pela regra do voto (e o lance diz que foram calculados)
+      if (c.mediana == null && c.notas && c.notas.length) { l.mediana = mediana(c.notas); l.calculado = true; }
+      if (c.resultado == null) { l.resultado = resultadoDoJuri(c.notas); l.calculado = true; }
+      if (l.resultado !== 'aprovado') break;
+      // aprovado é marco: cai a torre de fora ainda de pé na rota da frente (na contagem das quedas, depois das que já esperam)
+      l.marco = true;
+      if (p.vitoriaPendente || !torreDoJuri(p, rota)) { l.semTorre = true; break; }
+      agendar(p, { causa: seq, heroi: null, juri: true, rota }, em, out);
+      break;
+    }
+    default: break;
+  }
+  return null;
+}
+
+/** As ações no retrato: quantas de cada tipo, as equipes em campo por frente, a energia, as contas, o portão e o plano. Nenhuma contagem por pessoa. */
+function retratoDasAcoes(p) {
+  const A = p.acoes;
+  const frentes = [];
+  for (const e of A.campo) {
+    let f = frentes.find((x) => x.frente === e.frente);
+    if (!f) frentes.push((f = { frente: e.frente, equipes: [] }));
+    const { frente, causa, ...resto } = e; void frente; void causa;
+    f.equipes.push(resto);
+  }
+  const energia = A.energia ? { ...A.energia } : null;
+  if (energia && p.publica) { if (energia.janela != null) energia.janela = faixaDaMana(energia.janela); if (energia.semanal != null) energia.semanal = faixaDaMana(energia.semanal); }
+  return {
+    vistos: Object.fromEntries(TIPOS_ACAO.filter((t) => A.vistos[t]).map((t) => [t, A.vistos[t]])),
+    emCampo: A.campo.length, frentes,
+    energia, contas: A.contas ? { atual: A.contas.atual, trocas: A.contas.trocas, vistas: [...A.contas.vistas] } : null,
+    portao: A.portao, plano: A.plano ? { ...A.plano } : null,
+  };
 }
 
 // ---------------- versão 4: o minuto do time ----------------

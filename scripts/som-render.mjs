@@ -106,52 +106,110 @@ export function picos(L, R) {
   return { amostraDb: +lin2db(amostra).toFixed(2), verdadeiroDb: +lin2db(verdadeiro).toFixed(2) };
 }
 
-/**
- * Estalos nas emendas. Para cada emenda (voz sustentada que entra, qualquer voz tonal que sai, voz roubada,
- * rampa de camada, corte de cena), a energia acima de 6 kHz no 1,5 ms seguinte comparada com a mediana dos 40 ms em
- * volta (sem os 5 ms do lado). Um estalo é um salto de 12 dB ou mais. Os ataques de percussão são ataques de
- * propósito e não entram (um tambor começa com um golpe).
- */
-export function estalos(L, R, emendas, taxa = TAXA) {
-  const N = L.length, hp = new Float64Array(N);
-  // passa-alta de quarta ordem em 6 kHz (dois biquads de Butterworth)
+/** Energia acima de 6 kHz (passa-alta de quarta ordem, dois biquads de Butterworth) em fatias de 0,5 ms. */
+export function energiaNoAgudo(L, R, taxa = TAXA) {
+  const N = L.length;
   const w = Math.tan((Math.PI * 6000) / taxa);
   const bq = (q) => { const n = 1 / (1 + w / q + w * w); return [n, -2 * n, n, 2 * (w * w - 1) * n, (1 - w / q + w * w) * n]; };
-  const etapas = [bq(0.5412), bq(1.3066)];
-  const x = new Float64Array(N); for (let i = 0; i < N; i++) x[i] = (L[i] + R[i]) * 0.5;
-  let entrada = x;
-  for (const [b0, b1, b2, a1, a2] of etapas) {
+  let entrada = new Float64Array(N); for (let i = 0; i < N; i++) entrada[i] = (L[i] + R[i]) * 0.5;
+  for (const [b0, b1, b2, a1, a2] of [bq(0.5412), bq(1.3066)]) {
     const y = new Float64Array(N); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
     for (let i = 0; i < N; i++) { const v = entrada[i], o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; y[i] = o; }
     entrada = y;
   }
-  for (let i = 0; i < N; i++) hp[i] = entrada[i] * entrada[i];
   const Q = Math.round(taxa * 0.0005), nq = Math.floor(N / Q), E = new Float64Array(nq);
-  for (let k = 0; k < nq; k++) { let s = 0; for (let i = k * Q; i < (k + 1) * Q; i++) s += hp[i]; E[k] = s / Q; }
+  for (let k = 0; k < nq; k++) { let s = 0; for (let i = k * Q; i < (k + 1) * Q; i++) s += entrada[i] * entrada[i]; E[k] = s / Q; }
+  // M: o máximo de três fatias seguidas (1,5 ms), a mesma janela que a emenda olha
+  const M = new Float64Array(nq); for (let k = 0; k + 2 < nq; k++) M[k] = Math.max(E[k], E[k + 1], E[k + 2]);
+  return { E, M, Q, nq };
+}
+const mediana = (a) => { const v = [...a].sort((x, y) => x - y); return v[v.length >> 1]; };
+
+/**
+ * Estalos nas emendas (voz sustentada que entra, voz tonal que sai, voz roubada, rampa de camada, corte de cena).
+ * A medida olha a energia acima de 6 kHz no 1,5 ms seguinte à emenda.
+ *
+ * Medida 2 (a que vale desde a rodada 1, segunda parte): a emenda estala quando o agudo dela passa 12 dB acima do
+ * agudo de antes (de 40 a 5 ms antes) E do de depois (de 5 a 40 ms depois), cada lado pela mediana dos máximos de
+ * 1,5 ms. Um estalo é um pico isolado: sobe e volta. Um ataque que começa logo antes (o agudo continua depois) e o
+ * próprio ciclo de um metal brilhante (um pico a cada período, dos dois lados) não são estalos.
+ *
+ * Medida 1 (a da primeira parte da rodada, guardada para comparar): o 1,5 ms contra a mediana das fatias de 0,5 ms
+ * em volta. Acusava o ciclo da trompa (um pico de 20 dB a cada período: prova em SOM.md, a trompa calada derruba o
+ * pico de 21 para 9 dB nos mesmos instantes) e o brilho de um ataque de 10 a 20 ms antes.
+ */
+export function estalos(L, R, emendas, taxa = TAXA, agudo = null) {
+  const { E, M, Q, nq } = agudo || energiaNoAgudo(L, R, taxa);
   const salto = (t) => {
     const k = Math.floor(t / Q); if (k < 90 || k > nq - 90) return null;
-    let mx = 0; for (let j = k; j < k + 3; j++) mx = Math.max(mx, E[j]);
+    const mx = M[k];
     const viz = []; for (let j = k - 80; j < k - 10; j++) viz.push(E[j]); for (let j = k + 10; j < k + 80; j++) viz.push(E[j]);
-    viz.sort((a, b) => a - b);
-    const med = viz[viz.length >> 1];
+    const antes = mediana(M.subarray(k - 80, k - 10)), depois = mediana(M.subarray(k + 10, k + 80));
     // abaixo de -90 dB de energia no agudo não há o que ouvir: não é estalo, é silêncio
-    return { salto: +(10 * Math.log10((mx + 1e-14) / (med + 1e-14))).toFixed(1), audivel: 10 * Math.log10(mx + 1e-20) > -90 };
+    return {
+      salto: +(10 * Math.log10((mx + 1e-14) / (Math.max(antes, depois) + 1e-14))).toFixed(1),
+      saltoMedida1: +(10 * Math.log10((mx + 1e-14) / (mediana(viz) + 1e-14))).toFixed(1),
+      audivel: 10 * Math.log10(mx + 1e-20) > -90,
+    };
   };
   const res = [];
   for (const e of emendas) { const s = salto(e.t); if (s) res.push({ ...e, s: +(e.t / taxa).toFixed(4), ...s }); }
-  const ruins = res.filter((r) => r.salto >= 12 && r.audivel);
-  // a prova de controle: o mesmo teste em instantes sorteados, longe das emendas. A música tem os próprios golpes
-  // (um arpejo, um prato): se as emendas saltam tanto quanto instantes quaisquer, nenhuma emenda estala.
-  let s = 12345, ctrl = 0, nCtrl = 0;
-  const tEm = emendas.map((e) => e.t).sort((a, b) => a - b);
+  const ruins = res.filter((r) => r.salto >= 12 && r.audivel), ruins1 = res.filter((r) => r.saltoMedida1 >= 12 && r.audivel);
+  // a prova de controle: o mesmo teste em instantes sorteados, longe das emendas (a música tem os próprios golpes)
+  let s = 12345, ctrl = 0, ctrl1 = 0, nCtrl = 0;
+  const N = L.length, tEm = emendas.map((e) => e.t).sort((a, b) => a - b);
   for (let i = 0; i < 4000 && nCtrl < Math.max(400, res.length); i++) {
     s = (s * 1103515245 + 12345) >>> 0; const t = Math.floor((s / 4294967296) * N);
     let lo = 0, hi = tEm.length; while (lo < hi) { const m = (lo + hi) >> 1; if (tEm[m] < t - 0.02 * taxa) lo = m + 1; else hi = m; }
     if (lo < tEm.length && tEm[lo] <= t + 0.02 * taxa) continue;
-    const r = salto(t); if (!r) continue; nCtrl++; if (r.salto >= 12 && r.audivel) ctrl++;
+    const r = salto(t); if (!r) continue; nCtrl++; if (r.salto >= 12 && r.audivel) ctrl++; if (r.saltoMedida1 >= 12 && r.audivel) ctrl1++;
   }
   res.sort((a, b) => b.salto - a.salto);
-  return { emendas: res.length, estalos: ruins.length, taxaNasEmendas: +(ruins.length / Math.max(1, res.length)).toFixed(4), controle: nCtrl, taxaNoControle: +(ctrl / Math.max(1, nCtrl)).toFixed(4), pior: res.slice(0, 5), ruins: ruins.slice(0, 10) };
+  return {
+    emendas: res.length, estalos: ruins.length, taxaNasEmendas: +(ruins.length / Math.max(1, res.length)).toFixed(4), controle: nCtrl, taxaNoControle: +(ctrl / Math.max(1, nCtrl)).toFixed(4),
+    medida1: { estalos: ruins1.length, taxaNasEmendas: +(ruins1.length / Math.max(1, res.length)).toFixed(4), taxaNoControle: +(ctrl1 / Math.max(1, nCtrl)).toFixed(4) },
+    pior: res.slice(0, 5), ruins: ruins.slice(0, 10),
+  };
+}
+
+/**
+ * A prova de que a medida 2 ouve: em cada emenda da própria trilha, soma uma voz falsa (uma senoide de 110 a 880 Hz,
+ * fase qualquer, 6 dB abaixo do volume da mistura ali) e mede três jeitos de ela acabar ou começar: cortada seca
+ * (de cheia a zero numa amostra), começando seca, e saindo na curva suave de 12 ms do motor. A medida tem que pegar
+ * quase todos os secos e quase nenhum suave. Uma emenda por vez: cada senoide só existe em volta da sua emenda.
+ */
+export function provaDeSensibilidade(L, R, emendas, taxa = TAXA, { relDb = -6, max = 300 } = {}) {
+  let sem = 777;
+  const rnd = () => { sem = (sem * 1103515245 + 12345) >>> 0; return sem / 4294967296; };
+  const lista = emendas.filter((e, i) => i % Math.max(1, Math.ceil(emendas.length / max)) === 0);
+  const janela = Math.round(0.06 * taxa), fade = Math.round(0.012 * taxa);
+  const conta = { corte: 0, entrada: 0, suave: 0, n: 0, corte1: 0, suave1: 0 };
+  const xL = new Float32Array(2 * janela), xR = new Float32Array(2 * janela);
+  for (const e of lista) {
+    const t = e.t; if (t - janela < 0 || t + janela > L.length) continue;
+    let soma = 0; for (let i = t - janela; i < t + janela; i++) soma += (L[i] * L[i] + R[i] * R[i]) * 0.5;
+    const rms = Math.sqrt(soma / (2 * janela)) || 1e-4, a = rms * Math.SQRT2 * 10 ** (relDb / 20);
+    const f = 110 * 2 ** (3 * rnd()), ph = rnd();
+    const caso = (forma) => {
+      for (let i = 0; i < 2 * janela; i++) {
+        const n = i - janela; let g = 0;
+        if (forma === 'corte') g = n < 0 ? 1 : 0;
+        else if (forma === 'entrada') g = n >= 0 ? 1 : 0;
+        else { const u = n < -fade ? 1 : n >= 0 ? 0 : -n / fade; g = u * u * (3 - 2 * u); }
+        const v = a * g * Math.sin(2 * Math.PI * (ph + (f * n) / taxa));
+        xL[i] = L[t - janela + i] + v; xR[i] = R[t - janela + i] + v;
+      }
+      const r = estalos(xL, xR, [{ t: janela, o: forma }], taxa);
+      return [r.estalos > 0, r.medida1.estalos > 0];
+    };
+    conta.n++;
+    const [c2, c1] = caso('corte'), [s2, s1] = caso('suave');
+    if (c2) conta.corte++; if (c1) conta.corte1++;
+    if (caso('entrada')[0]) conta.entrada++;
+    if (s2) conta.suave++; if (s1) conta.suave1++;
+  }
+  const pct = (x) => +((100 * x) / Math.max(1, conta.n)).toFixed(1);
+  return { emendas: conta.n, nivelDb: relDb, corteSecoPego: pct(conta.corte), entradaSecaPega: pct(conta.entrada), saidaSuaveAcusada: pct(conta.suave), medida1: { corteSecoPego: pct(conta.corte1), saidaSuaveAcusada: pct(conta.suave1) } };
 }
 
 const PERCUSSAO = new Set(['taiko', 'tamborBaixo', 'tom', 'bumbo', 'caixa', 'aro', 'chimbal', 'prato', 'pratoSubida', 'sopro', 'subida', 'rumor', 'estrondo', 'entulho', 'pedra', 'agua', 'estouro', 'chiado', 'palma', 'bloco', 'apito']);
@@ -443,6 +501,35 @@ export function listaDePrevias() {
   add('chamado', [{ t: 0.1, lance: { tipo: 'chamado' } }], 1.6);
   add('pausa-abre', [{ t: 0.1, lance: { tipo: 'pausa', fase: 'abre' } }], 1.8);
   add('pausa-fecha', [{ t: 0.1, lance: { tipo: 'pausa', fase: 'fecha' } }], 1.6);
+  // as nossas ações (lance `acao`): o nome é acao_<tipo>[-variação], para a assinatura comparar tipo com tipo
+  const acao = (nome, campos, seg) => add(`acao_${nome}`, [{ t: 0.1, lance: { tipo: 'acao', ...campos } }], seg);
+  acao('ordem', { acao: 'ordem', canal: 'voz', forca: 0.8, tamanho: 'media' }, 3);
+  acao('ordem-texto', { acao: 'ordem', canal: 'texto', forca: 0.5 }, 3);
+  acao('reacao-aprova', { acao: 'reacao', veredito: 'aprova', forca: 0.8 }, 2.6);
+  acao('reacao-reprova', { acao: 'reacao', veredito: 'reprova', forca: 0.8 }, 2);
+  acao('reacao-pede_mais', { acao: 'reacao', veredito: 'pede_mais' }, 1.8);
+  acao('plano', { acao: 'plano', fase: 'abre', passos: 5 }, 1.6);
+  acao('plano-passo', { acao: 'plano', fase: 'passo', passo: 3 }, 1);
+  acao('plano-fecha', { acao: 'plano', fase: 'fecha' }, 1.8);
+  acao('convocacao', { acao: 'convocacao', equipe: 'som', papeis: 4, modelo: 'opus', oficio: 'som' }, 1.8);
+  acao('equipe_volta', { acao: 'equipe_volta', equipe: 'som', resultado: 'entregou', nota: 9 }, 1.6);
+  acao('equipe_volta-caiu', { acao: 'equipe_volta', equipe: 'som', resultado: 'caiu' }, 1.6);
+  acao('juri', { acao: 'juri', fase: 'voto', juiz: 1, nota: 9 }, 0.8);
+  acao('juri-aprovado', { acao: 'juri', fase: 'fecha', mediana: 9.5, resultado: 'aprovado' }, 2.4);
+  acao('juri-refaz', { acao: 'juri', fase: 'fecha', mediana: 8, resultado: 'refaz' }, 2);
+  acao('captura', { acao: 'captura', fase: 'tira' }, 0.8);
+  acao('medida', { acao: 'medida', valor: 9.6, referencia: 9.5, ok: true }, 1.2);
+  acao('teste', { acao: 'teste', passou: 44, falhou: 0 }, 1);
+  acao('teste-falha', { acao: 'teste', passou: 40, falhou: 4 }, 1);
+  acao('envio_git', { acao: 'envio_git', remotos: 2, ok: true }, 2);
+  acao('energia', { acao: 'energia', ritmo: 'segura', janela: 0.9 }, 1.4);
+  acao('troca_de_conta', { acao: 'troca_de_conta', para: 'c2', motivo: 'cota_semanal' }, 2);
+  acao('entrega', { acao: 'entrega', formato: 'video', segundos: 70 }, 2);
+  acao('recado', { acao: 'recado', natureza: 'ordem' }, 1);
+  acao('portao', { acao: 'portao', estado: 'aberto' }, 2.4);
+  acao('portao-fechado', { acao: 'portao', estado: 'fechado' }, 1.2);
+  acao('interacao_negocio', { acao: 'interacao_negocio', lado: 'cliente', fase: 'chega' }, 1.2);
+  acao('interacao_negocio-enviada', { acao: 'interacao_negocio', lado: 'cliente', fase: 'enviada' }, 1.8);
   return L;
 }
 
@@ -531,12 +618,15 @@ async function video(pasta) {
   escreverWav(wav, s.L, s.R);
   const md = medir(s.L, s.R);
   const cortes = linha.marcas.filter((x) => x.o.startsWith('corte')).map((x) => ({ t: Math.round(x.t * TAXA), o: x.o }));
-  const est = estalos(s.L, s.R, [...esp.limpas(), ...cortes]);
+  const conferidas = [...esp.limpas(), ...cortes];
+  const est = estalos(s.L, s.R, conferidas);
   est.foraDeAtaque = est.emendas; est.todas = esp.emendas.length + cortes.length;
+  est.prova = [provaDeSensibilidade(s.L, s.R, conferidas, TAXA, { relDb: -6 }), provaDeSensibilidade(s.L, s.R, conferidas, TAXA, { relDb: -12 })];
   const reg = r.motor.registro;
   writeFileSync(join(pasta, 'registro-do-motor.json'), JSON.stringify(reg, null, 0));
   console.log(`trilha: ${md.lufs} LUFS, pico ${md.picoDb} dBFS (verdadeiro ${md.picoVerdadeiroDb}), ganho ${s.ganhoDb} dB, limitador até ${s.reducaoDb} dB (${s.tempoAcima1dB} s acima de 1 dB, ${s.tempoAcima3dB} s acima de 3 dB), ${r.tempoReal.toFixed(1)}x tempo real`);
-  console.log(`emendas conferidas: ${est.emendas}; saltos de 12 dB no agudo: ${est.estalos} (${(est.taxaNasEmendas * 100).toFixed(1)}% das emendas; ${(est.taxaNoControle * 100).toFixed(1)}% em ${est.controle} instantes quaisquer); pior: ${est.pior.map((p) => `${p.s}s ${p.o} ${p.salto}dB`).join('; ')}`);
+  console.log(`emendas conferidas: ${est.emendas}; estalos (medida 2): ${est.estalos} (${(est.taxaNasEmendas * 100).toFixed(1)}% das emendas; ${(est.taxaNoControle * 100).toFixed(1)}% em ${est.controle} instantes quaisquer); medida 1 (antiga): ${est.medida1.estalos}; pior: ${est.pior.map((p) => `${p.s}s ${p.o} ${p.salto}dB`).join('; ')}`);
+  for (const p of est.prova) console.log(`prova da medida (voz falsa ${p.nivelDb} dB, ${p.emendas} emendas): corte seco pego ${p.corteSecoPego}% (medida 1: ${p.medida1.corteSecoPego}%), entrada seca pega ${p.entradaSecaPega}%, saída suave acusada ${p.saidaSuaveAcusada}% (medida 1: ${p.medida1.saidaSuaveAcusada}%)`);
   const saidas = {};
   if (existsSync(ORIG)) {
     const cheio = join(pasta, 'partida-simulada-v4-com-som.mp4'), leve = join(pasta, 'partida-simulada-v4-com-som-leve.mp4');

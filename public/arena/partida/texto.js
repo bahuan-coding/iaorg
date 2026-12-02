@@ -120,6 +120,88 @@ export function frase(l, opcoes) {
     case 'aplauso': return `a torcida aplaude (${l.n})`;
     case 'marca': return 'alguém marca um ponto no mapa';
     case 'chamado': return `${q()} chama o time`;
+    case 'acao': return fraseDaAcao(l, opcoes);
     default: return JSON.stringify(l);
   }
+}
+
+// ---------------- as nossas ações (direção de 01/12/2026, 21h20) ----------------
+// A frase de cada ação: seca, quem faz primeiro (o nome da configuração; sem ele, o papel: "O dono", "A direção"; o
+// código opaco nunca aparece no lugar do nome). Na primeira vez de cada tipo (o lance traz `primeira: true`), a frase
+// ganha a linha que explica o que a empresa está fazendo. Só o tipo, a força e o resultado: conteúdo nunca.
+
+/** A linha que explica cada ação, na primeira vez que ela aparece. */
+export const EXPLICA = Object.freeze({
+  ordem: 'O dono manda pelo celular, muitas vezes por voz; a direção transforma a ordem em trabalho',
+  reacao: 'O dono vê cada entrega e responde: aprova, reprova ou pede mais',
+  plano: 'Antes de começar, a direção divide a ordem em passos',
+  convocacao: 'Cada parte do trabalho vai para uma equipe de agentes especialistas, um papel por agente',
+  equipe_volta: 'A equipe volta com o resultado e a nota que ela mesma se dá',
+  juri: 'Um júri que não construiu nada vota de 0 a 10; passa com mediana 9,5 e nenhum voto abaixo de 9',
+  captura: 'As fotos da tela saem uma por vez, em fila, para a máquina aguentar',
+  medida: 'Cada quadro é medido com número, ao lado da referência',
+  teste: 'Antes de gravar, as baterias de teste rodam; o que falha volta',
+  envio_git: 'O que fica pronto é gravado no git e enviado aos remotos',
+  energia: 'O trabalho gasta uma janela de 5 horas e uma cota semanal; quando a cota pede, o ritmo segura',
+  troca_de_conta: 'Quando a cota de uma conta acaba, o dono passa o trabalho para outra',
+  entrega: 'O resultado vai para o dono ver, onde ele estiver',
+  recado: 'As frentes trabalham em chats separados e se falam por recado; um chat geral ordena a fila',
+  portao: 'Nada vai a público antes de o dono abrir o portão',
+  interacao_negocio: 'Cliente, fornecedor e operadora chegam como carta; a equipe especialista responde, e nada sai sem o OK do dono',
+});
+/** A linha que explica a ação do tipo (ou null). */
+export const explicacaoDaAcao = (tipo) => (Object.prototype.hasOwnProperty.call(EXPLICA, tipo) ? EXPLICA[tipo] : null);
+
+/** Quem faz, quando o envelope não traz `quem` ou a configuração não dá o nome. */
+const QUEM_PADRAO = { ordem: 'O dono', reacao: 'O dono', troca_de_conta: 'O dono', portao: 'O dono', plano: 'A direção', convocacao: 'A direção', envio_git: 'A direção', entrega: 'A direção', interacao_negocio: 'A direção' };
+const num = (x) => String(x).replace('.', ',');
+const pct = (x) => (typeof x === 'number' ? `${Math.round(x * 100)}%` : x); // na versão pública a energia já vem em faixa
+const OFICIO = { codigo: 'código', roteiro: 'roteiro', documento: 'documento', fotos: 'fotos', medida: 'medida', som: 'som', dados: 'dados', outro: 'outro ofício' };
+const FORMATO = { video: 'vídeo', imagem: 'imagem', documento: 'documento', pagina: 'página', arquivo: 'arquivo', audio: 'áudio' };
+const MOTIVO_CONTA = { cota_semanal: 'a cota da semana acabou', janela: 'a janela de 5 horas acabou', modelo: 'o modelo acabou nesta conta' };
+const LADO = { cliente: ['um cliente', 'ao cliente', 'do cliente'], fornecedor: ['um fornecedor', 'ao fornecedor', 'do fornecedor'], operadora: ['uma operadora', 'à operadora', 'da operadora'],
+  parceiro: ['um parceiro', 'ao parceiro', 'do parceiro'], outro: ['alguém de fora', 'a quem é de fora', 'de alguém de fora'] };
+
+/** A frase de um lance `acao`. `opcoes` como em `frase` (o nome de exibição de cada código); `explicar: false` tira a linha da primeira vez. */
+export function fraseDaAcao(l, opcoes, { explicar = true } = {}) {
+  const nome = l.quem != null ? texto(busca(opcoes?.nome, l.quem)) : null;
+  const Q = nome || QUEM_PADRAO[l.acao] || 'A direção';
+  const na = l.rota ? `, na ${ROTA[l.rota]}` : '';
+  const forca = l.forca != null ? `, força ${pct(l.forca)}` : '';
+  const eq = (e) => (e ? `equipe ${e}` : 'equipe');
+  const ld = LADO[l.lado] || LADO.outro;
+  let f;
+  switch (l.acao) {
+    case 'ordem': f = `${Q} manda uma ordem${l.intencao && l.intencao !== 'simples' ? ` de ${l.intencao === 'lancar' ? 'lançar' : l.intencao}` : ''}${l.canal === 'voz' ? ' por voz' : l.canal === 'texto' ? ' por texto' : ''}${l.aparelho ? `, do ${l.aparelho}` : ''}${forca}`; break;
+    case 'reacao': f = `${Q} ${{ aprova: 'aprova a entrega', reprova: 'reprova a entrega: a obra volta para a forja', pede_mais: 'pede mais', neutra: 'vê a entrega' }[l.veredito] || 'reage à entrega'}${forca}`; break;
+    case 'plano': f = l.fase === 'passo' ? `${Q} acende o passo ${l.passo ?? ''} do plano`.replace('  ', ' ') : l.fase === 'fecha' ? `${Q} fecha o plano` : `${Q} abre o plano${l.passos ? `: ${l.passos} passos` : ''}`; break;
+    case 'convocacao': f = `${Q} convoca a ${eq(l.equipe)}${l.papeis ? `: ${l.papeis} especialista${l.papeis > 1 ? 's' : ''}` : ''}${l.modelo ? `, modelo ${l.modelo}` : ''}${l.oficio && l.oficio !== 'outro' ? `, ofício ${OFICIO[l.oficio]}` : ''}${na}`; break;
+    case 'equipe_volta': f = `A ${eq(l.equipe)} volta${{ entregou: ': entregou', caiu: ': caiu', parcial: ': entregou em parte' }[l.resultado] || ''}${l.nota != null ? `, pré-voto ${num(l.nota)}` : ''}${na}`; break;
+    case 'juri': {
+      const de = l.equipe ? ` da ${eq(l.equipe)}` : '';
+      if (l.fase === 'voto') { f = `Júri${de}, juiz ${l.juiz ?? '?'}: nota ${num(l.nota)}`; break; }
+      const med = l.mediana != null ? `mediana ${num(l.mediana)}` : null;
+      const fim = l.resultado === 'aprovado' ? `aprovado${l.marco ? (l.semTorre ? '; marco, sem torre de pé na rota' : '; marco: cai a torre da frente') : ''}` : 'a equipe refaz';
+      f = `Júri${de} fecha: ${med ? `${med}, ` : ''}${fim}`; break;
+    }
+    case 'captura': f = l.fase === 'fila' ? `Captura espera a vez${l.fila != null ? ` (${l.fila} na fila)` : ''}` : l.fase === 'pronta' ? 'Captura pronta' : `Captura: o drone fotografa a tela${l.segundos != null ? ` em ${num(l.segundos)} s` : ''}${l.fila ? `; ${l.fila} na fila` : ''}`; break;
+    case 'medida': { const u = l.unidade ? ` ${l.unidade === 'pct' ? '%' : l.unidade}` : ''; f = `Régua${l.metrica ? ` (${l.metrica})` : ''}: ${l.valor != null ? num(l.valor) : '?'}${u}${l.referencia != null ? ` contra ${num(l.referencia)}${u} da referência` : ''}${l.ok === true ? ', dentro' : l.ok === false ? ', fora' : ''}`; break; }
+    case 'teste': f = `Testes${l.bateria ? ` (${l.bateria})` : ''}: ${l.passou ?? 0} passam, ${l.falhou ?? 0} falham`; break;
+    case 'envio_git': f = l.ok === false ? `${Q} tenta enviar ao git: o envio falha` : `${Q} grava e envia${l.remotos > 1 ? ` aos ${l.remotos} remotos` : l.remotos === 1 ? ' ao remoto' : ''}${l.commits ? ` (${l.commits} commit${l.commits > 1 ? 's' : ''})` : ''}`; break;
+    case 'energia': f = `Energia: ${[l.janela != null ? `janela ${pct(l.janela)}` : null, l.semanal != null ? `semana ${pct(l.semanal)}` : null, l.conta ? `conta ${l.conta}` : null].filter(Boolean).join(', ') || 'leitura'}${l.ritmo === 'segura' ? '; a ampulheta segura o ritmo' : l.ritmo === 'solta' ? '; o ritmo solta' : ''}`; break;
+    case 'troca_de_conta': f = `${Q} troca de conta: ${l.de && l.para ? `${l.de} para ${l.para}` : l.para ? `agora ${l.para}` : 'outra'}${MOTIVO_CONTA[l.motivo] ? ` (${MOTIVO_CONTA[l.motivo]})` : ''}`; break;
+    case 'entrega': f = `${Q} entrega ao dono: ${FORMATO[l.formato] || 'arquivo'}${l.segundos != null ? ` de ${num(l.segundos)} s` : ''}`; break;
+    case 'recado': f = `Recado${l.de ? ` de ${l.de}` : ''}${l.para ? ` para ${l.para}` : ''}${l.natureza ? ` (${l.natureza})` : ''}`; break;
+    case 'portao': f = `${Q} ${{ fechado: 'fecha o portão', aberto: 'abre o portão ao público', interno: 'abre o portão só para dentro' }[l.estado] || 'mexe no portão'}`; break;
+    case 'interacao_negocio': f = {
+      chega: `Carta selada de ${ld[0]} chega ao portão`,
+      na_equipe: `${Q} leva a carta ${ld[2]} à ${eq(l.equipe)}`,
+      resposta: `A ${l.equipe ? eq(l.equipe) : 'equipe especialista'} responde a carta ${ld[2]}; a resposta vai ao dono`,
+      aprovada: `${Q} aprova a resposta ${ld[1]}`,
+      enviada: `${Q} envia a resposta ${ld[1]}`,
+      recusada: `${Q} segura a resposta ${ld[1]}`,
+    }[l.fase] || `Carta selada ${ld[2]}`; break;
+    default: f = `${Q}: ${l.acao}`;
+  }
+  return explicar && l.primeira && EXPLICA[l.acao] ? `${f}. ${EXPLICA[l.acao]}` : f;
 }

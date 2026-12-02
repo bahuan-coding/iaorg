@@ -11,6 +11,10 @@ export { novaPartida, aplicar, avancar, retrato, faixaDaMana, ROTAS, lanceConhec
 export { REGRAS, NAO_VIRA, LANCES, TROPAS, FAMILIAS, ITENS, VERSAO_REGRAS, VERSOES, VERSAO_NOVA, VERSAO3, VERSAO4, ABERTO_NA_V2, documento } from './regras.js';
 // a partida de demonstração (rodada 4): sete minutos, versão 3 na configuração, tocada 1 para 1
 export { partidaDeDemonstracao, ESCALA_DEMONSTRACAO } from './fonte-simulada.js';
+// as nossas ações (direção de 01/12/2026, 21h20): o contrato de cada tipo, a porta e a sessão simulada contada por elas
+export { ACOES, TIPOS_ACAO, CAMPOS_COMUNS, MOTIVOS_ACAO, CODIGO_ACAO, eAcao, validarAcao, mediana, resultadoDoJuri } from './acoes.js';
+export { ACOES_REGRAS } from './regras.js';
+export { partidaDeAcoes } from './fonte-simulada.js';
 import { novaPartida, aplicar, avancar, retrato } from './motor.js';
 import { VERSAO_REGRAS } from './regras.js';
 

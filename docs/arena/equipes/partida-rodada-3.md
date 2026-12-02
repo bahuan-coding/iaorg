@@ -1,6 +1,6 @@
 # Partida e sistemas: pedido da rodada 3
 
-Para a mesma equipe de [`partida.md`](partida.md) (três papéis, Opus). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`.
+Para a mesma equipe de [`partida.md`](partida.md) (quatro papéis, com o roteirista, Opus). **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `partida.md`.
 
 ## O que aconteceu
 

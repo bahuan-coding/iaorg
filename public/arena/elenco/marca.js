@@ -12,6 +12,7 @@
 // arquivo, na proporção dele, centrada num ladrilho quadrado de cantos arredondados.
 import * as THREE from 'three';
 import { QUARTEIS, ESCALA_QUARTEL, PRACA, FONTE, NUCLEO } from '../planta.js';
+import { ehDirecao } from './direcao.js';
 
 // o lance (ou o item) → o pictograma da família da marca que diz a mesma coisa; o que não casa fica sem ícone
 const PICTO = {
@@ -58,16 +59,17 @@ export async function instalar(arena, pecas) {
   let cartelaAte = -1;
   function abrirCartela() {
     const g = arena.nossa ? arena.retrato?.() : null; if (!g) return;
-    const cfg = pecas.herois ? null : null; void cfg;
-    const hora = (ms) => { const d = new Date(ms - 180 * 60_000); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}, ${String(d.getUTCHours()).padStart(2, '0')}h${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+    const hora = (ms) => { const d = new Date(ms + (arena.fuso?.() ?? -180) * 60_000); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}, ${String(d.getUTCHours()).padStart(2, '0')}h${String(d.getUTCMinutes()).padStart(2, '0')}`; };
     const lances = arena.lances?.() || [], ini = g.relogio?.inicio, fim = lances.length ? lances.filter((l) => l.tipo !== 'heroi_sai' && l.tipo !== 'heroi_descansa').at(-1)?.em : null;
     const elenco = Object.values(arena.nossa.herois || {});
     const entra = new Set(lances.filter((l) => l.tipo === 'heroi_entra').map((l) => l.heroi));
-    const linhas = elenco.map((h) => `<li><b>${esc(h.nome || '')}</b>${h.epiteto ? `<span>${esc(h.epiteto)}</span>` : ''}${entra.has(h.quem) ? '' : '<em>prólogo: não entra nesta partida</em>'}</li>`).join('');
+    // (a direção leva o papel dela ao lado do nome: "a direção")
+    const linhas = elenco.map((h) => `<li><b>${esc(h.nome || '')}</b>${ehDirecao(h) ? '<span class="papel">a direção</span>' : ''}${h.epiteto ? `<span>${esc(h.epiteto)}</span>` : ''}${entra.has(h.quem) ? '' : '<em>prólogo: não entra nesta partida</em>'}</li>`).join('');
     cartela.innerHTML = `${url('logotipo_branco') ? `<img class="logo" src="${esc(url('logotipo_branco'))}" alt="${esc(nome)}">` : ''}<b class="titulo">A nossa partida</b><small>${ini ? `${hora(ini)} a ${fim ? hora(fim) : '…'}` : ''} · dados reais</small><ul>${linhas}</ul>`;
-    cartela.classList.add('viva'); cartelaAte = arena.relogio.tela + 6;
+    cartela.classList.add('viva'); cartelaAte = arena.relogio.tela + 4.5;
   }
-  if (arena.nossa && (arena.relogio?.tela ?? 0) < 2 && !(+new URLSearchParams(location.search).get('t') > 4)) abrirCartela();
+  // só no começo da partida (quem pula para o meio com ?t= não vê a cartela)
+  if (arena.nossa && (arena.relogio?.partida ?? 0) < 2) abrirCartela();
   desliga.push(arena.aoReinicio(() => abrirCartela()));
   desliga.push(arena.aoQuadro(() => { if (cartelaAte >= 0 && arena.relogio.tela > cartelaAte) { cartela.classList.remove('viva'); cartelaAte = -1; } }));
 

@@ -1,6 +1,6 @@
 # Equipe do lançamento
 
-Três papéis, quem constrói: produtor de lançamento (a ordem, os ensaios e o plantão), redator de lançamento (português e inglês) e editor de vídeo (corta o filme a partir da reprise exportada). Modelo: os textos, que são texto final para o público, em Fable; os roteiros de ensaio e as listas, em Opus.
+Quatro papéis, quem constrói: produtor de lançamento (a ordem, os ensaios e o plantão), redator de lançamento (português e inglês) e editor de vídeo (corta o filme a partir da reprise exportada) e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: os textos, que são texto final para o público, em Fable; os roteiros de ensaio e as listas, em Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git. Não publique nada e não mande mensagem a ninguém:** cada mensagem só sai com o OK do dono para aquela mensagem, e quem envia é a direção. Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (o que foi reprovado e por quê; as decisões 6 e 7), [`LEIA.md`](LEIA.md), a fase [`../roadmap/22-lancamento.md`](../roadmap/22-lancamento.md), `PRODUCT.md` (não há depoimento, cliente, métrica nem preço reais: nenhum material pode inventar) e os tópicos "pública" e "história" de [`../ACERVO.md`](../ACERVO.md). A primeira versão pública foi reprovada por pressa. Esta equipe só entra depois de todos os júris darem 9,5 ou mais e de o dono ver em privado.
 
@@ -71,6 +71,7 @@ Votos cruzados: `historia` (`AR-LANC-004`, `AR-LANC-005`, `AR-LANC-011`), `inter
 | 9 | Faz ficar | cem repositórios sorteados e nenhum quebra a página; a pessoa vê a própria história em segundos | noventa funcionam; os outros falham sem explicar |
 | 10 | Volta rápida | o portão de emergência foi testado na véspera; cada alarme tem dono e ação | o plano existe, sem o teste na véspera |
 | 11 | O retorno vira trabalho | cada retorno relevante virou ficha, e as três correções de maior ganho entraram em 72 horas | o retorno foi lido, sem ficha nem correção com prazo |
+| 12 | Roteiro | o filme e os textos de lançamento fazem quem assiste contar, em três linhas, o que a empresa faz; nome primeiro, fato real com hora, nada de frase de efeito, nenhum texto de pedido | o filme é bonito, mas conta o jogo e não a empresa, ou um trecho exige explicação |
 
 ## Resposta final
 

@@ -23,7 +23,7 @@ export class Voz {
     this.rng = new Rng(o.semente ?? 1);
     this.nome = o.inst || '';
   }
-  /** Tirada da fila de vozes por falta de lugar: some em `n` amostras, sem estalo. */
+  /** Tirada da fila de vozes por falta de lugar: some em `n` amostras, em curva suave (motor.js), sem estalo. */
   roubar(n) { if (this.fade < 0) { this.fade = n; this.fadeN = n; } }
 }
 
@@ -59,7 +59,7 @@ class Dedilhado extends Voz {
       i = i + 1 === N ? 0 : i + 1;
       let g = this.v;
       if (idade < this.sobe) g *= idade / this.sobe;
-      else if (idade > this.vida) { const r = 1 - (idade - this.vida) / this.cai; if (r <= 0) { this.acabou = true; g = 0; } else g *= r; }
+      else if (idade > this.vida) { const r = 1 - (idade - this.vida) / this.cai; if (r <= 0) { this.acabou = true; g = 0; } else g *= r * r * (3 - 2 * r); }
       out[ini + k] = y * g; idade++;
     }
     this.i = i; this.ant = ant; this.idade = idade;
@@ -230,7 +230,7 @@ class Parciais extends Voz {
       if (this.bat) { this.bph += this.bat; if (this.bph >= 1) this.bph -= 1; s *= 0.85 + 0.15 * seno(this.bph); }
       let g = this.v;
       if (this.idade < this.sobe) g *= this.idade / this.sobe;
-      if (this.abafa >= 0 && this.idade > this.abafa) { const r = 1 - (this.idade - this.abafa) / this.cai; g *= r > 0 ? r : 0; if (r <= 0) tot = 0; }
+      if (this.abafa >= 0 && this.idade > this.abafa) { const r = 1 - (this.idade - this.abafa) / this.cai; g *= r > 0 ? r * r * (3 - 2 * r) : 0; if (r <= 0) tot = 0; }
       out[ini + k] = s * g; this.idade++;
       if (tot < 1e-5 && this.idade > this.sobe) { this.acabou = true; for (let r = k + 1; r < n; r++) out[ini + r] = 0; return; }
     }
@@ -354,7 +354,7 @@ class Ruido extends Voz {
       if (this.forma === 'subida') {
         // cresce em curva (o ouvido sente subir por igual) e solta em 30 ms depois do fim
         if (t < this.dur) g = (t / this.dur) ** 2.2;
-        else { const r = 1 - (t - this.dur) / this.solta; g = r > 0 ? r : 0; if (r <= 0) this.acabou = true; }
+        else { const r = 1 - (t - this.dur) / this.solta; g = r > 0 ? r * r * (3 - 2 * r) : 0; if (r <= 0) this.acabou = true; }
       } else if (this.palmas) {
         // três estalos (cada um um pico que cai em 3,5 ms) e, depois do terceiro, o rabo curto da sala da mão
         g = 0;

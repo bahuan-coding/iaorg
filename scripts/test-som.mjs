@@ -5,13 +5,14 @@
 
 import { createHash } from 'node:crypto';
 import { Motor } from '../public/arena/som/motor.js';
-import { SONS, MOMENTOS } from '../public/arena/som/lances.js';
+import { SONS, MOMENTOS, ACOES_SOM } from '../public/arena/som/lances.js';
+import { TIPOS_ACAO } from '../public/arena/partida/acoes.js';
 import { criarVozes, LISTA_INSTRUMENTOS } from '../public/arena/som/instrumentos.js';
 import { Partitura, ganhosDasPartes, PASSOS, BPM } from '../public/arena/som/partitura.js';
 import { LANCES } from '../public/arena/partida/regras.js';
 import * as P from '../public/arena/partida/index.js';
 import * as F from '../public/arena/partida/fonte-simulada.js';
-import { renderizar, sonoridade, picos, assinatura, listaDePrevias, masterizar } from './som-render.mjs';
+import { renderizar, sonoridade, picos, assinatura, listaDePrevias, masterizar, estalos } from './som-render.mjs';
 
 const TAXA = 48000;
 let falhas = 0, total = 0;
@@ -239,6 +240,54 @@ const hash = (L, R) => createHash('sha256').update(Buffer.from(L.buffer)).update
   const s = masterizar(r.L, r.R, { alvo: -15, teto: -1.5 }), lu = sonoridade(s.L, s.R).integrado, pk = picos(s.L, s.R);
   ok('masterização: sonoridade integrada entre -16 e -14 LUFS', lu >= -16 && lu <= -14, `${lu} LUFS`);
   ok('masterização: pico verdadeiro abaixo de -1 dBFS', pk.verdadeiroDb < -1, `${pk.verdadeiroDb} dBTP (amostra ${pk.amostraDb})`);
+}
+
+// ------------------------------------------------------------------ 11b. as nossas ações: cada tipo tem motivo
+{
+  const sem = TIPOS_ACAO.filter((t) => !Object.prototype.hasOwnProperty.call(ACOES_SOM, t));
+  ok('cada tipo de ação do contrato (acoes.js) tem o seu motivo', sem.length === 0, sem.join(', ') || `${TIPOS_ACAO.length} tipos`);
+  const extras = Object.keys(ACOES_SOM).filter((t) => !TIPOS_ACAO.includes(t));
+  ok('nenhum motivo de ação fora do contrato', extras.length === 0, extras.join(', '));
+  const prev = listaDePrevias().filter((p) => p.nome.startsWith('acao_'));
+  const mudas = [], tocou = new Set();
+  for (const p of prev) { const r = renderizar({ segundos: p.segundos, eventos: p.eventos, musica: false }); let pk = 0; for (let i = 0; i < r.L.length; i++) pk = Math.max(pk, Math.abs(r.L[i])); if (pk < 1e-3 || r.motor.erros) mudas.push(p.nome); else tocou.add(p.eventos[0].lance.acao); }
+  ok('cada prévia de ação toca (nenhuma muda, nenhum erro) e todos os tipos têm prévia', mudas.length === 0 && TIPOS_ACAO.every((t) => tocou.has(t)), mudas.join(', ') || `${prev.length} prévias, ${tocou.size} tipos`);
+  // o intervalo é por tipo: um voto do júri não cala a ordem do dono que chega junto
+  const r = renderizar({ segundos: 3, musica: false, eventos: [{ t: 0.1, lance: { tipo: 'acao', acao: 'juri', fase: 'voto', nota: 8 } }, { t: 0.15, lance: { tipo: 'acao', acao: 'ordem', canal: 'voz' } }, { t: 0.2, lance: { tipo: 'acao', acao: 'captura', fase: 'fila' } }, { t: 0.25, lance: { tipo: 'acao', acao: '__proto__' } }] });
+  const sons = r.motor.registro.filter((x) => x.ev === 'som').map((x) => `${x.nome}/${x.prioridade}`), mudo = r.motor.registro.find((x) => x.ev === 'mudo'), desc = r.motor.registro.find((x) => x.ev === 'desconhecido');
+  ok('ações juntas tocam cada uma o seu motivo; a ordem do dono é rara (2); a captura na fila é muda; tipo forjado não toca', sons.join(',') === 'acao:juri/1,acao:ordem/2' && mudo?.tipo === 'acao:captura' && desc && r.motor.erros === 0, `${sons.join(', ')}; mudo ${mudo?.tipo}; desconhecido ${desc?.tipo}`);
+}
+
+// ------------------------------------------------------------------ 12. a medida dos estalos ouve o que deve e só isso
+{
+  // uma voz sozinha, gerada amostra por amostra; `roubarEm`: a voz é roubada ali, em `n` amostras
+  const sozinha = (inst, f, seg, roubarEm = -1, n = 1) => {
+    const [v] = criarVozes({ taxa: TAXA, pesado: false }, inst, { t0: 0, f, dur: seg, vel: 0.8, semente: 3 });
+    const N = Math.round(TAXA * (seg + 1.5)), L = new Float32Array(N), tmp = new Float32Array(1);
+    for (let i = 0; i < N && !v.acabou; i++) {
+      if (i === roubarEm) v.roubar(n);
+      v.gerar(tmp, 0, 1); let x = tmp[0];
+      // o roubo como o motor o faz (motor.js, renderizar): curva suave de n amostras
+      if (v.fade >= 0) { const u = v.fade / v.fadeN; x *= u * u * (3 - 2 * u); if (v.fade > 0) v.fade--; else v.acabou = true; }
+      L[i] = x;
+    }
+    return L;
+  };
+  // a trompa sozinha, nota longa: o ciclo dela tem um pico no agudo a cada período, e isso não é estalo
+  const tr = sozinha('trompa', 392, 2.5), inst = [];
+  for (let k = 0; k < 200; k++) inst.push({ t: Math.round(TAXA * (0.4 + (1.8 * k) / 200)) });
+  const et = estalos(tr, tr, inst);
+  ok('a trompa sozinha, em 200 instantes quaisquer da nota: a medida 2 não acusa estalo (a medida 1 acusava o ciclo)', et.estalos === 0, `medida 2: ${et.estalos}; medida 1: ${et.medida1.estalos}`);
+  // a mesma voz roubada no meio: seca (1 amostra) estala; na curva de 12 ms do motor, não
+  const em = Math.round(TAXA * 0.9), n12 = Math.round(0.012 * TAXA), ruins = [], pegos = [];
+  for (const [nome, f] of [['cordas', 196], ['trompa', 262], ['coro', 330], ['flauta', 523], ['baixo', 82], ['bordao', 110], ['tremolo', 247]]) {
+    const seca = sozinha(nome, f, 2, em, 1), suave = sozinha(nome, f, 2, em, n12);
+    const a = estalos(seca, seca, [{ t: em }]), b = estalos(suave, suave, [{ t: em }, { t: em + n12 }]);
+    if (a.estalos > 0) pegos.push(nome);
+    if (b.estalos > 0) ruins.push(`${nome} ${b.pior[0].salto} dB`);
+  }
+  ok('voz sustentada roubada na curva de 12 ms do motor: nenhum estalo, no começo nem no fim da descida', ruins.length === 0, ruins.join('; ') || '7 instrumentos');
+  ok('a mesma voz cortada seca: a medida 2 pega o estalo em quase todas', pegos.length >= 6, `${pegos.length}/7: ${pegos.join(', ')}`);
 }
 
 console.log(`\n${total - falhas}/${total} testes passaram.`);

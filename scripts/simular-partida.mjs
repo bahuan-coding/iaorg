@@ -6,6 +6,7 @@
 //   node scripts/simular-partida.mjs                         o dia comprimido (um dia inteiro, reprise de 10 min)
 //   node scripts/simular-partida.mjs --cenario=curta         a partida curta, dez minutos de tempo de verdade
 //   node scripts/simular-partida.mjs --cenario=demonstracao  a partida de demonstração (versão 3, sete minutos, 1 para 1)
+//   node scripts/simular-partida.mjs --cenario=acoes         a sessão simulada contada pelas nossas ações (os dezesseis tipos)
 //   node scripts/simular-partida.mjs --cenario=mes --perfil=pequenos   um mês de um perfil (ou do time, sem --perfil)
 //   node scripts/simular-partida.mjs --cenario=git           o histórico deste repositório (--com-hash: o commit de cada lance;
 //        --objetivo=id e --etiqueta=nome: o objetivo e a etiqueta que o fecha; --apelidos=elenco.json: os e-mails de cada
@@ -51,6 +52,7 @@ function contagem(lances) { const c = {}; for (const l of lances) c[l.tipo] = (c
 function cenario(nome) {
   if (nome === 'curta') return { g: comV(S.dezMinutos({ versao: VERSAO })), escala: 1 };
   // a demonstração pede a versão 3 na própria gravação: só muda com --versao explícito
+  if (nome === 'acoes') return { g: arg('versao') ? comV(S.partidaDeAcoes()) : S.partidaDeAcoes(), escala: 1 };
   if (nome === 'demonstracao') return { g: arg('versao') ? comV(S.partidaDeDemonstracao()) : S.partidaDeDemonstracao(), escala: S.ESCALA_DEMONSTRACAO };
   if (nome === 'mes') {
     const perfil = arg('perfil');
@@ -221,5 +223,8 @@ console.log(`\n# contagem por tipo (${dentro.length} lances${Number.isFinite(de)
 console.log(Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · '));
 const faltam = M.LANCES.filter((t) => !c[t]);
 console.log(`# tipos de lance que não apareceram: ${faltam.length ? faltam.join(', ') : 'nenhum'}`);
+// as nossas ações, por tipo (a direção de 01/12/2026, 21h20)
+const ca = {}; for (const l of dentro) if (l.tipo === 'acao') ca[l.acao] = (ca[l.acao] || 0) + 1;
+if (Object.keys(ca).length) console.log(`# ações por tipo: ${M.TIPOS_ACAO.filter((t) => ca[t]).map((t) => `${t} ${ca[t]}`).join(' · ')}${M.TIPOS_ACAO.some((t) => !ca[t]) ? ` · sem: ${M.TIPOS_ACAO.filter((t) => !ca[t]).join(', ')}` : ''}`);
 const r = M.retrato(partida);
 console.log(`# fim: ${r.fim || 'em curso'} · torres caídas ${r.placar.torres} · placar ${JSON.stringify(r.placar)}`);

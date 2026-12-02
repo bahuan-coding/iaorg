@@ -96,3 +96,102 @@ body.chefe-vivo .anuncio { top: 124px; }
 @media (max-width: 640px) { .chefe-topo { top: 74px; width: 88vw; } .chefe-topo .nome { font-size: 15px; } .chefe-topo .barra { height: 12px; } body.chefe-vivo .anuncio { top: 112px; } }
 /* rodada 3 do elenco: a barra do Guardião cabe em 390 de largura sem cortar o nome nem a contagem */
 @media (max-width: 640px) { .chefe-topo { width: calc(100vw - 24px); max-width: none; } .chefe-topo .nome { flex-wrap: wrap; gap: 0 8px; font-size: 13.5px; letter-spacing: 0.05em; } .chefe-topo .nome small { font-size: 11px; white-space: nowrap; } }
+
+/* ===== rodada 4 do elenco: a partida com elenco real (o nome primeiro, a ficha, o objetivo, a marca da empresa) ===== */
+/* o selo da tela: SIMULAÇÃO ou, na partida gravada do trabalho de verdade, DADOS REAIS */
+.marca-sim.reais { border-color: #8fe6b0; color: #8fe6b0; }
+/* a placa do herói abre a ficha; a do agente de IA tem a borda de luz */
+.rotulo { pointer-events: auto; cursor: pointer; }
+.rotulo.chefe { pointer-events: none; cursor: default; }
+.rotulo.ia { border-style: dashed; }
+.rotulo.ia .nv { background: #dff1ff; box-shadow: 0 0 6px rgba(190, 230, 255, 0.8); }
+.rotulo .item .picto { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
+/* os discos do topo: só o nome; clicáveis */
+.discos { pointer-events: auto; }
+.discos button.disco { font-family: inherit; color: inherit; cursor: pointer; margin: 0; line-height: 1.1; }
+.discos .disco.ia { border-style: dashed; }
+.discos .disco.ia b { background: #dff1ff; }
+.discos .disco small { text-transform: none; letter-spacing: 0.03em; font-size: 13.5px; opacity: 1; }
+/* o registro: o ícone da família da marca abre a linha (contorno: a receber; cheio: feito, na cor da marca) */
+.registro .picto { width: 14px; height: 14px; vertical-align: -2.5px; margin-right: 5px; color: #f4efe2; --cheio: var(--marca-noite, #ffd76a); }
+/* o objetivo por extenso e os marcos, sob o selo */
+.objetivo { position: fixed; top: 44px; left: 12px; z-index: 4; max-width: 310px; padding: 5px 10px 7px; background: var(--vidro); border: 1px solid var(--linha); border-radius: 6px; pointer-events: auto; display: flex; flex-direction: column; gap: 2px; }
+.objetivo small { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.14em; opacity: 0.65; }
+.objetivo b { font-size: 15.5px; line-height: 1.15; letter-spacing: 0.02em; }
+.objetivo .marcos { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.objetivo .barras { display: flex; gap: 3px; }
+.objetivo .barras i { width: 15px; height: 6px; border: 1.5px solid #cfc8ba; box-sizing: border-box; }
+.objetivo .barras i.feito { background: var(--marca-noite, var(--ouro)); border-color: var(--marca-noite, var(--ouro)); }
+.objetivo em { font-style: normal; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+/* o time no topo: o ladrilho na cor da marca com o sinal em papel (a 16 px, com a área livre) e o logotipo (o arquivo) */
+.topo .time-marca { display: flex; align-items: center; gap: 9px; margin-right: 6px; }
+.topo .time-marca .ladrilho { width: 28px; height: 28px; border-radius: 6px; background: var(--marca); display: grid; place-items: center; flex: none; }
+.topo .time-marca .ladrilho img { height: 16px; width: 12px; display: block; }
+.topo .time-marca .logo { height: 22px; width: auto; display: block; }
+.topo .time-nome { font-size: 17px; font-weight: 700; letter-spacing: 0.04em; margin-right: 6px; }
+body.com-marca .topo .lado { min-width: 232px; }
+/* a cartela de abertura */
+.cartela { position: fixed; left: 50%; top: 20%; transform: translate(-50%, -10px); z-index: 6; min-width: min(460px, 86vw); max-width: 92vw; padding: 22px 30px 20px; background: rgba(10, 12, 18, 0.9); border: 1px solid var(--linha); border-top: 3px solid var(--marca, var(--ouro)); border-radius: 8px; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s; box-shadow: 0 14px 50px rgba(0, 0, 0, 0.5); }
+.cartela.viva { opacity: 1; transform: translate(-50%, 0); }
+.cartela .logo { height: 40px; width: auto; display: block; margin: 0 auto 14px; }
+.cartela .titulo { display: block; font-size: 30px; letter-spacing: 0.06em; text-transform: uppercase; }
+.cartela small { display: block; font-size: 16px; opacity: 0.8; letter-spacing: 0.05em; margin-top: 2px; }
+.cartela ul { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--linha); display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.cartela li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; }
+.cartela li b { font-size: 21px; letter-spacing: 0.03em; }
+.cartela li span { opacity: 0.85; }
+.cartela li span.papel { opacity: 1; color: #f4e4c1; text-transform: uppercase; letter-spacing: 0.1em; font-size: 12.5px; }
+.cartela li em { font-style: normal; font-size: 13px; opacity: 0.6; margin-left: auto; }
+/* a ficha do herói */
+.ficha { position: fixed; top: 60px; right: 12px; z-index: 5; width: 312px; max-height: calc(100vh - 278px); overflow: auto; padding: 12px 14px 12px; background: rgba(10, 12, 18, 0.9); border: 1px solid var(--linha); border-left: 3px solid var(--cor, #fff); border-radius: 8px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45); font-family: system-ui, sans-serif; font-size: 13px; line-height: 1.35; }
+.ficha[hidden] { display: none; }
+.ficha .cabeca { display: flex; gap: 12px; align-items: flex-start; }
+.ficha .retrato { flex: none; width: 92px; height: 92px; border-radius: 8px; overflow: hidden; background: #0b0d13; border: 1px solid var(--linha); display: block; }
+.ficha .retrato img, .ficha .retrato svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+.ficha .quem { display: flex; flex-direction: column; min-width: 0; gap: 2px; padding-right: 16px; }
+.ficha .nome { font-family: 'Barlow Condensed', system-ui, sans-serif; font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: 0.02em; }
+.ficha .epiteto { font-size: 14.5px; color: #ffd76a; font-style: italic; }
+/* o papel curto, sob o nome ("a direção", o cargo do líder) */
+.ficha .papel-curto { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.78; }
+/* a direção: a luz quente dela (placa, disco e ficha) */
+.ficha.direcao .papel-curto { color: #f4e4c1; opacity: 1; }
+.rotulo.ia.direcao .nv, .discos .disco.direcao b { background: #f4e4c1; box-shadow: 0 0 7px rgba(255, 214, 150, 0.85); }
+.discos .disco.direcao { border-style: solid; }
+.ficha .linha { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; margin-top: 4px; font-size: 12.5px; opacity: 0.92; }
+.ficha .nv { font-style: normal; font-weight: 700; padding: 0 7px; border-radius: 9px; background: var(--cor, #888); color: #12100c; }
+.ficha .classe, .ficha .tipo { font-size: 11.5px; opacity: 0.7; }
+.ficha .fechar { position: absolute; top: 6px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 13px; background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.ficha .papel { margin: 9px 0 0; opacity: 0.86; }
+.ficha .perfil { margin: 9px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+.ficha .perfil dt { opacity: 0.6; }
+.ficha .perfil dd { margin: 0; }
+.ficha h4 { margin: 11px 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.65; font-weight: 600; }
+.ficha ul.feitos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 1px; }
+.ficha ul.feitos b { color: #ffd76a; font-variant-numeric: tabular-nums; }
+.ficha ol.ultimos { list-style: none; margin: 8px 0 0; padding: 7px 0 0; border-top: 1px solid var(--linha); display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.ficha ol.ultimos time { opacity: 0.6; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.ficha .seguir { margin-top: 10px; width: 100%; padding: 6px 0; border: 1px solid var(--cor, #fff); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: #fff; font: 700 14px 'Barlow Condensed', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.ficha .seguir:disabled { opacity: 0.4; cursor: default; }
+/* a ficha curta (a câmera acompanha o herói): o retrato, o nome, o epíteto e três linhas do que fez */
+.ficha.curta { width: 268px; padding: 9px 11px; pointer-events: none; }
+.ficha.curta .retrato { width: 64px; height: 64px; }
+.ficha.curta .nome { font-size: 24px; }
+.ficha.curta .epiteto { font-size: 13px; }
+.ficha.curta h4 { display: none; }
+.ficha.curta ul.feitos { margin-top: 7px; font-size: 12px; }
+@media (max-width: 640px) {
+  .objetivo { top: 40px; left: 8px; max-width: 46vw; padding: 3px 7px 5px; }
+  .objetivo b, .objetivo small { display: none; }
+  .objetivo .barras i { width: 8px; height: 5px; }
+  .objetivo em { font-size: 12px; }
+  body.com-marca .topo .lado { min-width: 64px; }
+  .topo .time-marca .logo { display: none; }
+  .ficha { top: auto; bottom: 62px; left: 8px; right: 8px; width: auto; max-height: 52vh; }
+  .ficha.curta { top: 74px; bottom: auto; left: auto; right: 8px; width: 200px; }
+  .ficha.curta ul.feitos { display: none; }
+  .ficha.curta .retrato { width: 44px; height: 44px; }
+  .ficha.curta .nome { font-size: 19px; }
+}
+/* o anúncio desce um pouco: não encosta nos discos dos heróis */
+.anuncio { top: 78px; }
+@media (max-width: 640px) { .anuncio { top: 72px; } }

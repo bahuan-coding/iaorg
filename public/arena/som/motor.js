@@ -269,7 +269,9 @@ export class Motor {
   valorGanho(G, t) {
     if (t >= G.t1) return G.para;
     if (t <= G.t0) return G.de;
-    return G.de + ((G.para - G.de) * (t - G.t0)) / (G.t1 - G.t0);
+    // a rampa em curva suave: parte e chega com inclinação zero (a quina de uma rampa reta de 10 ms se ouve)
+    const u = (t - G.t0) / (G.t1 - G.t0);
+    return G.de + (G.para - G.de) * u * u * (3 - 2 * u);
   }
 
   // ------------------------------------------------------------ a música, passo a passo
@@ -305,16 +307,20 @@ export class Motor {
 
   // ------------------------------------------------------------ os efeitos
   tocarLance(l, o) {
-    const def = SONS[l.tipo];
-    if (!def) { this.anotar({ ev: 'desconhecido', tipo: l.tipo }); return; }
-    if (def.mudo || !def.som) { this.anotar({ ev: 'mudo', tipo: l.tipo }); return; }
+    let def = SONS[l.tipo], nome = l.tipo;
+    // as nossas ações chegam num lance só (`acao`): cada tipo tem o seu motivo, o seu intervalo e a sua prioridade
+    if (def && def.despacho) { def = def.despacho(l); nome = def ? `${l.tipo}:${l.acao}` : l.tipo; }
+    if (!def) { this.anotar({ ev: 'desconhecido', tipo: nome }); return; }
+    if (def.mudo || !def.som) { this.anotar({ ev: 'mudo', tipo: nome }); return; }
     const agora = this.t / this.taxa;
-    if (def.intervalo && agora - (this.ultimo[l.tipo] ?? -1e9) < def.intervalo) { this.anotar({ ev: 'junto', tipo: l.tipo }); return; }
-    this.ultimo[l.tipo] = agora;
-    let notas;
-    try { notas = def.som(l); } catch { this.erros++; return; }
-    this.tocar(notas, { ...o, prioridade: def.prioridade ?? 1, modo: def.modo, nome: l.tipo });
-    if (def.prioridade >= 2) this.abaixar(0.6, def.abaixa ?? 1.2);
+    if (def.intervalo && agora - (this.ultimo[nome] ?? -1e9) < def.intervalo) { this.anotar({ ev: 'junto', tipo: nome }); return; }
+    let notas, prio;
+    try { notas = def.som(l); prio = typeof def.prioridade === 'function' ? def.prioridade(l) : def.prioridade; } catch { this.erros++; return; }
+    if (!Array.isArray(notas) || !notas.length) { this.anotar({ ev: 'mudo', tipo: nome }); return; }
+    this.ultimo[nome] = agora;
+    prio = Number.isFinite(+prio) ? Math.max(0, Math.min(2, +prio)) : 1;
+    this.tocar(notas, { ...o, prioridade: prio, modo: def.modo, nome });
+    if (prio >= 2) this.abaixar(0.6, def.abaixa ?? 1.2);
   }
 
   /** Põe uma lista de notas de efeito no barramento de efeitos, com o panorama e a distância do lance. */
@@ -338,7 +344,7 @@ export class Motor {
     if (ativas >= this.teto) {
       let alvo = null;
       for (const x of this.vozes) if (x.fade < 0 && x.prioridade < v.prioridade && (!alvo || x.prioridade < alvo.prioridade || (x.prioridade === alvo.prioridade && x.t0 < alvo.t0))) alvo = x;
-      if (alvo) { alvo.roubar(Math.round(0.008 * this.taxa)); this.contas.roubadas++; }
+      if (alvo) { alvo.roubar(Math.round(0.012 * this.taxa)); this.contas.roubadas++; }
       else if (v.prioridade < 2) { this.contas.cortadas[Math.min(2, Math.round(v.prioridade))]++; return false; }
     }
     this.vozes.push(v); this.contas.vozes++;
@@ -384,7 +390,8 @@ export class Motor {
       const oL = v.bus === 0 ? mL : fL, oR = v.bus === 0 ? mR : fR, gl = v.gl, gr = v.gr, ev = v.envio;
       for (let j = 0; j < k; j++) {
         let s = buf[j] * (varia ? gb[j] : gConst);
-        if (v.fade >= 0) { s *= v.fade / v.fadeN; if (v.fade > 0) v.fade--; else v.acabou = true; }
+        // o roubo sai em curva suave (sem quina no começo nem no fim da descida): nenhum degrau no agudo
+        if (v.fade >= 0) { const u = v.fade / v.fadeN; s *= u * u * (3 - 2 * u); if (v.fade > 0) v.fade--; else v.acabou = true; }
         oL[a + j] += s * gl; oR[a + j] += s * gr; rv[a + j] += s * ev;
       }
       if (v.acabou) acabou = true;

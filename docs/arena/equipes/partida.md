@@ -1,6 +1,6 @@
 # Equipe da partida e dos sistemas
 
-Três papéis, quem constrói: designer de sistemas de jogo, engenheiro de regras em JavaScript puro e engenheiro de testes. Modelo: Opus.
+Quatro papéis, quem constrói: designer de sistemas de jogo, engenheiro de regras em JavaScript puro e engenheiro de testes e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a tabela "O trabalho vira a partida" é a sua lei), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), a fase [`../roadmap/03-partida-e-sistemas.md`](../roadmap/03-partida-e-sistemas.md) e o tópico "partida" de [`../ACERVO.md`](../ACERVO.md). Quem julga conhece o gênero de arena de três rotas por dentro e conhece o trabalho real por dentro: a regra tem que soar certa para os dois.
 
@@ -69,6 +69,7 @@ Votos cruzados: `privacidade` (`AR-PART-032`, `AR-PART-038`, `AR-PART-041`), `re
 | 9 | Contra abuso | repetir, forjar ou inflar não rende: tetos testados e entrega só de fonte autenticada | os tetos existem, mas um caminho de abuso foi achado e está só documentado |
 | 10 | Dados reais | o histórico deste repositório vira partida sem erro, e o analista confere dez lances contra o `git log` sem achar diferença | roda, mas há commit mal classificado ou tamanho estranho |
 | 11 | Testes e documento | cada regra tem teste com nome; a tabela pública sai do código; os testes pegam defeito plantado | os testes cobrem o caminho feliz; a tabela foi escrita à mão |
+| 12 | Roteiro | toda regra liga uma ação nossa (a tabela da direção) a um lance, com fato e hora, e a mecânica do gênero só aparece como consequência dela; a simulação é marcada; nenhum lance sem causa nossa | a tabela está certa, mas um lance nasce da mecânica do gênero sem ação nossa por trás |
 
 ## Resposta final
 

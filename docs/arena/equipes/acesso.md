@@ -1,6 +1,6 @@
 # Equipe da acessibilidade e das línguas
 
-Três papéis, quem constrói: especialista em acessibilidade na web, programador de interface acessível e redator de outras línguas (inglês e espanhol). Modelo: o código em Opus; o narrador e a interface nas outras línguas, que são texto final para o público, em Fable.
+Quatro papéis, quem constrói: especialista em acessibilidade na web, programador de interface acessível e redator de outras línguas (inglês e espanhol) e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: o código em Opus; o narrador e a interface nas outras línguas, que são texto final para o público, em Fable.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), a fase [`../roadmap/21-acessibilidade-e-linguas.md`](../roadmap/21-acessibilidade-e-linguas.md), `docs/arena/HUD.md`, `docs/arena/NARRADOR.md` e `docs/arena/GLOSSARIO.md` (quando existirem) e o tópico "interface" de [`../ACERVO.md`](../ACERVO.md). Todo mundo acompanha a partida: quem não distingue cores, quem usa leitor de tela, quem só usa o teclado, quem se incomoda com movimento, quem não ouve e quem não lê português.
 
@@ -73,6 +73,7 @@ Este júri é chamado em votos cruzados sempre que um item do roadmap diz `acess
 | 9 | Nenhum texto fora do dicionário | a varredura não acha texto de interface no código; toda chave existe nas três línguas | uma ou duas frases ficaram no código |
 | 10 | Originalidade nas três línguas | nenhum nome do glossário, em nenhuma língua, é de jogo existente | certo em português; nas outras, não conferido |
 | 11 | Relatório honesto | o relatório diz o que funciona, o que tem ressalva e o que falta, e o que foi testado com ferramenta de verdade | o relatório lista o que funciona e se cala sobre o resto |
+| 12 | Roteiro | o texto lido em voz alta e o das outras línguas conta a ação nossa antes da mecânica do gênero, com o nome primeiro e o fato real marcado; a tradução não perde nem inventa fato | a tradução fica fiel, mas um rótulo entra no lugar do nome, ou a língua nova só fala da mecânica do jogo |
 
 ## Resposta final
 

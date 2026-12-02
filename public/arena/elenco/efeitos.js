@@ -88,7 +88,8 @@ export async function instalar(arena, pecas) {
       // o nome de quem soltou (rodada 4: o nome primeiro; a classe fica na ficha)
       const nome = pecas.herois?.nome?.(H.id) || classeDe(H.classe).titulo;
       anunciar(`Suprema: ${F.nome}`, { sub: `${nome} · pedido épico`, cor: F.cor, seg: 2.8 });
-      arena.elencoEvento?.({ tipo: 'suprema', x, z, prioridade: 3 });
+      // (rodada 4: na partida com elenco real a câmera fecha em quem soltou, para o rosto e o nome se lerem)
+      arena.elencoEvento?.({ tipo: 'suprema', x, z, prioridade: 3, ...(arena.nossa ? { zoom: 6.5, heroi: H.id, dur: 5 } : {}) });
     }
   }
 

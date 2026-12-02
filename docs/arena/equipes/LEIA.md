@@ -8,10 +8,31 @@ Direção: [`../DIRECAO.md`](../DIRECAO.md) (vale por cima de tudo). Roadmap: [`
 
 Toda equipe tem duas metades, que nunca se misturam:
 
-- **Quem constrói:** de dois a quatro papéis que escrevem os arquivos da equipe e conferem o próprio trabalho em rodadas de prova.
-- **Quem vota (o júri):** quatro olhos diferentes, presididos por um dos sete heads da direção. O júri não constrói, não corrige e não recebe a conversa de quem construiu. Recebe os caminhos e a régua.
+- **Quem constrói:** de dois a cinco papéis que escrevem os arquivos da equipe e conferem o próprio trabalho em rodadas de prova. **Em toda equipe um dos papéis é o roteirista da Arena** (seção 1.1).
+- **Quem vota (o júri):** quatro olhos diferentes, presididos por um dos sete heads da direção. **Em todo júri um dos olhos é o roteirista da Arena** (seção 1.1). O júri não constrói, não corrige e não recebe a conversa de quem construiu. Recebe os caminhos e a régua.
 
-A **régua** é a lista de 8 a 12 critérios da equipe, cada um com o que vale 10 e o que vale 7. Ela existe para o voto não ser de gosto.
+A **régua** é a lista de 9 a 13 critérios da equipe, cada um com o que vale 10 e o que vale 7. Ela existe para o voto não ser de gosto. **O critério "Roteiro" entra em toda régua** (seção 1.1).
+
+### 1.1. O roteirista em toda equipe e em todo júri (decisão do dono do produto, 01/12/2026)
+
+A bíblia do roteiro é [`../ROTEIRO.md`](../ROTEIRO.md); o papel está na sua seção 6 e a régua do roteiro, na seção 7. O roteirista não escreve os arquivos de código da equipe: lê o que a equipe põe na tela ou no texto e responde pelo que quem assiste vai entender.
+
+- **Antes de construir:** escreve, em até cinco linhas, o que quem assiste vai entender quando a peça estiver pronta; lista os fatos que a peça usa e de onde vem cada um; confere cada mecânica com o catálogo de ações e cada lugar com o glossário; marca o que é simulação. A equipe só começa a construir depois dessas linhas.
+- **Durante:** olha cada lance novo como quem nunca viu a empresa. Confere que o nome vem primeiro, que a nossa ação vem antes da mecânica do gênero, que causa e efeito estão no mesmo lugar e no mesmo personagem, que o texto vem atrás da imagem, que não há frase de efeito nem texto de pedido. Escreve uma ficha de observação do que leu (seção 5, regra das fichas).
+- **No voto:** o roteirista da equipe vota no pré-voto, como os outros papéis. No júri, o roteirista é um dos olhos e é **outro agente**, que não construiu nada daquela entrega e não recebe a conversa de quem construiu (seção 7, itens 2 e 9). Nos dois casos vota todos os critérios da régua, não só o de Roteiro, com prova de cada nota.
+- **Equipe sem tela:** quando a entrega não põe nada na tela nem em texto (infraestrutura, medida, teste), o roteirista confere o que a entrega protege ou alimenta do roteiro: o fato com hora, a marca de simulação, a ausência de texto de pedido e de dado pessoal. A nota de Roteiro dessas equipes é dada pelo que elas deixam passar ou barrar.
+
+**O critério "Roteiro" entra em toda régua**, como último critério, com a mesma redação-base da seção 6 de `ROTEIRO.md`:
+
+> **Roteiro.** A peça conta algo verdadeiro e legível. Quem assiste sabe de quem é a ação, o que a empresa está fazendo e por quê. Cada lance tem um fato real com hora; a simulação é marcada. A nossa ação vem antes da mecânica do gênero. Nenhum texto de pedido aparece. O nome vem primeiro.
+
+Cada pedido de equipe adapta o que vale 10 e o que vale 7 ao que aquela equipe entrega. O protocolo:
+
+1. O roteirista dá a nota de Roteiro com a prova (o quadro, o tempo do vídeo, a linha do texto) e a escala do `ROTEIRO.md`: 9,5 ou mais, alguém de fora conta o que a empresa fez; 8, verdadeiro e limpo, mas pede explicação; 6 a 7, um lance sem fato, um rótulo no lugar do nome ou mecânica do gênero sem causa nossa; abaixo de 6, inventa ou mostra texto de pedido.
+2. Entra na conta como qualquer outro critério (seção 7, itens 4 a 6), com a trava de nota abaixo de 9.
+3. Nota abaixo de 9 em Roteiro reprova a entrega, mesmo que todos os outros critérios passem, e entra entre as três correções.
+4. Na entrega que mostra a partida, o júri aplica também a régua de 13 critérios do roteiro (`ROTEIRO.md`, seção 7) e a prova do critério 13: depois de assistir, cada olho escreve em três linhas, sem olhar de novo, o que a empresa faz e como trabalha. Se as três linhas falarem do jogo e não da empresa, Roteiro fica abaixo de 6.
+5. O voto gravado (seção 7, item 8) diz qual olho foi o roteirista e traz a ficha dele.
 
 ## 2. Regras que valem para todas
 

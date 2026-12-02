@@ -1,6 +1,6 @@
 # Mapa e motor: pedido da rodada 7
 
-Para a mesma equipe de [`mapa.md`](mapa.md) (quatro papéis, Opus). Leia antes: [`mapa.md`](mapa.md), a régua em [`mapa-voto.md`](mapa-voto.md), o pré-voto da rodada 6 em [`../votos/mapa-rodada-6.md`](../votos/mapa-rodada-6.md) e a comparação com a referência em [`../comparacao/LEIA.md`](../comparacao/LEIA.md), seção 1. **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `mapa.md`. Não toque em `public/arena/partida/`.
+Para a mesma equipe de [`mapa.md`](mapa.md) (cinco papéis, com o roteirista, Opus). Leia antes: [`mapa.md`](mapa.md), a régua em [`mapa-voto.md`](mapa-voto.md), o pré-voto da rodada 6 em [`../votos/mapa-rodada-6.md`](../votos/mapa-rodada-6.md) e a comparação com a referência em [`../comparacao/LEIA.md`](../comparacao/LEIA.md), seção 1. **Não faça commit nem mexa em git.** Seus arquivos são os mesmos de `mapa.md`. Não toque em `public/arena/partida/`.
 
 ## Por que esta rodada é diferente
 

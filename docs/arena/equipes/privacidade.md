@@ -2,7 +2,7 @@
 
 Esta é uma das duas metades do head de **Privacidade e plataforma** da direção. A outra é a [`plataforma`](plataforma.md). São dois pedidos porque os arquivos e a hora de entrar são diferentes; o júri é o mesmo.
 
-Três papéis, quem constrói: analista de privacidade (escreve a lista do que pode sair e o modelo de ameaças), construtor de ataques (escreve os ataques como scripts que se repetem) e engenheiro de testes de vazamento. Modelo: o ataque e o relatório de dedução em Fable; os scripts e os testes em Opus.
+Quatro papéis, quem constrói: analista de privacidade (escreve a lista do que pode sair e o modelo de ameaças), construtor de ataques (escreve os ataques como scripts que se repetem) e engenheiro de testes de vazamento e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: o ataque e o relatório de dedução em Fable; os scripts e os testes em Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (seção 6), [`../../estacao/CONTRATO.md`](../../estacao/CONTRATO.md), a fase [`../roadmap/12-privacidade-e-seguranca.md`](../roadmap/12-privacidade-e-seguranca.md) e o tópico "privacidade" de [`../ACERVO.md`](../ACERVO.md). A regra é uma só: **lista do que pode sair; o que não está na lista não sai.** O risco novo da Arena não é o texto que vaza: é o que se deduz olhando a partida.
 
@@ -69,6 +69,7 @@ Este júri é chamado em votos cruzados sempre que um item do roadmap diz `priva
 | 9 | Texto claro | duas páginas que qualquer pessoa entende, e cada frase tem um teste ou uma regra por trás | o texto é claro, mas promete algo que nenhum teste garante |
 | 10 | Proteção na medida | cada proteção tem o preço escrito, e nenhuma mata a graça da partida sem o dono decidir | protege bem, mas tirou algo da partida sem perguntar |
 | 11 | Rotina e resposta | o atacante entra a cada equipe que fecha; o teste roda a cada mudança; o portão fecha em menos de 5 minutos, ensaiado | a rotina está escrita, mas o ensaio de fechar o portão não foi feito |
+| 12 | Roteiro | o roteirista confere cada lance novo contra a lista do que pode sair e prova que contar a ação nossa não expõe dado pessoal nem texto de pedido; o ataque não acha nenhum dos dois na tela | a lista cobre os dados, mas um lance conta a ação nossa de um jeito que deixa pista de pessoa ou de pedido |
 
 ## Resposta final
 

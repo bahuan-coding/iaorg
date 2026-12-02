@@ -2,7 +2,7 @@
 
 Ordem do dono do produto em 01/12/2026, 14h06, olhando o mapa da rodada 7: "chame o time, quero que você simule tudo: o Roshan, as torres, o time avançando, tudo". Ele citou o chefe do rio do jogo que ele joga; o nosso é o **Guardião do rio**, criatura original. Às 14h08: "continue, tá indo no caminho certo".
 
-A direção junta, nesta entrada, duas frentes do roadmap: os encaixes do motor (passagem 2 do mapa, [`mapa-voto.md`](mapa-voto.md)) e o elenco ([`unidades.md`](unidades.md)). Um time só, sete papéis: diretor de animação de jogos, artista técnico de personagens em Three.js, artista de efeitos, engenheiro de renderização, engenheiro do motor, designer de câmera de transmissão e jogador veterano do gênero. Modelo: Opus.
+A direção junta, nesta entrada, duas frentes do roadmap: os encaixes do motor (passagem 2 do mapa, [`mapa-voto.md`](mapa-voto.md)) e o elenco ([`unidades.md`](unidades.md)). Um time só, oito papéis: diretor de animação de jogos, artista técnico de personagens em Three.js, artista de efeitos, engenheiro de renderização, engenheiro do motor, designer de câmera de transmissão, jogador veterano do gênero e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia antes: [`../DIRECAO.md`](../DIRECAO.md), [`unidades.md`](unidades.md) (o que é o elenco e a régua do voto), [`../INTERFACES.md`](../INTERFACES.md) seções 3 e 4, [`../PARTIDA.md`](../PARTIDA.md) (o que cada lance significa) e `public/arena/partida/index.js`, `fonte-simulada.js` e `texto.js`.
 

@@ -1,6 +1,6 @@
 # Equipe da campanha e da história real
 
-Três papéis, quem constrói: roteirista de campanha, pesquisador do histórico (lê o `git log` e os registros e monta a tabela de fatos) e engenheiro de ferramentas. Modelo: a crônica e os títulos, que são texto final para o público, em Fable; a ferramenta e o teste, em Opus; a extração do histórico, em Sonnet ou Haiku.
+Quatro papéis, quem constrói: roteirista de campanha, pesquisador do histórico (lê o `git log` e os registros e monta a tabela de fatos) e engenheiro de ferramentas e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: a crônica e os títulos, que são texto final para o público, em Fable; a ferramenta e o teste, em Opus; a extração do histórico, em Sonnet ou Haiku.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a seção "A nossa história"), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (seção 7, a gravação), a fase [`../roadmap/06-campanha-e-historia-real.md`](../roadmap/06-campanha-e-historia-real.md) e o tópico "história" de [`../ACERVO.md`](../ACERVO.md). O dono pediu a nossa história contada e acompanhada pela internet. Ela é contada com fatos: cada torre que cai aponta para algo que aconteceu, com data.
 
@@ -69,6 +69,7 @@ Votos cruzados: `privacidade` (`AR-CAMP-003`, `AR-CAMP-004`, `AR-CAMP-012`, `AR-
 | 9 | A crônica | de 10 a 20 linhas que se leem com gosto, na voz do narrador | correta, mas burocrática |
 | 10 | Quem chega no meio | o resumo de 20 s situa a pessoa; sem ninguém trabalhando, a tela toca o último capítulo com a data | há resumo, mas longo ou genérico; ou a tela vazia não diz a data |
 | 11 | O fim do capítulo | vitória e trégua têm cena, texto e resumo próprios, tirados dos dados | fecha, mas com resumo escrito à mão |
+| 12 | Roteiro | cada capítulo conta o que a empresa fez, quem fez e por quê, com fatos reais datados e simulação marcada, e quem assiste sai sabendo quem somos; título e crônica secos, sem texto de pedido | o capítulo é verdadeiro, mas um título ou um lance é de gênero sem ação nossa, ou alguém de fora pede explicação |
 
 ## Resposta final
 

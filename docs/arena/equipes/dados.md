@@ -1,6 +1,6 @@
 # Equipe dos dados ao vivo e da estação
 
-Quatro papéis, quem constrói: engenheiro de plugins do Claude Code, engenheiro de servidor Node, engenheiro de integrações (GitHub, CI, hospedagem) e engenheiro de validação (a lista do que pode sair). Modelo: Opus.
+Cinco papéis, quem constrói: engenheiro de plugins do Claude Code, engenheiro de servidor Node, engenheiro de integrações (GitHub, CI, hospedagem) e engenheiro de validação (a lista do que pode sair) e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md), [`../../estacao/CONTRATO.md`](../../estacao/CONTRATO.md), [`../../mundos/SEU-JEITO.md`](../../mundos/SEU-JEITO.md), as fases [`../roadmap/04-dados-reais-ao-vivo.md`](../roadmap/04-dados-reais-ao-vivo.md) e [`../roadmap/05-seu-jeito-vira-o-mundo.md`](../roadmap/05-seu-jeito-vira-o-mundo.md), e o tópico "dados" de [`../ACERVO.md`](../ACERVO.md). A espinha (estação, vitrine, ponte, plugin) continua valendo. A regra que não se negocia: **quem decide o que aparece é a pessoa, e o que é estratégico nunca sai da empresa.**
 
@@ -73,6 +73,7 @@ Votos cruzados: `partida` (`AR-DADO-023`, `AR-DADO-026`, `AR-DADO-029`, `AR-DADO
 | 9 | A primeira vez | uma pessoa instala, liga e vê o próprio herói em poucos minutos, e sabe dizer o que sai e como parar | consegue, mas precisou de ajuda ou não soube dizer o que sai |
 | 10 | A pessoa decide | ligar, pausar, mudar de nível e sumir da vitrine valem na hora e são da pessoa | valem, mas com atraso ou com um caminho em que a empresa decide por ela |
 | 11 | Testes e contrato | cada regra tem teste que pega defeito plantado; os contratos descrevem o que o código faz | os testes cobrem o caminho feliz; o contrato está atrás do código |
+| 12 | Roteiro | cada evento que chega vira, no contrato, o fato com hora e a ação nossa que ele mostra; nada chega à tela sem fato nem sem marca de simulação; texto de pedido e frase pessoal ficam fora | o contrato diz o fato, mas um evento chega sem a ação nossa que ele mostra, ou a simulação não vem marcada |
 
 ## Resposta final
 

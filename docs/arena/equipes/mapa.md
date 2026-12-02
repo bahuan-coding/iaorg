@@ -1,6 +1,6 @@
 # Equipe do mapa e do motor da Arena
 
-Quatro papéis: diretor de arte de cenário, artista técnico de terreno e vegetação em Three.js, artista de luz e engenheiro de renderização.
+Cinco papéis: diretor de arte de cenário, artista técnico de terreno e vegetação em Three.js, artista de luz, engenheiro de renderização e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota).
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiro, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md). Leia também, inteiros: [`LEIA.md`](LEIA.md), [`mapa-voto.md`](mapa-voto.md) (o júri, a régua e as passagens 2 e 3), [`../METODO.md`](../METODO.md) e a fase [`../roadmap/01-mapa-e-motor.md`](../roadmap/01-mapa-e-motor.md). Quem julga é um jogador com quase 12 mil horas de arena de três rotas: a planta, as proporções e a leitura do mapa têm que estar certas para esse olho.
 
