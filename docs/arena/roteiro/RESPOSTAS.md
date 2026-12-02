@@ -1,6 +1,6 @@
 # Respostas às auditorias do roteiro
 
-01/12/2026, revisão 1. O roteirista-chefe responde, achado por achado, ao júri do roteiro (rodada 1) e às três auditorias do roteiro anterior: a da realidade do trabalho ([`auditoria-2026-12-01-realidade.md`](auditoria-2026-12-01-realidade.md), nota 3,0), a do jogador veterano ([`auditoria-2026-12-01-veterano.md`](auditoria-2026-12-01-veterano.md), 3,0) e a da transmissão ([`auditoria-2026-12-01-transmissao.md`](auditoria-2026-12-01-transmissao.md), 3,5). Também responde à direção do dono do produto de 01/12, que veio depois delas e vale por cima de tudo (topo de [`../DIRECAO.md`](../DIRECAO.md)).
+01/12/2026, revisão 2. O roteirista-chefe responde, achado por achado, ao júri do roteiro (rodadas 1 e 2) e às três auditorias do roteiro anterior: a da realidade do trabalho ([`auditoria-2026-12-01-realidade.md`](auditoria-2026-12-01-realidade.md), nota 3,0), a do jogador veterano ([`auditoria-2026-12-01-veterano.md`](auditoria-2026-12-01-veterano.md), 3,0) e a da transmissão ([`auditoria-2026-12-01-transmissao.md`](auditoria-2026-12-01-transmissao.md), 3,5). Também responde à direção do dono do produto de 01/12, que veio depois delas e vale por cima de tudo (topo de [`../DIRECAO.md`](../DIRECAO.md)).
 
 O roteiro novo são dois documentos: a bíblia, [`../ROTEIRO.md`](../ROTEIRO.md), no git; e o Episódio 1, com os nomes reais, a marca e as horas, só na pasta local da partida, fora do git. Aqui o episódio é descrito pela estrutura, sem nome e sem hora.
 
@@ -8,7 +8,76 @@ Siglas: **R** realidade, **V** veterano, **T** transmissão; o número é o crit
 
 **O que este arquivo não promete:** o roteiro responde no papel. A tela só muda quando os times da partida, do elenco, da história e dos dados construírem o que ele pede. A última coluna diz de quem é o passo seguinte.
 
-## O júri do roteiro, rodada 1 (a revisão 1 responde primeiro a ele)
+## O júri do roteiro, rodada 2 (a revisão 2 responde primeiro a ele)
+
+Votos: [`../votos/roteiro-juri-rodada-2.md`](../votos/roteiro-juri-rodada-2.md) (três olhos: transmissão e trailers **RT** 8, veterano do gênero **VT** 8, realidade do trabalho **AR** 7) e [`../votos/roteiro-juri-rodada-2-espectador.md`](../votos/roteiro-juri-rodada-2-espectador.md) (espectador de fora **EF**, 6,5). Reprovado. Os tempos citados abaixo são os do Episódio 1, revisão 2 (0:00 a 5:58), não a hora real; a versão com nomes e horas fica na pasta local. Onde esta seção e as seguintes discordarem, vale esta.
+
+### As três correções do júri
+
+| Achado | De quem | Resposta | Onde |
+|---|---|---|---|
+| Os quatro vídeos "respondidos": só a quarta e a quinta entrega têm reação | AR | cada entrega tem o seu Veredito. Só o quarto rolo recebe o "De novo" e desce; os três primeiros ficam ao lado do dono, à vista, até o último quadro; o fecho diz "dois com resposta, três sem" | `ROTEIRO.md` 1.2; o episódio, 4:48, 5:12 e 5:46 |
+| "Um júri de seis": o voto teve quatro olhos | AR, VT | o júri é uma figura só, com uma máscara por olho do voto (quatro); o número de especialistas da convocação não vai à tela; o número de olhos vem do documento do voto, e há pedido aos dados para pô-lo no envelope | 1.7; regra 17; o episódio, 2:48 e 4:18 |
+| "Seis minutos depois" está errado | AR | "menos de cinco minutos depois" | o episódio, 2:10 |
+| A cláusula "nada vai a público sem o dono" atribuída à gravação errada | AR | o Portão ganha duas fechaduras, cada uma no fato em que a regra dela foi escrita: a chave do dono, na gravação que fecha o portão; a chave do júri (a nota mínima), na gravação da direção nova | 1.16; o episódio, 2:10 |
+| "A maior leva de tropas" empata com outra | AR | fora; a cena diz quantas levas, sem superlativo | o episódio, 4:18 |
+| Os 51 alvos vêm do assunto da gravação, sem marca | AR | "da gravação" na placa; o mesmo nos nove alvos do conserto e nas dezessete folhas | 1.10; regra 17; o episódio, 1:24, 2:40 e 3:26 |
+| "A janela vira" é dedução não marcada | AR | a Ampulheta mostra a leitura que o envelope trouxe (o estado e quanto foi gasto); a virada só é dita quando um envelope a disser | 1.12; o episódio, 1:34, 3:00 e 5:08 |
+| "O sol se põe às 18h" sem fonte | AR | fora; o céu segue o relógio, e o roteiro não escreve hora de sol que nenhuma fonte dá | seção 2; o episódio, 4:42 |
+| Duas leituras para a ordem forte que reprova (Veredito sem entrega; Voz Forte) | AR | uma só: é Voz Forte que reprova. A leitura "reprova" vem do registro que a direção gravou logo depois, e a tela diz de onde ("reprovação: do registro da direção"). O Veredito fica só para `reacao` depois de entrega, e a linha que o explica foi para a primeira reação de verdade | 1.1 e 1.2; o episódio, 1:58 e 4:48 |
+| Faltam envelopes `ordem` no fim da linha do tempo? | AR | o roteiro não usa ordem que a linha do tempo não tem; pedido aos dados para conferir | pendências do episódio |
+| O pico mais forte no Ato 1; o clímax 3 menor que ele; a entrada da direção em 10 s, colada ao clímax | RT | a entrada da direção no jogo é o clímax 3, sozinha no trecho (18 s), com aviso de 3 s, 4 s de respiro e 1 s de silêncio antes; o quinto vídeo virou registro, sem aviso, porque a reação teve energia baixa | 3.1; seção 5; o episódio, 5:12 a 5:46 |
+| A placa de jogo cai sem nunca ter aparecido | VT, RT | a placa anda ao lado do nome da direção desde a apresentação e ganha a câmera mais duas vezes antes de cair | 3.1; o episódio, 0:10, 1:34, 3:58 e 5:28 |
+| A Coroa paga sem ter sido explicada | VT, RT, EF | saiu. A construção final deles passa a se chamar Meta e, na fala, "o objetivo"; o fecho olha para o nosso Portão e as duas fechaduras, que são o objetivo deste episódio | seção 2; 1.16; o episódio, 5:46 |
+| As torres caem ao fundo sem anúncio | VT, EF | a queda é sempre consequência pequena, de longe, depois da causa, e o narrador não comemora; a regra do que derruba torre ficou mais dura (abaixo) | seção 2; regra 10 |
+| O fim empilha três trechos sem respiro; o fecho tem palavras demais | RT | respiro de 4 s antes do clímax 3; fecho de 12 s com 23 palavras (1,9 por segundo) | o episódio, 5:24 a 5:58 |
+| O elenco some do placar | RT | o terceiro dente da chave do júri diz "elenco: sem júri" | o episódio, 5:46 |
+| A frase da empresa com 12 palavras em 4 s; cartela com fala por cima; 1,7 s por rosto | RT, VT, AR | a empresa em 8 palavras e 4 s; cartela de 4 s, sem fala, com 12 palavras na segunda linha; três planos de 2 s ou mais, com a placa o plano inteiro; a abertura fria saiu deste episódio | seção 5; o episódio, 0:00 a 0:15 |
+| Contagens de palavras erradas no roteiro | RT | todas as falas são contadas por script, e a tabela vai no próprio episódio | o episódio, "A fala do Cronista" |
+| O que a empresa vende aparece 4 s; o resto é a empresa construindo a própria Arena | RT, VT, AR, EF | a Carta Selada entra em cena como desenho marcado ("desenho, sem dado real", fora do relógio), com 14 s próprios no meio do episódio; volta como fato quando a direção grava a mecânica; o Balcão volta no fecho. O conteúdo do desenho do Balcão saiu deste repositório: fica na versão interna | 1.0 e 1.17; regra 18; o episódio, 0:00, 3:04, 5:33 e 5:46 |
+| "Só a oficina de cima acesa" contradiz a cena seguinte | VT | fora | o episódio, 2:28 |
+
+### O espectador de fora
+
+| Achado | Resposta | Onde |
+|---|---|---|
+| Os 3 s iniciais (o monstro) não se leem | a abertura fria é opcional e só entra quando a imagem se lê sozinha; este episódio abre na empresa | seção 5; o episódio, 0:00 |
+| Não sei por que torcer: a aposta é abrir uma vitrine sobre a própria empresa | a imagem do que está em jogo passa a ser o Portão com duas fechaduras, e a última fala diz o que abrir significa para quem está do lado de fora | 1.16; o episódio, 0:04 e 5:46 |
+| 1:05 a 1:27 virou contagem; o Chamado se repete mais de oito vezes | os Chamados seguidos viram montagem, contados pelo sino (uma badalada por equipe); o segundo Chamado, o reinício e o terceiro Chamado são uma cena só | regra 19; 1.4; o episódio, 0:33, 1:04 e 1:38 |
+| Seis jeitos de dar nota, com três visuais | um só: giz na tampa do baú é a nota de quem fez ("a equipe acha"); placa de pedra no Tribunal é a de quem julga; a auditoria é a mesma figura com uma máscara; só a figura de quatro máscaras guarda a chave do Portão | 1.6, 1.7, 1.16 |
+| "Papéis", "sessão", "cota", "janela", "drones de captura" | regra 23: palavra de casa não vai à fala; "especialistas", "a direção cai junto", "o limite de uso", "fotos da tela" | regra 23; 1.4, 1.8, 1.12 |
+| Dois baús com 9,0 que não vão ao Tribunal, sem explicação | um baú que não vai ao Tribunal não ganha a câmera: fica no registro | 1.6; o episódio, 3:00 |
+| Não sei o que a equipe do elenco constrói | cada equipe com frente conhecida ganha, na primeira vez, uma placa com o que faz | 3.3; o elenco do episódio |
+| A marca, a pasta fora do git e o júri do roteiro abrem assunto no gancho | a marca é um plano de 1 s sem fala; a pasta é registro; as três placas do roteiro ficam 50 s antes do fim; os últimos 45 s não abrem assunto | seção 5; o episódio, 4:58 |
+| Torre que cai por entrega recusada | **torre só cai com aprovação ou marco aceito.** Entrega ao dono nunca derruba torre: a torre do marco ganha a faixa "entregue" e fica de pé; só o Sol a derruba. A rachadura da quinta entrega saiu. O placar do fecho separa os marcos caídos do "entregue, sem aprovação" | 1.14, 1.18, regra 10; o episódio, 4:28, 5:12 e 5:46 |
+| Torre que cai por encanamento | esse marco fica sem câmera e sem fala, só no registro; pedido aos dados para tirá-lo da lista do objetivo | pendências do episódio |
+| A reprovação do clímax 1 sem origem à vista | a tela mostra de onde vem a leitura | 1.1; o episódio, 1:58 |
+| Deduções ditas como fato | regra 2: a palavra "dedução" vai na tela (no cartão ou na placa), e não só no papel | regra 2; o episódio, 0:51 e 1:46 |
+| O monstro da cova é a peça mais copiada do roteiro | o incidente tem símbolo nosso: o **Apagão**. A Fonte (a máquina e o aplicativo) seca; a luz dos agentes apaga em onda; as pessoas ficam acesas. Sem corpo, sem golpe, sem barra de vida. A cova do nosso lado fica vazia | 1.13; seção 2; o episódio, 1:11 e 3:41 |
+| Personagens: as equipes são números; os juízes não têm rosto; o fundador não tem gesto | as equipes são personagens coletivos, com cor, emblema, uma ponta de esquadrão e um jeito tirado dos dados (quanto demora, que nota acha que merece, quantas vezes voltou); o júri é a figura de máscaras, e a máscara que se repete de júri em júri é a mesma; o fundador ganha um gesto que vem das marcas que deixou | 3.3; o elenco do episódio |
+| A classe de mago e a construção guardada por duas torres são o gênero quase sem mudança | a direção é uma figura de luz, sem cajado, arma nem golpe; a placa de jogo que o motor lhe dava existe só para cair; o fim não olha para a base deles | 3.1; seção 2 |
+| A pergunta final é nota de júri | a pergunta final diz o que falta com palavras de fora: três júris, depois o dono, e só então quem está do lado de fora vê a empresa por dentro | o episódio, 5:46 |
+
+### As exigências da direção que vieram com o voto
+
+| Exigência | Resposta | Onde |
+|---|---|---|
+| A prova de privacidade acusa trechos de mensagem do dono no episódio local; a regra vale também na versão interna, e na boca do narrador | regra 12 reescrita: em nenhuma versão; o roteiro escreve o que a pessoa fez, e não o que ela disse. Os trechos acusados eram coincidências de dez letras e foram reescritos. O que a prova ainda acusa no episódio local é só o nome da convocadora, que a ordem do dono manda pôr na versão interna e que a prova ainda não mascara (pedido aos dados) | regra 12; pendências do episódio |
+| Um símbolo nosso para o incidente | o Apagão (acima) | 1.13 |
+| Torre só cai com aprovação ou marco aceito | acima | 1.14, 1.18, regra 10 |
+| O que a empresa faz em mais que uma ilustração de 4 s, sem inventar | a Carta Selada como cena de desenho, marcada (acima) | 1.17; regra 18 |
+| Nenhuma frase marcada "conferir com o dono" | regra 24: o que depende do dono vai para a lista "Para o dono decidir", no episódio local, e as cenas seguem a opção que mostra menos e afirma menos | regra 24; o episódio, "Para o dono decidir" |
+
+### Os personagens fixos do mundo (ordem do dono, depois do voto)
+
+| Ordem | Resposta | Onde |
+|---|---|---|
+| A convocadora: uma pessoa da equipe, sem rastro em gravação, que chama as equipes e é personagem fixo de todos os mundos, com um jeito forte e próprio em cada um | a direção decide e solta a senha; a convocadora toca o Sino do Chamado, uma badalada por equipe; segura a Fila; recebe a Carta Selada no postigo e leva cada caso em mãos à equipe certa. No Apagão, ela e o dono são as duas luzes acesas. A personalidade dela na Arena está escrita em três linhas, em duas alternativas, na lista do dono (só na versão interna) | 1.4, 1.13, 1.17, 3.2; o episódio |
+| Nenhuma ação inventada a partir de dados | regra 22: NPC encena, não atesta. O fato de cada Chamado continua sendo da direção, que tem o envelope; o narrador apresenta a convocadora pelo papel e nunca lhe atribui um ato com hora | regra 22 |
+| Outra pessoa da equipe, só com o nome | entra na base, com nome e rosto (só na versão interna), sem fala e sem ação, até o dono dizer o papel | 3.2; o prólogo do episódio |
+| Nome e rosto só na versão interna | aqui e na bíblia, "a convocadora" e "uma pessoa da equipe" | regra 16 |
+
+## O júri do roteiro, rodada 1 (respondido na revisão 1)
 
 Votos: [`../votos/roteiro-juri-rodada-1.md`](../votos/roteiro-juri-rodada-1.md) (três olhos: transmissão **RT** 7, veterano do gênero **VT** 7, realidade do trabalho **AR** 6) e [`../votos/roteiro-juri-rodada-1-espectador.md`](../votos/roteiro-juri-rodada-1-espectador.md) (espectador de fora **EF**, 6). Mediana 6,5; reprovado. Os tempos citados abaixo são os do Episódio 1 revisto (0:00 a 5:50), não a hora real; a versão com nomes e horas fica na pasta local.
 
@@ -19,7 +88,7 @@ Votos: [`../votos/roteiro-juri-rodada-1.md`](../votos/roteiro-juri-rodada-1.md) 
 | A troca dos rótulos pelos nomes encena o que o dono disse; a placa de classe cai da pessoa errada | AR, EF, RT | a troca entra como decisão da direção, pela consequência gravada: a placa de jogo cai da direção (que era quem tinha classe na partida) quando a direção nova a põe no jogo; nada do que o dono disse vai à tela, nem como paráfrase | seção 3; o episódio, 5:33 |
 | "A primeira vez que a direção pisa no mapa" contradiz a partida | EF | o narrador diz só que ela entra; a bíblia explica que, na partida, ela andava como herói de classe e que a entrada é como ela mesma, com nome | seção 3 |
 | Os primeiros 15 s têm texto e voz demais e não dizem por que importa | RT, EF | a abertura tem quatro peças: abertura fria (3 s), a empresa com tempo próprio (4 s), cartela com duas linhas (título e objetivo, que diz por que importa: abrir ao público a Arena da empresa), apresentação de 5 s com 12 palavras; teto de 2,5 palavras por segundo em toda fala | seção 5; o episódio, 0:00 a 0:15 |
-| Premissa circular: o negócio aparece numa linha e some; não há ação de negócio em cena | EF, RT | nova ficha, o Balcão (1.0): a loja de um cliente do lado de fora do Portão, o dinheiro da venda adiantado; ilustração marcada enquanto não houver dado (regra 18), com tempo próprio na abertura e o escudo de volta no fecho. A frase do que a empresa faz segue à espera do OK do dono | 1.0; regra 18; o episódio, 0:03 e 5:43 |
+| Premissa circular: o negócio aparece numa linha e some; não há ação de negócio em cena | EF, RT | nova ficha, o Balcão (1.0): o lugar de um cliente, do lado de fora do Portão; ilustração marcada enquanto não houver dado (regra 18), com tempo próprio na abertura e o escudo de volta no fecho. A frase do que a empresa faz segue à espera do OK do dono | 1.0; regra 18; o episódio, 0:03 e 5:43 |
 | Cenas apertadas (a Voz Forte com o Chamado; o Chamado em massa com o portão) | RT | partidas em duas cada uma, com uma ação por cena | o episódio, 0:39 e 0:45; 1:45 e 1:53 |
 | A Voz Forte sem os 3 s de aviso; menos de 20 s entre picos | RT | aviso de 3 s em todo pico; a tabela de picos do episódio mostra no mínimo 20 s entre o fim de um e o aviso do seguinte; a repetição de júri e a ordem fraca entram como registro, sem contar como pico | regras 8 e 19; a tabela do episódio |
 | Duas leituras da Voz Forte (as ordens épicas cumprem a regra e não a recebem) | VT, AR | uma leitura só: Voz Forte é energia de 0,75 para cima; a escala épica só coroa a borda do Estandarte | 1.1 |
@@ -161,7 +230,8 @@ Votos: [`../votos/roteiro-juri-rodada-1.md`](../votos/roteiro-juri-rodada-1.md) 
 ## O que fica aberto
 
 - Nada disto está na tela ainda. O próximo passo é o Episódio 1 na tela, com o narrador e o som, e o júri do roteiro com a régua da seção 7.
-- A linha do tempo já cobre o episódio inteiro, com os envelopes do contrato; faltam os envelopes `juri` das três auditorias do roteiro e do júri do roteiro, que o episódio marca como "do documento".
-- A equipe da partida precisa parar de emitir suprema, item, classe e "Guardião vencido" em reprovação na gravação da nossa partida, e deixar o dono no Mirante.
-- A frase do que a empresa faz e a ilustração do Balcão esperam o OK do dono.
-- A interação de negócio (a Carta Selada) tem ficha e não tem fato: não entra em episódio enquanto não houver dado.
+- A tabela das ações no topo de `DIRECAO.md` ainda diz Guardião do rio para o incidente, quatro juízes para o júri e o santuário erguido pela direção: a direção decide se adota o Apagão, a figura de máscaras e o sino da convocadora.
+- A equipe da partida precisa parar de emitir suprema, item, classe e o chefe da cova (em júri, auditoria e incidente) na gravação da nossa partida; deixar o dono no Mirante; e só derrubar torre com aprovação ou marco aceito.
+- Os dados: envelopes `juri` das auditorias e dos júris do roteiro; o número de olhos no envelope `juri`; "a direção caiu junto" no envelope `incidente`; o marco da entrega como "entregue, sem aprovação"; a prova de privacidade mascarar os nomes dos personagens fixos.
+- A lista "Para o dono decidir" do episódio local: a frase da empresa, o desenho do Balcão e da Carta Selada, o símbolo do incidente, o marco da entrega, a personalidade da convocadora e o papel da outra pessoa da equipe.
+- A interação de negócio (a Carta Selada) tem ficha, desenho e cena, e ainda não tem fato: quando houver fonte, a cena passa a mostrar o caso, com hora, só na versão interna.
