@@ -1,6 +1,17 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 22h35 (vale por cima do resto deste arquivo)
+## Estado em 01/12/2026, 23h10 (vale por cima do resto deste arquivo)
+
+- **Regime (ordem do dono, 22h50, em `~/.config/fila-indiana/regime.json`):** Fable 5.2 no esforço xhigh em tudo o que decide, escreve, audita ou redige; coleta e trabalho mecânico em Sonnet ou Haiku. Duas frentes ao mesmo tempo, um agente por vez em cada uma; só a frente A abre navegador.
+- **Rodando, frente A (a Arena, item 20):** Workflow `wf_8c4c4ab1-438`, roteiro `.../workflows/scripts/arena-frente-a-episodio.js`: fecho da revisão 2 do roteiro → júri do roteiro, rodada 3 (se reprovar, revisão 3) → as nossas ações na tela, em duas entradas (as pessoas e o núcleo 1.0 a 1.7; depois 1.8 a 1.20) → o Episódio 1 em vídeo com som → júri do episódio.
+- **Rodando, frente B (sem navegador):** Workflow `wf_051ee8fa-8d6`, roteiro `.../workflows/scripts/arena-frente-b-partida-e-repasse.js`: júri das regras da partida (rodada 6) → segunda auditoria do desenho do repasse e conserto → primeira versão do repasse só com dados de mentira (`server/repasse/`, `scripts/test-repasse.mjs`, `scripts/atacar-repasse.mjs`, montagem desligada por padrão) → ataque independente e conserto.
+- A pasta dos roteiros de orquestração é `/home/bahuan/.claude/projects/-games-dev-GitHub-iaorg/7ecc3ec9-814f-4f63-84be-2e95b43934ca/workflows/scripts/`. **Se a sessão cair: `Workflow` com o mesmo roteiro e o `resumeFromRunId` acima** (o que terminou volta do diário; o agente que estava no meio roda de novo e continua do que está em disco).
+- **Ordem nova do dono no meio de uma etapa:** escrever em `/hd/home/obra/iaorg-apoio/avisos-da-direcao.md` (todas as equipes releem esse arquivo). Nunca mandar recado ao id de um agente de Workflow: abre uma cópia que escreve nos mesmos arquivos (aconteceu às 22h26).
+- **Pessoas do time** (só local, `public/arena/local/nossa-partida/elenco-npcs.json`): a convocadora (NPC de todos os mundos) e a estrategista (heroína: roteiro de trabalho e pesquisa). Decisões do dono registradas com `fila-indiana decisao iaorg`: uma arena por empresa ou uma só do grupo; os arquivos das fotos; a caixa por onde o repasse começa.
+- **Ao voltar cada etapa:** conferir, gravar só o que pode ir ao git (nada de `public/arena/local/`; nenhum nome de pessoa ou marca), enviar aos dois remotos, e mandar ao dono o vídeo do Episódio 1 (`/hd/home/obra/iaorg-apoio/fotos/arena/episodio1/episodio-1-leve.mp4`).
+- Servidor da pasta de trabalho: `node scripts/mundo-dev.mjs` (porta 4173), em segundo plano; cai com a sessão. Capturas uma por vez, por software. O portão segue fechado.
+
+## Estado em 01/12/2026, 22h35
 
 - **Gravado em `6e1b69b` e `59c1504`:** a bíblia do roteiro (`docs/arena/ROTEIRO.md`, reprovada duas vezes pelo júri: 7; 7; 6; 6 e 8; 8; 7; 6,5), os 16 tipos de ação nas regras da partida (rodada 6), as ações reais na nossa história (dados só na pasta local), o elenco da rodada 4 (nomes, ficha, marca, a direção como personagem), o roteirista em todas as equipes, o som sem estalos, e a regra dos NPCs no topo de `docs/arena/DIRECAO.md`.
 - **Pessoas novas, por ordem do dono às 22h20** (`public/arena/local/nossa-partida/elenco-npcs.json`, só local): a convocadora (NPC em todos os mundos: chama os times; personalidade forte em cada mundo) e uma segunda pessoa da equipe, com papel a definir por ele. Decisões registradas com `fila-indiana decisao iaorg`. As fotos vieram só como imagem na conversa: a aparência está em palavras.
