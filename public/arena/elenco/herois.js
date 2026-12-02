@@ -6,12 +6,21 @@
 //   heroi_descansa: senta onde está (na rota) ou volta à fonte;  reuniao: vai à praça da base;
 //   Guardião aberto com ele na lista: vai à cova;  heroi_sai: volta à fonte e some;  classe: troca o personagem.
 // O herói anda pela rota (a fração da curva), não atravessa a mata, exceto no caminho da cova.
+//
+// Rodada 4 (a nossa partida): quem tem aparência no elenco real (arena.nossa, da pasta local) ganha o corpo dele
+// (pessoas.js: a pessoa com a cara dela; o agente de IA de capuz, sem rosto, com a luz dele). Todo agente de IA, de
+// qualquer partida, é de capuz e luz: pessoa e agente se distinguem sem texto. A placa diz só o nome (a classe vai
+// para a ficha); sem nome, o título da classe.
 import * as THREE from 'three';
 import { buildCharacter } from '/avatars.js';
 import { ROTAS, FONTE, PRACA, COVAS } from '../planta.js';
 import { naRota, fracaoDe, classeDe, ROTA_IDX, semente } from './comum.js';
+import { lerAparencia, montarPessoa, montarAgente } from './pessoas.js';
 
 const VEL = 7.5, ESCALA = 1.42, BASE_F = 0.035;
+const LUZ_AGENTE = '#dff1ff'; // a luz do agente de IA no capuz (as equipes dele levam a cor da frente: efeitos.js)
+/** Os códigos de herói de um lance: `heroi`, ou a lista `herois` (o lance que junta vários, versão 4 das regras). */
+export const idsDoLance = (l) => (Array.isArray(l.herois) && l.herois.length ? l.herois : l.heroi != null ? [l.heroi] : []);
 
 export async function instalar(arena, pecas) {
   const { cena, alturaEm } = arena, cam = arena.camera.cam;
@@ -27,9 +36,19 @@ export async function instalar(arena, pecas) {
   const marcas = new THREE.InstancedMesh(marcaGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 16);
   marcas.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48).fill(1), 3); marcas.count = 0; marcas.frustumCulled = false; g.add(marcas);
 
+  // o corpo: a pessoa do elenco real com a aparência dela; o agente de IA de capuz; os outros, o aventureiro da classe
+  async function corpoDe(h) {
+    const C = classeDe(h.classe), real = arena.nossa?.herois?.[h.id];
+    const agente = real ? real.tipo === 'agente' : !!h.agente;
+    try {
+      if (!agente && real?.aparencia) return await montarPessoa(lerAparencia(real.aparencia), h.id);
+      if (agente) return await montarAgente(h.id, { luz: LUZ_AGENTE, tinta: C.cor });
+    } catch (e) { console.warn(`herói ${h.id}: corpo próprio falhou (${e.message}); vai o da classe`); }
+    return buildCharacter({ char: C.personagem || 'knight', outfit: C.cor, parts: { HelmetVisor: false } }, h.id, C.cor);
+  }
   async function montarCorpo(h) {
     const C = classeDe(h.classe);
-    const c = await buildCharacter({ char: C.personagem || 'knight', outfit: C.cor, parts: { HelmetVisor: false } }, h.id, C.cor);
+    const c = await corpoDe(h);
     c.root.traverse((o) => { if (o.isMesh) { o.castShadow = arena.pesado; o.receiveShadow = false; } });
     c.root.scale.setScalar(ESCALA);
     // anel no chão na cor da classe, com borda escura (lê sobre a terra clara da rota)
@@ -44,13 +63,18 @@ export async function instalar(arena, pecas) {
   function placa(h) {
     const el = document.createElement('div'); el.className = 'rotulo';
     el.innerHTML = '<span class="nv"></span><span class="nome"></span><i class="barra"><b></b></i>';
+    // a placa abre a ficha do herói (ficha.js); o clique não chega ao mapa
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    el.addEventListener('click', (e) => { e.stopPropagation(); pecas.ficha?.abrir(h.id); });
     camada.appendChild(el);
     return el;
   }
+  /** O nome que a tela mostra: o nome de exibição; sem nome, o título da classe (nunca o código). */
+  const nomeDe = (H) => { const n = arena.nomeDe?.(H.id); return n || classeDe(H.classe).titulo; };
   async function novoHeroi(r, entrou) {
-    const H = { id: r.id, classe: r.classe, nivel: r.nivel, agente: r.agente, estado: r.estado, rota: ROTA_IDX[r.rota] ?? 1, on: null, f: 0, x: FONTE.nos[0] + (rnd() - 0.5) * 3, z: FONTE.nos[1] + (rnd() - 0.5) * 3, rumo: Math.PI * 0.75, vida: 1, alfa: entrou ? 0 : 1, anim: '', golpeAte: 0, onde: null, lat: (rnd() < 0.5 ? -1 : 1) * (2.6 + rnd() * 0.8) /* ao lado da onda, não dentro dela */, corpo: null, el: placa(r), carregando: true };
+    const H = { id: r.id, classe: r.classe, nivel: r.nivel, agente: r.agente, estado: r.estado, rota: ROTA_IDX[r.rota] ?? 1, on: null, f: 0, x: FONTE.nos[0] + (rnd() - 0.5) * 3, z: FONTE.nos[1] + (rnd() - 0.5) * 3, rumo: Math.PI * 0.75, vida: 1, alfa: entrou ? 0 : 1, anim: '', golpeAte: 0, onde: null, lat: (rnd() < 0.5 ? -1 : 1) * (2.6 + rnd() * 0.8) /* ao lado da onda, não dentro dela */, corpo: null, el: placa(r), carregando: true, real: arena.nossa?.herois?.[r.id] || null };
     herois.set(r.id, H);
-    try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
+    try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); H.identidade = H.corpo.identidade || null; H.el.classList.toggle('ia', !!H.corpo.agenteIA); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
     H.carregando = false;
     if (!entrou) { H.covaDesde = -1e9; /* pulo (?t=): já está onde a partida o pôs, sem a fila de chegada */ const alvo = alvoDe(H); const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo; if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; } }
     return H;
@@ -126,22 +150,23 @@ export async function instalar(arena, pecas) {
 
   // ---------- lances ----------
   const desliga = [];
-  desliga.push(arena.aoLance((l) => {
-    const H = l.heroi ? herois.get(l.heroi) : null;
-    if (l.tipo === 'heroi_entra' && !H) novoHeroi({ id: l.heroi, classe: l.classe, nivel: l.nivel, agente: l.agente, estado: 'trabalha', rota: l.rota }, true);
+  desliga.push(arena.aoLance((l) => { for (const id of idsDoLance(l)) lanceDe(l, id); }));
+  function lanceDe(l, id) {
+    const H = herois.get(id);
+    if (l.tipo === 'heroi_entra' && !H) novoHeroi({ id, classe: l.classe, nivel: l.nivel, agente: l.agente, estado: 'trabalha', rota: l.rota }, true);
     if (!H) return;
     if (l.tipo === 'heroi_entra') { H.estado = 'trabalha'; H.saindo = false; H.alfa = Math.min(H.alfa, 1); }
     if (l.tipo === 'heroi_descansa') H.onde = l.onde;
     if (l.tipo === 'classe' && l.classe !== H.classe) {
       H.classe = l.classe;
-      montarCorpo(H).then((c) => { if (H.corpo) g.remove(H.corpo.root); H.corpo = c; g.add(c.root); H.anim = ''; forcar(H, 'Spawn_Ground', 1.2); }).catch(() => {});
+      montarCorpo(H).then((c) => { if (H.corpo) g.remove(H.corpo.root); H.corpo = c; H.identidade = c.identidade || null; g.add(c.root); H.anim = ''; forcar(H, 'Spawn_Ground', 1.2); }).catch(() => {});
     }
     if (l.tipo === 'nivel') H.nivel = l.nivel;
     if (l.tipo === 'adversarias_abatidas' && l.por === 'heroi') { H.golpeAte = arena.relogio.tela + 1.1; forcar(H, classeDe(H.classe).personagem === 'mage' ? 'Throw' : 'Chop', 1.1); }
     if (l.tipo === 'habilidade' || l.tipo === 'suprema') forcar(H, l.tipo === 'suprema' ? 'Cheering' : 'Throw', l.tipo === 'suprema' ? 1.8 : 0.9);
     if (l.tipo === 'gesto') forcar(H, l.gesto === 'acenar' ? 'Waving' : 'Cheering', 2);
     if (l.tipo === 'chamado') forcar(H, 'Waving', 2);
-  }));
+  }
   async function sincronizar(ret, imediato) {
     for (const r of ret?.herois || []) {
       let H = herois.get(r.id);
@@ -213,9 +238,8 @@ export async function instalar(arena, pecas) {
           H.el.style.opacity = H.alfa.toFixed(2);
           const nv = H.el.firstChild, nome = nv.nextSibling, bar = nome.nextSibling.firstChild;
           if (nv.textContent !== String(H.nivel)) nv.textContent = H.nivel;
-          // a placa: o nome de exibição e o título da classe (nunca o código do herói)
-          const nm = arena.nomeDoHeroi?.(H.id, false), temNome = nm && nm !== H.id && nm !== C.titulo;
-          const titulo = `${temNome ? `${nm} · ` : ''}${C.titulo}${H.agente ? ' ◆' : ''}`;
+          // a placa: só o nome (rodada 4: a classe vai pequena para a ficha, nunca no lugar do nome nem ao lado dele)
+          const titulo = nomeDe(H);
           if (nome.textContent !== titulo) nome.textContent = titulo;
           bar.style.width = `${Math.round(H.vida * 100)}%`;
           H.el.classList.toggle('longe', dist > 150);
@@ -228,6 +252,8 @@ export async function instalar(arena, pecas) {
   desliga.push(arena.aoQuadro(atualizar));
   return {
     herois,
+    /** O nome que a tela mostra de um herói (o nome; sem nome, o título da classe). */
+    nome: (id) => { const H = herois.get(id); return H ? nomeDe(H) : arena.nomeDe?.(id) || classeDe(arena.retrato()?.herois.find((h) => h.id === id)?.classe).titulo; },
     /** Laboratório (?lab=carga): um herói posto à mão, sem lance. */
     /** O golpe do Guardião empurra o herói (vx, vz por segundo) durante `seg`. */
     empurrar(H, vx, vz, seg = 0.5) { H.emp = { vx, vz, seg, ate: arena.relogio.tela + seg }; H.vida = Math.max(0.3, H.vida - 0.08); },

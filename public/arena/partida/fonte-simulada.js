@@ -9,7 +9,10 @@
 //   agente:   um agente de IA que conclui tarefas o dia inteiro, sete dias por semana.
 import { ganhar, novaFicha, nivelDe, xpInicial } from '../../rpg.js';
 import { tamanhoCommit } from '../../arquetipos.js';
-import { VERSAO_REGRAS } from './regras.js';
+import { VERSAO_REGRAS, VERSOES } from './regras.js';
+
+/** A versão pedida, se existe; senão a padrão. A gravação leva sempre a versão por extenso (`regras` e `config.versao`). */
+const versaoDe = (v) => (VERSOES[+v] ? +v : VERSAO_REGRAS);
 
 const SEG = 1000, MIN = 60 * SEG, H = 60 * MIN, DIA = 24 * H;
 
@@ -152,6 +155,7 @@ export function envelopar(brutos, { sim = true } = {}) {
  * (INTERFACES.md, seção 7), sempre com `simulacao: true`.
  */
 export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, perfis, tarefas, marcos = 0, comTime = true, extras = [], objetivoId = 'objetivo-simulado', versao } = {}) {
+  const v = versaoDe(versao);
   const r = aleatorio(semente);
   const time = perfis || [{ perfil: 'pequenos', quem: 'h-pequenos', projeto: 'p-app' }, { perfil: 'grandes', quem: 'h-grandes', projeto: 'p-api' }, { perfil: 'agente', quem: 'h-agente', projeto: 'p-dados' }];
   const cont = { commits: 0, tarefas: 0, pushes: [] };
@@ -164,14 +168,14 @@ export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 
   brutos.push(...extras);
   const totalTarefas = brutos.filter((b) => b[3].tipo === 'tarefa_concluida').length;
   const plano = tarefas ?? Math.max(3, Math.round(totalTarefas * 0.95));
-  if (+versao >= 3) brutos.push(...informarObjetivo(brutos, { id: objetivoId, tarefas: plano, marcos }));
+  if (v >= 3) brutos.push(...informarObjetivo(brutos, { id: objetivoId, tarefas: plano, marcos }));
   const historicos = Object.fromEntries(time.map((m) => [m.quem, HISTORICO[m.perfil] || {}]));
   brutos = comNiveis(brutos.sort((a, b) => a[0] - b[0]), historicos);
   const envelopes = envelopar(brutos);
   return {
-    formato: 'iaorg-arena-gravacao', regras: +versao >= 3 ? +versao : VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    formato: 'iaorg-arena-gravacao', regras: v, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
     config: { semente, inicioEm, fuso, simulacao: true, projetos: [...new Set(time.map((m) => m.projeto))], herois: time.map((m) => ({ quem: m.quem, agente: m.perfil === 'agente', historico: HISTORICO[m.perfil], nivel: nivelDe(xpInicial(HISTORICO[m.perfil] || {})).nivel })),
-      objetivo: { id: objetivoId, tarefas: plano, marcos }, ...(+versao >= 3 ? { versao: +versao } : {}) },
+      objetivo: { id: objetivoId, tarefas: plano, marcos }, versao: v },
     envelopes,
   };
 }
@@ -226,13 +230,15 @@ function eventosDoTime({ dias, inicioEm, r, cont, time }) {
 
 /**
  * O dia comprimido (AR-PART-006): um dia inteiro do time de três perfis, da meia-noite à meia-noite da empresa,
+ * na versão 2 das regras quando não se pede outra (a página ainda o oferece em `?fonte=dia`, e ele toca como
+ * sempre tocou: rodada 5, a direção),
  * que a reprise passa em dez minutos (escala 144 para 1). O dia é o da simulação, mais os fatos raros que um dia
  * só nem sempre tem (um incidente, a verba que acaba no almoço, uma tarefa travada por horas, um commit
  * desfeito, gesto, chamado e a torcida), para o dia mostrar todos os tipos de lance. O objetivo é do tamanho do
  * dia: as torres caem ao longo da tarde e o Núcleo cai com a última tarefa. Sempre simulação.
  */
 export const ESCALA_DIA_COMPRIMIDO = 144;
-export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, versao } = {}) {
+export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, versao = 2 } = {}) {
   const A = 'h-pequenos', B = 'h-grandes', C = 'h-agente';
   const hm = (h, m = 0) => inicioEm + h * H + m * MIN;
   const extras = [
@@ -258,6 +264,7 @@ export function diaComprimido({ semente = 5, inicioEm = Date.UTC(2026, 11, 7, 3)
  * e 3 marcos, para as torres caírem e o Núcleo cair no fim. Sempre simulação.
  */
 export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 52), fuso = -180, versao } = {}) {
+  const v = versaoDe(versao);
   const r = aleatorio(semente);
   const A = 'h-pequenos', B = 'h-grandes', C = 'h-agente';
   const brutos = [];
@@ -330,13 +337,13 @@ export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 
   // a torcida: efeito, nunca muda a partida
   ev(442, null, null, { tipo: 'aplauso', n: 5 }); ev(318, null, null, { tipo: 'marca', x: -0.3, z: 0.3 });
   void r;
-  if (+versao >= 3) brutos.push(...informarObjetivo(brutos, { id: 'objetivo-dez-minutos', tarefas: 6, marcos: 3 }));
+  if (v >= 3) brutos.push(...informarObjetivo(brutos, { id: 'objetivo-dez-minutos', tarefas: 6, marcos: 3 }));
   const niv = comNiveis(brutos.sort((a, b) => a[0] - b[0]));
   // o servidor avisa uma subida de nível no meio (a pessoa A já vinha de longe)
   niv.push([em(130), A, null, { tipo: 'nivel', nivel: 7 }]);
   return {
-    formato: 'iaorg-arena-gravacao', regras: +versao >= 3 ? +versao : VERSAO_REGRAS, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
-    config: { semente, inicioEm, fuso, simulacao: true, projetos: ['p-app', 'p-api', 'p-dados'], ...(+versao >= 3 ? { versao: +versao } : {}),
+    formato: 'iaorg-arena-gravacao', regras: v, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    config: { semente, inicioEm, fuso, simulacao: true, projetos: ['p-app', 'p-api', 'p-dados'], versao: v,
       herois: [{ quem: A, historico: { fix: 20, test: 6 }, nivel: 6 }, { quem: B, historico: { feat: 12, refactor: 3 }, nivel: 9 }, { quem: C, agente: true }],
       objetivo: { id: 'objetivo-dez-minutos', tarefas: 6, marcos: 3 } },
     envelopes: envelopar(niv),

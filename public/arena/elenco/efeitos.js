@@ -6,11 +6,15 @@
 //     (fogos se a publicação deu certo);  item: o brilho e o nome do feito;  nivel: anéis que sobem;
 //   a queda do Núcleo (palco do motor): poeira, a onda de luz que corre o mapa e "Objetivo cumprido".
 // Movimento reduzido: sem câmera lenta, sem clarão, sem fogos piscando; as formas ficam, mais calmas.
+// Rodada 4: as invocações são as equipes de agentes, figuras de capuz com a fenda de luz (pessoas.js), cada uma na
+// cor da sua frente quando a partida diz quais equipes foram chamadas (a linha do tempo da nossa partida); sem isso,
+// na cor da classe do herói. O anúncio da suprema diz o nome de quem a soltou, não a classe.
 import * as THREE from 'three';
 import { buildCharacter } from '/avatars.js';
 import { PRACA, NUCLEO } from '../planta.js';
 import { naRota, classeDe, semente } from './comum.js';
 import { anunciar, depois } from './anuncio.js';
+import { FRENTE, frenteDaEquipe, geometriaDoAliado } from './pessoas.js';
 
 // família → cor e forma (lida pela forma mesmo sem cor)
 const FAMILIA = {
@@ -81,16 +85,38 @@ export async function instalar(arena, pecas) {
       const col = new THREE.Mesh(GEO.coluna, mat(F.cor, 0.5)); col.position.set(x, y + 4.2, z); col.renderOrder = 6;
       add(col, 2.4, (e, k) => { col.scale.set(2.6 * (1 - k * 0.5), 60 * Math.min(1, k * 5), 2.6 * (1 - k * 0.5)); col.material.opacity = 0.42 * (1 - k); });
       arena.cameraLenta?.(0.35, 0.9);
-      const C = classeDe(H.classe);
-      anunciar(`Suprema: ${F.nome}`, { sub: `${C.titulo} · nível ${H.nivel} · pedido épico`, cor: F.cor, seg: 2.8 });
+      // o nome de quem soltou (rodada 4: o nome primeiro; a classe fica na ficha)
+      const nome = pecas.herois?.nome?.(H.id) || classeDe(H.classe).titulo;
+      anunciar(`Suprema: ${F.nome}`, { sub: `${nome} · pedido épico`, cor: F.cor, seg: 2.8 });
       arena.elencoEvento?.({ tipo: 'suprema', x, z, prioridade: 3 });
     }
   }
 
-  // ---------- invocações e aura ----------
+  // ---------- invocações (as equipes de agentes) e aura ----------
+  // Cada equipe é uma figura de capuz que paira em volta do herói que a chamou: manto escuro com um toque da cor da
+  // frente e a fenda de luz acesa nessa cor. Duas chamadas para todas (o manto e a luz).
   const NI = 12 * 6;
-  const wisp = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), NI);
-  wisp.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NI * 3).fill(1), 3); wisp.count = 0; wisp.frustumCulled = false; g.add(wisp);
+  const geoAliado = geometriaDoAliado();
+  const aliadoManto = new THREE.InstancedMesh(geoAliado.manto, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true }), NI);
+  const aliadoLuz = new THREE.InstancedMesh(geoAliado.luz, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), NI);
+  for (const m of [aliadoManto, aliadoLuz]) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NI * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; g.add(m); }
+  aliadoManto.name = 'equipes-de-agentes';
+  // a frente de cada equipe chamada: { herói: { causa, frentes: ['meio', 'baixo', …] } }, da invocação mais recente
+  const equipesDe = new Map(), escalaAliado = new Map();
+  function frentesDe(H, t) {
+    const memo = equipesDe.get(H.id); if (memo && t - memo.t < 0.5 && memo.n === H.invocacoes) return memo.frentes;
+    const ultima = arena.lances?.().filter((l) => l.tipo === 'invocacao' && l.heroi === H.id && l.em <= (arena.relogio.agora ?? Infinity)).at(-1);
+    const chave = ultima ? `${ultima.causa}:${ultima.n}` : '';
+    if (memo && memo.chave === chave) { memo.t = t; memo.n = H.invocacoes; return memo.frentes; }
+    const eq = ultima && arena.nossa?.equipesPorSeq?.[ultima.causa];
+    const frentes = [];
+    if (eq) for (const [e, n] of Object.entries(eq)) for (let i = 0; i < Math.min(12, +n || 0); i++) frentes.push(frenteDaEquipe(e));
+    // as frentes misturadas na roda (uma de cada vez), para a cor de cada uma se ler
+    const porFrente = ['cima', 'meio', 'baixo'].map((f) => frentes.filter((x) => x === f));
+    const roda = []; while (porFrente.some((l) => l.length)) for (const l of porFrente) if (l.length) roda.push(l.shift());
+    equipesDe.set(H.id, { chave, frentes: roda, t, n: H.invocacoes });
+    return roda;
+  }
   const aura = new THREE.InstancedMesh(GEO.anel, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), 16);
   aura.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48).fill(1), 3); aura.count = 0; aura.frustumCulled = false; aura.renderOrder = 5; g.add(aura);
 
@@ -138,11 +164,12 @@ export async function instalar(arena, pecas) {
     H.el?.classList.add('subiu'); depois(1.6, () => H.el?.classList.remove('subiu'));
   }
   const NOME_ITEM = { 'estandarte-da-travessia': 'Estandarte da travessia', 'escudo-da-linha': 'Escudo da linha', 'selo-da-mescla': 'Selo da mescla', 'pedra-da-torre': 'Pedra da torre', 'lanterna-do-rio': 'Lanterna do rio', 'fogo-do-mensageiro': 'Fogo do mensageiro' };
-  function item(l) {
-    const H = heroi(l.heroi); if (!H) return;
+  function item(l, id = l.heroi) {
+    const H = heroi(id); if (!H) return;
     const o = new THREE.Mesh(GEO.orbe, mat('#ffd76a', 0.95)); o.renderOrder = 7;
     add(o, 1.8, (e, k) => { o.position.set(H.x, (H.y ?? 0) + 4.6 + k * 1.2, H.z); o.scale.setScalar(0.35 + 0.25 * Math.sin(k * Math.PI)); o.material.opacity = 0.95 * (1 - k * k); });
-    if (H.el) { const s = document.createElement('em'); s.className = 'item'; s.textContent = NOME_ITEM[l.item] || 'item'; H.el.appendChild(s); depois(2.6, () => s.remove()); }
+    // o nome do feito na placa; com a marca da empresa na pasta local, o pictograma da família dela ao lado
+    if (H.el) { const s = document.createElement('em'); s.className = 'item'; s.innerHTML = `${pecas.marca?.picto?.(`item:${l.item}`) || ''}${(NOME_ITEM[l.item] || 'item').replace(/[&<>]/g, '')}`; H.el.appendChild(s); depois(2.6, () => s.remove()); }
   }
 
   // ---------- a queda do Núcleo: a onda de luz e o anúncio ----------
@@ -166,12 +193,18 @@ export async function instalar(arena, pecas) {
     if (l.tipo === 'suprema') habilidade(l, true);
     if (l.tipo === 'mensageiro') mensageiro(l);
     if (l.tipo === 'nivel') nivel(l);
-    if (l.tipo === 'item') item(l);
+    if (l.tipo === 'item') for (const id of Array.isArray(l.herois) && l.herois.length ? l.herois : [l.heroi]) item(l, id);
   }));
   desliga.push(arena.aoQueda((q) => { if (q.tipo === 'nucleo') nucleoCai(q); }));
-  desliga.push(arena.aoReinicio(() => { anunciar('A partida seguinte começa', { sub: 'um novo objetivo, as torres de pé de novo', cor: '#7fe0ff', seg: 3.5 }); }));
+  desliga.push(arena.aoReinicio(() => {
+    equipesDe.clear(); escalaAliado.clear();
+    // a nossa partida (real) não tem partida seguinte: a gravação toca de novo, do começo
+    if (arena.nossa) anunciar('A partida recomeça', { sub: 'a mesma gravação, do começo', cor: '#7fe0ff', seg: 3.5 });
+    else anunciar('A partida seguinte começa', { sub: 'um novo objetivo, as torres de pé de novo', cor: '#7fe0ff', seg: 3.5 });
+  }));
 
-  const o3 = new THREE.Object3D(), cor = new THREE.Color();
+  const o3 = new THREE.Object3D(), cor = new THREE.Color(), tmpCor = new THREE.Color();
+  const suaveE = (k) => k * k * (3 - 2 * k);
   function atualizar(dt, t) {
     for (let i = efeitos.length - 1; i >= 0; i--) {
       const e = efeitos[i]; e.t += dt; const k = Math.min(1, e.t / e.dur);
@@ -185,17 +218,29 @@ export async function instalar(arena, pecas) {
     for (const H of pecas.herois?.herois.values() || []) {
       if (H.y == null) continue;
       const C = classeDe(H.classe), n = Math.min(12, H.invocacoes || 0);
-      for (let i = 0; i < n && nw < NI; i++) {
-        const a = t * 1.6 + (i / n) * 6.28, r = 2.2 + (i % 2) * 0.7;
-        o3.position.set(H.x + Math.cos(a) * r, H.y + 1.4 + Math.sin(t * 3 + i) * 0.35, H.z + Math.sin(a) * r); o3.rotation.set(0, a, 0); o3.scale.setScalar(1); o3.updateMatrix();
-        wisp.setMatrixAt(nw, o3.matrix); wisp.setColorAt(nw, cor.set(C.cor).lerp(new THREE.Color('#ffffff'), 0.35)); nw++;
+      // a escala de cada figura anda até 1 (chamada) ou 0 (desfeita) em 0,4 s: elas surgem e se desfazem, não piscam
+      let esc = escalaAliado.get(H.id); if (!esc) { esc = new Float32Array(12); escalaAliado.set(H.id, esc); }
+      const frentes = n > 0 ? frentesDe(H, t) : [];
+      for (let i = 0; i < 12 && nw < NI; i++) {
+        esc[i] = Math.max(0, Math.min(1, esc[i] + (i < n ? 1 : -1) * dt / 0.4));
+        if (esc[i] <= 0.001) continue;
+        // duas rodas em volta do herói (seis por volta), devagar, pairando um palmo acima do chão
+        const roda = i < 6 ? 0 : 1, nr = roda ? Math.max(1, Math.min(6, n - 6)) : Math.min(6, Math.max(1, n));
+        const a = (red ? 0 : t * (roda ? -0.22 : 0.3)) + ((i % 6) / nr) * Math.PI * 2 + roda * 0.5, r = roda ? 4.6 : 3.3;
+        const x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r, y = alturaEm(x, z) + 0.18 + (red ? 0 : Math.sin(t * 2.1 + i) * 0.1);
+        // de frente para fora da roda, puxado para a câmera: a fenda acesa (a cor da frente) fica à vista
+        const cx = arena.camera.cam.position.x - x, cz = arena.camera.cam.position.z - z, cl = Math.hypot(cx, cz) || 1;
+        o3.position.set(x, y, z); o3.rotation.set(0, Math.atan2(Math.cos(a) + 1.4 * cx / cl, Math.sin(a) + 1.4 * cz / cl), 0); o3.scale.setScalar(0.92 * suaveE(esc[i])); o3.updateMatrix();
+        const fc = frentes.length ? FRENTE[frentes[i % frentes.length]].cor : C.cor;
+        aliadoManto.setMatrixAt(nw, o3.matrix); aliadoManto.setColorAt(nw, cor.set('#262a36').lerp(tmpCor.set(fc), 0.22));
+        aliadoLuz.setMatrixAt(nw, o3.matrix); aliadoLuz.setColorAt(nw, cor.set(fc)); nw++;
       }
       if ((H.aura || H.sequencia) && na < 16) {
         o3.position.set(H.x, H.y + 0.14, H.z); o3.rotation.set(0, t, 0); o3.scale.setScalar(1.9 + (red ? 0 : Math.sin(t * 4) * 0.18)); o3.updateMatrix();
         aura.setMatrixAt(na, o3.matrix); aura.setColorAt(na, cor.set(C.cor)); na++;
       }
     }
-    wisp.count = nw; wisp.visible = nw > 0; wisp.instanceMatrix.needsUpdate = true; wisp.instanceColor.needsUpdate = true;
+    for (const m of [aliadoManto, aliadoLuz]) { m.count = nw; m.visible = nw > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     aura.count = na; aura.visible = na > 0; aura.instanceMatrix.needsUpdate = true; aura.instanceColor.needsUpdate = true;
     // mensageiro
     if (mens && corpoMens) {

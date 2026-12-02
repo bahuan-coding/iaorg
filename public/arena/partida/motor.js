@@ -81,9 +81,52 @@ export function novaPartida(config = {}) {
   };
   if (VERSOES[versao].TORRE_COM_TRABALHO) { p.trabalhoRota = [0, 0, 0]; p.devida = null; }
   if (VERSOES[versao].REF_UMA_VEZ) p.refsVistos = [];
+  // rodada 5, todas as versões e só com a configuração (sem ela, o estado fica igual ao de antes, byte a byte): os
+  // apelidos (dois códigos da mesma pessoa são um herói só) e o nosso lado (o nome e a marca da empresa)
+  const apelidos = apelidosDe(config.herois);
+  if (apelidos) p.apelidos = apelidos;
+  const time = timeDe(config.time);
+  if (time) p.time = time;
   for (const [i, q] of (Array.isArray(config.projetos) ? config.projetos : []).entries()) if (i < 64 && codigo(q, PORTA.PROJETO)) rotaDoProjeto(p, codigo(q, PORTA.PROJETO));
-  for (const h of (Array.isArray(config.herois) ? config.herois : []).slice(0, 200)) if (h && codigo(h.quem, PORTA.QUEM)) heroiNovo(p, codigo(h.quem, PORTA.QUEM), h);
+  for (const h of (Array.isArray(config.herois) ? config.herois : []).slice(0, 200)) {
+    const q = h && codigo(h.quem, PORTA.QUEM);
+    if (q && !(apelidos && Object.prototype.hasOwnProperty.call(apelidos, q))) heroiNovo(p, q, h); // o apelido nunca é herói à parte
+  }
   return p;
+}
+
+/** O texto de exibição: aparado, sem caractere de controle, até `n` letras; vazio é ausente. */
+const exibicao = (v, n) => (typeof v === 'string' && v.trim() ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) || null : null);
+
+/**
+ * Os apelidos da configuração: `herois[].apelidos` lista os outros códigos da mesma pessoa (outro e-mail, outra
+ * estação). Devolve { apelido: código do herói } ou null. Códigos opacos (a porta); até 16 por herói e 400 no
+ * todo; um apelido de apelido leva ao primeiro dono.
+ */
+function apelidosDe(herois) {
+  const mapa = {};
+  let n = 0;
+  for (const h of (Array.isArray(herois) ? herois : []).slice(0, 200)) {
+    const dono = h && codigo(h.quem, PORTA.QUEM);
+    if (!dono || !Array.isArray(h.apelidos)) continue;
+    for (const a of h.apelidos.slice(0, 16)) {
+      const c = codigo(a, PORTA.QUEM);
+      if (c && c !== dono && !Object.prototype.hasOwnProperty.call(mapa, c) && n < 400) { mapa[c] = dono; n++; }
+    }
+  }
+  if (!n) return null;
+  for (const k of Object.keys(mapa)) { let d = mapa[k], g = 0; while (Object.prototype.hasOwnProperty.call(mapa, d) && mapa[d] !== k && g++ < 8) d = mapa[d]; mapa[k] = d; }
+  for (const k of Object.keys(mapa)) if (mapa[k] === k) delete mapa[k];
+  return Object.keys(mapa).length ? mapa : null;
+}
+
+/** O nosso lado: { nome, marca } da configuração (a marca é um caminho do próprio site, nunca um endereço de fora). */
+function timeDe(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+  const nome = exibicao(t.nome, 40);
+  const m = typeof t.marca === 'string' ? t.marca.trim() : '';
+  const marca = m.length <= 200 && /^\/[\w\-./]+$/.test(m) && !m.includes('//') && !m.includes('..') ? m : null;
+  return nome || marca ? { ...(nome ? { nome } : {}), ...(marca ? { marca } : {}) } : null;
 }
 
 function torresIniciais() {
@@ -99,8 +142,13 @@ function heroiNovo(p, quem, info = {}) {
   if (p.herois[quem]) return p.herois[quem];
   const historico = info.historico && typeof info.historico === 'object' ? info.historico : {};
   const a = arquetipoDe(historico);
+  // o elenco real (rodada 5): nome, tipo (pessoa ou agente), papel e epíteto, só quando a configuração dá; vão ao
+  // retrato e às frases e não mudam regra nenhuma (o tipo só diz se é agente de IA)
+  const tipo = info.tipo === 'pessoa' || info.tipo === 'agente' ? info.tipo : null;
+  const vitrine = { ...(exibicao(info.nome, 60) ? { nome: exibicao(info.nome, 60) } : {}), ...(tipo ? { tipo } : {}),
+    ...(exibicao(info.papel, 80) ? { papel: exibicao(info.papel, 80) } : {}), ...(exibicao(info.epiteto, 80) ? { epiteto: exibicao(info.epiteto, 80) } : {}) };
   const h = {
-    id: quem, agente: !!info.agente, classe: a.id, tipoClasse: a.tipo || null,
+    id: quem, agente: tipo ? tipo === 'agente' : !!info.agente, classe: a.id, tipoClasse: a.tipo || null,
     janela: [], janelaTarefas: [], pedidos: [], conjunto: [],
     nivel: limita(Math.floor(num(info.nivel, 1)), 1, 60),
     estado: 'fora', modo: null, rota: 1, ultimo: null, ultimoTrabalha: null,
@@ -108,6 +156,7 @@ function heroiNovo(p, quem, info = {}) {
     seq: { n: 0, ultimo: null, aberta: false, causa: null },
     rajada: { n: 0, ultimo: null, aberta: false, causa: null },
     guardiao: false, causaUltimo: null,
+    ...vitrine,
   };
   p.herois[quem] = h;
   p.ordemHerois.push(quem);
@@ -133,6 +182,22 @@ function rotaDoProjeto(p, projeto) {
  * `absorvido` com o motivo (vai para o teste de verdade; não muda o estado).
  */
 export function aplicar(p, env) {
+  const info = { nTempo: 0, seq: null };
+  const saida = aplicarBruto(p, env, info);
+  if (!p || !VERSOES[p.versao] || !VERSOES[p.versao].MINUTO_DO_TIME) return saida;
+  // o efeito de quem assiste (aplauso, marca) não é fato e não mexe no relógio: sai na hora e só ocupa espaço no minuto
+  if (info.efeito) { contarEfeito(p, saida); return saida; }
+  // versão 4: o minuto do time. Os lances de tempo passam primeiro (o relógio andou até `em`); depois a presença que
+  // o evento desfez sai da fila (o herói voltou, foi à praça, saiu); por último, os lances do próprio evento.
+  const out = mesaDoMinuto(p, saida.slice(0, info.nTempo));
+  reconciliar(p);
+  for (const l of mesaDoMinuto(p, saida.slice(info.nTempo))) out.push(l);
+  if (saida.absorvido) out.absorvido = saida.absorvido;
+  else if (saida.length > info.nTempo && !out.some((l) => l.causa === info.seq)) out.absorvido = 'presença: sai no fim do minuto';
+  return out;
+}
+
+function aplicarBruto(p, env, info) {
   const saida = [];
   try {
     if (!p || !env || typeof env !== 'object') { saida.absorvido = 'envelope inválido'; return saida; }
@@ -145,19 +210,24 @@ export function aplicar(p, env) {
     if (emBruto - p.agora > PORTA.SALTO_EM) { saida.absorvido = 'em salta demais à frente do relógio'; return saida; }
     // efeitos de quem assiste: ficam fora da ordem dos fatos e não mudam a partida (nem o relógio, nem o seq)
     if (tipo === 'aplauso' || tipo === 'marca') {
+      info.efeito = true;
       saida.push({ tipo, em: Math.max(p.agora, emBruto), causa: Number.isSafeInteger(seq) ? seq : null, ...(tipo === 'aplauso' ? { n: limita(Math.floor(num(ev.n, 1)), 1, 99) } : { x: r4(limita(num(ev.x), -1, 1)), z: r4(limita(num(ev.z), -1, 1)) }) });
       return saida;
     }
     if (!Number.isSafeInteger(seq) || seq < 0) { saida.absorvido = 'seq inválido'; return saida; }
     if (p.ultimoSeq != null && seq <= p.ultimoSeq) { saida.absorvido = 'seq repetido ou fora de ordem'; return saida; }
     if (seq - (p.ultimoSeq ?? 0) > PORTA.SALTO_SEQ) { saida.absorvido = 'seq salta demais'; return saida; }
-    const quem = codigo(env.quem, PORTA.QUEM), projeto = codigo(env.projeto, PORTA.PROJETO);
+    let quem = codigo(env.quem, PORTA.QUEM);
+    const projeto = codigo(env.projeto, PORTA.PROJETO);
     if (quem === undefined) { saida.absorvido = 'quem inválido'; return saida; }
     if (projeto === undefined) { saida.absorvido = 'projeto inválido'; return saida; }
+    // o apelido (outro código da mesma pessoa, informado na configuração) é o próprio herói
+    if (quem && p.apelidos && Object.prototype.hasOwnProperty.call(p.apelidos, quem)) quem = p.apelidos[quem];
     // ---- o envelope vale: o relógio anda e o fato entra ----
     p.ultimoSeq = seq;
     const em = Math.max(p.agora, emBruto);
-    for (const l of avancar(p, em)) saida.push(l);
+    for (const l of avancarBruto(p, em)) saida.push(l);
+    info.nTempo = saida.length; info.seq = seq;
     if (p.fim) { saida.absorvido = 'partida encerrada'; return saida; }
     const P = VERSOES[p.versao];
     if (quem && !p.herois[quem] && p.ordemHerois.length >= PORTA.HEROIS) { saida.absorvido = 'heróis demais na partida'; return saida; }
@@ -182,6 +252,11 @@ export function aplicar(p, env) {
 
 /** O tempo passou até `agora`: ondas marcham, encontros acontecem, contagens vencem. Devolve os lances. */
 export function avancar(p, agora) {
+  const out = avancarBruto(p, agora);
+  return p && VERSOES[p.versao] && VERSOES[p.versao].MINUTO_DO_TIME ? mesaDoMinuto(p, out) : out;
+}
+
+function avancarBruto(p, agora) {
   const out = [];
   if (!p) return out;
   const fimT = Math.floor(num(agora, p.agora));
@@ -228,7 +303,9 @@ export function retrato(p) {
     herois: p.ordemHerois.map((q) => {
       const h = p.herois[q];
       return { id: h.id, agente: h.agente, classe: h.classe, nivel: h.nivel, estado: h.estado, rota: ROTAS[h.rota], modo: h.modo,
-        invocacoes: h.invocacoes, aura: h.rajada.aberta, sequencia: h.seq.aberta, itens: [...h.itens], conjunto: [...h.conjunto] };
+        invocacoes: h.invocacoes, aura: h.rajada.aberta, sequencia: h.seq.aberta, itens: [...h.itens], conjunto: [...h.conjunto],
+        // o elenco real (só o que a configuração deu): a ficha do herói mostra a classe; a frase diz o nome
+        ...(h.nome ? { nome: h.nome } : {}), ...(h.tipo ? { tipo: h.tipo } : {}), ...(h.papel ? { papel: h.papel } : {}), ...(h.epiteto ? { epiteto: h.epiteto } : {}) };
     }),
     guardiao: p.guardiao.map((g, i) => (g ? { cova: i === 0 ? 'nos' : 'eles', motivo: g.motivo, desde: g.desde, herois: [...g.herois] } : null)),
     guardiaoEsperando: p.filaGuardiao.length,
@@ -238,6 +315,8 @@ export function retrato(p) {
     fim: p.fim,
     placar: { ...p.placar },
     regras: { tropasPorTamanho: { ...P.TROPAS } },
+    // o nosso lado: o nome e a marca da empresa, quando a configuração dá (rodada 5)
+    ...(p.time ? { time: { ...p.time } } : {}),
   };
 }
 
@@ -1117,6 +1196,91 @@ function prazos(p, out) {
   }
   if (p.falhas.length) recalcularPressao(p, t, null, out);
   mudaDia(p, out);
+}
+
+// ---------------- versão 4: o minuto do time ----------------
+// O teto de 6 lances por minuto vale para o time inteiro. Os lances de jogo (onda, tropa, torre, cerco, Guardião,
+// habilidade…) saem sempre na hora: nenhum fato de jogo some. A presença (trabalhar fora da cova, descansar), a
+// troca de classe e a sequência que fecha esperam o fim do minuto: saem juntadas por tipo (vários heróis num lance
+// só, com `n` e a lista), e só no espaço que sobra dos 6. Quem decide é o relógio da partida (a virada do minuto),
+// nunca a cadência de quem chama `avancar`: a mesma gravação dá os mesmos lances em qualquer cadência.
+const MINUTO = 60_000;
+const NO_FIM = (l) => l.tipo === 'heroi_descansa' || l.tipo === 'classe' || (l.tipo === 'heroi_trabalha' && l.modo !== 'guardiao') || (l.tipo === 'sequencia' && l.fase === 'fecha');
+const JUNTA_NO_FIM = ['heroi_descansa', 'heroi_trabalha'];
+const ORDEM_NO_FIM = ['classe', 'sequencia', 'heroi_descansa', 'heroi_trabalha']; // sem espaço, cai primeiro o fim da lista
+
+function mesaDoMinuto(p, ls) {
+  const P = VERSOES[p.versao];
+  const M = p.minuto || (p.minuto = { m: null, n: 0, fila: [] });
+  const out = [];
+  // o minuto novo começa com o que já se gastou nele (o efeito de quem assiste que chegou adiantado)
+  const abrir = (m) => { M.m = m; M.n = 0; delete M.cova; if (M.adiante && M.adiante.m <= m) { if (M.adiante.m === m) M.n = M.adiante.n; delete M.adiante; } };
+  for (const l of ls) {
+    const m = Math.floor(l.em / MINUTO);
+    if (M.m == null) abrir(m);
+    else if (m > M.m) { fecharMinuto(p, out); abrir(m); }
+    // quem foi à cova do Guardião neste minuto não "trabalha na rota" no mesmo minuto (o mesmo evento dava os dois)
+    if (l.tipo === 'heroi_trabalha' && l.modo === 'guardiao') { (M.cova ||= []).push(l.heroi); M.fila = M.fila.filter((x) => !(x.tipo === 'heroi_trabalha' && x.heroi === l.heroi)); }
+    else if (l.tipo === 'heroi_trabalha' && M.cova && M.cova.includes(l.heroi)) continue;
+    if (NO_FIM(l)) { M.fila.push(l); continue; }
+    // o mesmo item ganho por vários heróis no mesmo instante (a lanterna de quem estava na cova): um lance só
+    if (P.ITEM_JUNTO && l.tipo === 'item') {
+      const a = out.find((x) => x.tipo === 'item' && x.em === l.em && x.item === l.item);
+      if (a) {
+        if (!a.herois) { a.herois = [a.heroi]; a.causas = [a.causa]; }
+        if (!a.herois.includes(l.heroi)) { a.herois.push(l.heroi); a.causas.push(l.causa); }
+        a.n = a.herois.length;
+        continue;
+      }
+    }
+    out.push(l); M.n++;
+  }
+  // o relógio já passou do minuto: a presença dele sai agora (a partida encerrada não tem fim de minuto)
+  if (!p.fim && M.m != null && M.fila.length && Math.floor(p.agora / MINUTO) > M.m) fecharMinuto(p, out);
+  return out;
+}
+
+function fecharMinuto(p, out) {
+  const P = VERSOES[p.versao], M = p.minuto;
+  if (!M.fila.length) return;
+  const fim = M.m * MINUTO + MINUTO - 1; // o último milissegundo do minuto
+  const sai = [];
+  for (const tipo of ORDEM_NO_FIM) {
+    const deste = M.fila.filter((l) => l.tipo === tipo);
+    if (!deste.length) continue;
+    if (!JUNTA_NO_FIM.includes(tipo)) { for (const l of deste) sai.push({ ...l, em: fim }); continue; }
+    // um lance por tipo: o último de cada herói (a rota e o modo de agora), na ordem em que apareceram
+    const ult = new Map();
+    for (const l of deste) { ult.delete(l.heroi); ult.set(l.heroi, l); }
+    const herois = [...ult.keys()], primeiro = ult.get(herois[0]);
+    sai.push({ ...primeiro, em: fim, ...(herois.length > 1 ? { herois, n: herois.length, causas: herois.map((q) => ult.get(q).causa) } : {}) });
+  }
+  let vaga = Math.max(0, P.MINUTO_DO_TIME - M.n);
+  for (const l of sai) { if (vaga <= 0) break; out.push(l); vaga--; M.n++; }
+  M.fila = [];
+}
+
+/** O efeito de quem assiste ocupa espaço no minuto dele (o de agora ou um adiante), sem abrir nem fechar minuto. */
+function contarEfeito(p, ls) {
+  const M = p.minuto || (p.minuto = { m: null, n: 0, fila: [] });
+  for (const l of ls) {
+    const m = Math.floor(l.em / MINUTO);
+    if (M.m != null && m === M.m) M.n++;
+    else if (M.m == null || m > M.m) { if (!M.adiante || M.adiante.m !== m) M.adiante = { m, n: 0 }; M.adiante.n++; }
+  }
+}
+
+/** A presença na fila que o estado de agora desmente não sai: quem descansava e voltou, quem trabalhava e saiu. */
+function reconciliar(p) {
+  const M = p.minuto;
+  if (!M || !M.fila.length) return;
+  M.fila = M.fila.filter((l) => {
+    const h = l.heroi != null ? p.herois[l.heroi] : null;
+    if (!h) return true;
+    if (l.tipo === 'heroi_descansa') return h.estado === 'descansa';
+    if (l.tipo === 'heroi_trabalha') return h.estado === 'trabalha';
+    return true;
+  });
 }
 
 // ---------------- relógio da empresa ----------------

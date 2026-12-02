@@ -7,14 +7,16 @@
 //   node scripts/simular-partida.mjs --cenario=curta         a partida curta, dez minutos de tempo de verdade
 //   node scripts/simular-partida.mjs --cenario=demonstracao  a partida de demonstração (versão 3, sete minutos, 1 para 1)
 //   node scripts/simular-partida.mjs --cenario=mes --perfil=pequenos   um mês de um perfil (ou do time, sem --perfil)
-//   node scripts/simular-partida.mjs --cenario=git           o histórico deste repositório (--com-hash: o commit de cada lance)
+//   node scripts/simular-partida.mjs --cenario=git           o histórico deste repositório (--com-hash: o commit de cada lance;
+//        --objetivo=id e --etiqueta=nome: o objetivo e a etiqueta que o fecha; --apelidos=elenco.json: os e-mails de cada
+//        pessoa, num arquivo local que nunca vai para o git)
 //   node scripts/simular-partida.mjs --de=14:00 --ate=14:10  só uma janela (hora da empresa; com --dia=N no mês)
 //   node scripts/simular-partida.mjs --contagem              só a contagem de lances por tipo
 //   node scripts/simular-partida.mjs --densidade             a tabela de densidade (mês e ano dos três perfis)
 //   node scripts/simular-partida.mjs --gravar=arq.json | --tocar=arq.json
 //   node scripts/simular-partida.mjs --assinatura            o sha256 do retrato final e dos lances (determinismo)
 //   node scripts/simular-partida.mjs --documento             reescreve docs/arena/PARTIDA.md
-//   --versao=3                                               as regras da versão 3 (a padrão é a VERSAO_REGRAS)
+//   --versao=4                                               as regras da versão 4 (a padrão é a VERSAO_REGRAS, a 3)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -30,7 +32,7 @@ const RPG = await import('../public/rpg.js');
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : process.argv.includes(`--${k}`) ? true : d; };
 const MIN = 60_000, H = 60 * MIN, DIA = 24 * H;
 
-const { frase } = await import('../public/arena/partida/texto.js');
+const { frase, nomesDaGravacao } = await import('../public/arena/partida/texto.js');
 // a versão das regras pedida (a fonte simulada e a importação do git também mudam com ela: na 3 o servidor
 // simulado informa o marco, e o git pesa as linhas e vê o squash)
 const VERSAO = M.VERSOES[+arg('versao', 0)] ? +arg('versao') : M.VERSAO_REGRAS;
@@ -61,8 +63,14 @@ function cenario(nome) {
     const reverte = {};
     for (const l of rev.split('\n')) { const m = l.match(/^([0-9a-f]{40}) .*?reverts commit ([0-9a-f]{40})/); if (m) reverte[m[1]] = m[2]; }
     const commits = G.lerGitLog(texto);
-    const { envelopes, config, mapa } = G.gitParaEnvelopes(commits, { reverte, versao: VERSAO });
-    return { g: comV(M.gravar({ config: { ...config, versao: VERSAO }, envelopes, fonte: 'git' })), escala: 1, mapa, commits };
+    // as etiquetas (tags) do repositório: a de versão vira marco informado (anotada: o commit é o *objectname)
+    const refs = execFileSync('git', ['-C', RAIZ, 'for-each-ref', '--format=%(refname:short)|%(objectname)|%(*objectname)|%(creatordate:unix)', 'refs/tags'], { encoding: 'utf8' });
+    const etiquetas = refs.split('\n').filter(Boolean).map((l) => { const [nome, obj, alvo, quando] = l.split('|'); return { nome, hash: alvo || obj, em: (+quando || 0) * 1000 }; });
+    // os apelidos: um arquivo local do elenco ({ herois: [{ id ou quem, nome, apelidos: [e-mails] }] }); o e-mail não sai da importação
+    const elenco = arg('apelidos') ? JSON.parse(fs.readFileSync(arg('apelidos'), 'utf8')) : null;
+    const objetivo = arg('objetivo') ? { id: String(arg('objetivo')), ...(arg('etiqueta') ? { etiqueta: String(arg('etiqueta')) } : {}) } : null;
+    const { envelopes, config, mapa, nota } = G.gitParaEnvelopes(commits, { reverte, versao: VERSAO, etiquetas, objetivo, herois: elenco?.herois || [] });
+    return { g: comV(M.gravar({ config: { ...config, versao: VERSAO }, envelopes, fonte: 'git' })), escala: 1, mapa, commits, nota };
   }
   return { g: comV(S.diaComprimido({ versao: VERSAO })), escala: S.ESCALA_DIA_COMPRIMIDO };
 }
@@ -120,7 +128,7 @@ function densidade() {
   const PERFIS = [['pequenos', 'muitos commits pequenos'], ['grandes', 'poucos commits grandes'], ['agente', 'um agente de IA'], [null, 'o time dos três']];
   const res = {};
   for (const v of [M.VERSAO_REGRAS, M.VERSAO_NOVA]) {
-    linhas.push(`### Regras da versão ${v}${v === M.VERSAO_REGRAS ? ' (a padrão)' : ' (pedida por configuração)'}, semente 7`, '');
+    linhas.push(`### Regras da versão ${v}${v === M.VERSAO_REGRAS ? ' (a padrão)' : ' (pedida por configuração: o minuto do time)'}, semente 7`, '');
     linhas.push('| Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo (sem contar o eco) | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |');
     linhas.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const [perfil, nome] of PERFIS) {
@@ -133,10 +141,10 @@ function densidade() {
   // a faixa, conferida nas oito sementes (e não só na 7), nas versões 1, 2 e 3 do mesmo mês simulado
   const S8 = [1, 2, 3, 4, 5, 6, 7, 8], tab = {};
   if (!arg('rapida')) {
-    for (const [perfil] of PERFIS) for (const sem of S8) for (const v of [1, M.VERSAO_REGRAS, M.VERSAO_NOVA]) {
+    const vs = [1, 2, M.VERSAO_REGRAS, M.VERSAO_NOVA];
+    for (const [perfil] of PERFIS) for (const sem of S8) for (const v of vs) {
       const m = medir(sim(perfil, sem, v)); (tab[`${perfil || 'time'}|${v}`] ||= []).push(m);
     }
-    const vs = [1, M.VERSAO_REGRAS, M.VERSAO_NOVA];
     linhas.push(`| Perfil, oito sementes (1 a 8) | Deserto sem o eco, pior semente (v${vs.join(' → v')}) | Máximo num minuto, pior semente | Minutos com mais de 6 lances, pior semente | Vivas por rota, pior semente |`, '|---|---|---|---|---|');
     for (const [perfil, nome] of PERFIS) {
       const k = perfil || 'time', pior = (v, f) => Math.max(...tab[`${k}|${v}`].map(f));
@@ -195,13 +203,17 @@ if (arg('assinatura')) {
 const { de, ate } = janela(g);
 const dentro = lances.filter((l) => l.em >= de && l.em < ate);
 const ini = g.config.inicioEm, fuso = g.config.fuso;
+// os nomes do elenco, quando a gravação traz (o herói é chamado pelo nome; sem nome, pelo código, como sempre)
+const { nome, papel, epiteto } = nomesDaGravacao(g, null);
+const nomes = { nome, papel, epiteto };
 if (!arg('contagem')) {
   console.log(`# ${g.simulacao ? 'SIMULAÇÃO' : 'dados reais'} · fonte ${g.fonte} · regras v${g.regras} · ${g.envelopes.length} eventos · ${lances.length} lances · reprise ${escala}:1`);
+  if (base.nota) console.log(`# ${base.nota}`);
   console.log('# hora da empresa · relógio da reprise · lance');
   const porSeq = new Map(g.envelopes.map((e) => [e.seq, e]));
   for (const l of dentro) {
     const hash = arg('com-hash') && base.mapa && typeof l.causa === 'number' ? ` ‹${base.mapa[l.causa]} ${porSeq.get(l.causa)?.ev.tipo}›` : '';
-    console.log(`${hhmmss(l.em, fuso)} · ${reprise(l.em, ini, escala)}  ${frase(l)}${hash}`);
+    console.log(`${hhmmss(l.em, fuso)} · ${reprise(l.em, ini, escala)}  ${frase(l, nomes)}${hash}`);
   }
 }
 const c = contagem(dentro);

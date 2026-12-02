@@ -4,8 +4,12 @@
 //
 // Vocabulário: os nomes são descritivos ("onda de correção") até a equipe de história entregar o glossário.
 
-/** Versão das regras. Toda gravação leva a versão com que foi feita e toca com ela (AR-PLAT-022). */
-export const VERSAO_REGRAS = 2;
+/**
+ * Versão das regras: a padrão de `novaPartida` (01/12/2026, decisão da direção: a versão 3 vira a padrão). Toda
+ * gravação leva a versão com que foi feita e toca com ela (AR-PLAT-022): as da 1 e da 2 seguem tocando como foram
+ * feitas, byte a byte.
+ */
+export const VERSAO_REGRAS = 3;
 
 const SEG = 1000, MIN = 60 * SEG, H = 60 * MIN;
 
@@ -66,6 +70,9 @@ const V1 = Object.freeze({
     COMPASSO_EXATO: false,      // a chegada ao pé da torre conta na hora exata (não no fim do passo do relógio), e a onda que volta a marchar perde a vez
     PASSO_FIXO: 0,              // o movimento anda em passos fixos, alinhados ao relógio (ms): a cadência de quem chama `avancar` não muda nada
     GUARDIAO_NA_FILA: false,    // o terceiro Guardião ao mesmo tempo tem lance: espera a vez no rio (e, se fechar antes, se recolhe)
+    // o que a versão 4 acrescentou (rodada 5: o ruído do minuto); nas versões 1, 2 e 3 fica desligado
+    MINUTO_DO_TIME: 0,          // lances por minuto no time inteiro: a presença sai no fim do minuto, junta por tipo, no espaço que sobra
+    ITEM_JUNTO: false,          // o mesmo item de vários heróis no mesmo instante sai num lance só, com `n` e a lista
 });
 
 export const VERSOES = {
@@ -84,8 +91,8 @@ export const VERSOES = {
   }),
 };
 // versão 3 (01/12/2026, o voto do júri da rodada 2): marco e vitória informados, torre só onde houve trabalho,
-// lance sem efeito não sai, sem o eco do trabalho longo, cerco por herói, teto de lances por minuto. Só se pede
-// por configuração (`novaPartida({ versao: 3 })`): a padrão segue a 2 até a direção virar.
+// lance sem efeito não sai, sem o eco do trabalho longo, cerco por herói, teto de lances por minuto. É a padrão
+// desde a rodada 5 (decisão da direção, 01/12/2026, 16h55).
 VERSOES[3] = Object.freeze({
   ...VERSOES[2],
   LONGO: null,
@@ -107,8 +114,16 @@ VERSOES[3] = Object.freeze({
   PASSO_FIXO: 1000,
   GUARDIAO_NA_FILA: true,
 });
+// versão 4 (rodada 5, o ruído do minuto): a 3 inteira, mais o minuto do time. Entrou como versão nova, e não dentro
+// da 3, porque muda o que uma gravação da 3 dá: a partida de demonstração pede a 3 e tem de dar os mesmos lances,
+// nos mesmos instantes (AR-PLAT-022). Pedida por configuração (`novaPartida({ versao: 4 })`).
+VERSOES[4] = Object.freeze({
+  ...VERSOES[3],
+  MINUTO_DO_TIME: 6,
+  ITEM_JUNTO: true,
+});
 /** A versão mais nova das regras (a que as provas da rodada usam); a padrão de `novaPartida` é VERSAO_REGRAS. */
-export const VERSAO_NOVA = 3;
+export const VERSAO_NOVA = 4;
 
 /** As sete tropas: o tipo do commit. Nomes descritivos até o glossário da história. */
 export const TROPAS = {
@@ -163,7 +178,7 @@ export const LANCES_DE_EFEITO = ['gesto', 'aplauso', 'marca', 'chamado'];
 export const REGRAS = [
   { id: 'heroi', linha: 1, item: 'AR-PART-007', trabalho: 'pessoa ou agente', partida: 'herói (`heroi_entra`)',
     regra: 'Cada `quem` novo vira um herói, uma vez só; a classe sai do tipo de commit que mais pesa no histórico (aprendiz abaixo de 3 commits) e o nível é o de carreira.',
-    exemplo: '`sessao_inicio` de v1a2 → `heroi_entra { heroi: v1a2, classe: guardiao, nivel: 4 }`: entra um Baluarte de nível 4', teste: 'linha 1' },
+    exemplo: '`sessao_inicio` de v1a2 → `heroi_entra { heroi: v1a2, classe: guardiao, nivel: 4 }`: entra um herói de classe Baluarte, nível 4', teste: 'linha 1' },
   { id: 'rota', linha: 2, item: 'AR-PART-008', trabalho: 'frente de trabalho ou projeto', partida: 'rota',
     regra: 'O 1º projeto que aparece fica com a rota do meio, o 2º com a de cima, o 3º com a de baixo; do 4º em diante, a rota com menos projetos (empate: meio, cima, baixo); a rota do projeto não muda na partida, e sem projeto é a do meio.',
     exemplo: 'projetos p1, p2, p3, p4 → meio, cima, baixo, meio', teste: 'linha 2' },
@@ -183,17 +198,17 @@ export const REGRAS = [
     regra: 'Subagentes: o herói invoca `paralelo` aliados (1 a 12); eles se desfazem quando o turno acaba (`ocioso`) ou a estação desliga.',
     exemplo: '`agente { paralelo: 4 }` → `invocacao { n: 4 }`; `ocioso` → `invocacao { n: 0 }`', teste: 'linha 7' },
   { id: 'torre', linha: 8, item: 'AR-PART-014', trabalho: 'tarefa concluída', partida: 'a torre racha (`torre_dano`)',
-    regra: 'Tarefa concluída racha a torre deles mais de fora na rota da tarefa; rachar nunca derruba.',
-    exemplo: 'plano de 44 tarefas: cada uma tira 0,9 × 11 ÷ 44 = 22,5% da vida, que para em 10%; sem plano, 25% por tarefa', teste: 'linha 8' },
+    regra: 'Tarefa concluída (com id) racha a torre deles mais de fora na rota dela; rachar nunca derruba.',
+    exemplo: 'plano de 44 tarefas: cada uma tira 0,9 × 11 ÷ 44 = 22,5% da vida, que para em 10% (dali em diante a tarefa é `heroi_trabalha { modo: tarefa }`); sem plano, 25% por tarefa; tarefa sem id não conta', teste: 'linha 8' },
   { id: 'marco', linha: 8, item: 'AR-PART-014', trabalho: 'marco cumprido', partida: 'torres caem (`torre_cai`)',
-    regra: 'Marco cumprido derruba a parte dele das 11 torres, uma por vez, de fora para dentro, a mais rachada primeiro.',
-    exemplo: 'objetivo de 3 marcos: o 1º derruba 4 torres (11 ÷ 3, arredondado), as 3 de fora e uma do meio, 8 s entre uma e outra; empate: meio, cima, baixo; sem marcos, uma torre a cada 1/12 do objetivo', teste: 'linha 8' },
+    regra: 'Marco informado (`objetivo`) derruba torres, uma por vez, de fora para dentro, onde uma onda nossa chegou ao cerco.',
+    exemplo: 'objetivo de 3 marcos e `objetivo { id, cumpridos: 1 }` → caem 4 torres (11 ÷ 3, arredondado), de fora para dentro em cada rota com onda no cerco, 8 s entre uma e outra (empate: a mais rachada; depois meio, cima, baixo); o Núcleo, depois de uma rota inteira; sem rota assim, a queda espera a primeira onda chegar; a tarefa nunca derruba', teste: 'linha 8' },
   { id: 'nucleo', linha: 9, item: 'AR-PART-015', trabalho: 'objetivo da empresa', partida: 'o Núcleo adversário',
-    regra: 'O Núcleo deles cai só com o objetivo em 100%, depois da última torre, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota.',
-    exemplo: '`objetivo { progresso: 1, fim: vitoria }` → `torre_cai` das que faltam, uma por vez, e então `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }`', teste: 'linha 9' },
+    regra: 'O Núcleo deles cai só com `objetivo { fim: vitoria }`, depois das torres das rotas com trabalho, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota.',
+    exemplo: '`objetivo { id, fim: vitoria }` → `torre_cai` das que faltam nas rotas com onda no cerco (as rotas vazias ficam de pé), uma por vez, e então `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }`', teste: 'linha 9' },
   { id: 'guardiao', linha: 10, item: 'AR-PART-016', trabalho: 'auditoria, incidente', partida: 'o Guardião do rio',
-    regra: 'Incidente ou auditoria aberta: o Guardião surge numa cova do rio (incidente na do nosso lado, auditoria na outra; ocupada, a outra; as duas ocupadas, espera a vez); fechar o vence; quem trabalha com ele aberto vai à cova.',
-    exemplo: '`incidente { fase: abre }` → `guardiao_surge { cova: nos }`; `{ fase: fecha }` → `guardiao_vencido`', teste: 'linha 10' },
+    regra: 'Incidente ou auditoria aberta: o Guardião surge na primeira cova livre do rio (incidente prefere a nossa, auditoria a deles) ou espera a vez; fechar o vence; quem trabalha com ele aberto vai à cova.',
+    exemplo: '`incidente { fase: abre }` → `guardiao_surge { cova: nos }`; o terceiro ao mesmo tempo → `guardiao_surge { espera: true }`; trabalho com ele aberto → `heroi_trabalha { modo: guardiao }`; `{ fase: fecha }` → `guardiao_vencido`', teste: 'linha 10' },
   { id: 'mensageiro', linha: 11, item: 'AR-PART-017', trabalho: 'publicação em produção', partida: 'o mensageiro chega à base',
     regra: 'Publicação que deu certo: o mensageiro chega à base, com fogos; publicação que falhou: ele chega sem fogos.',
     exemplo: '`publicacao { ok: true }` → `mensageiro { ok: true }`', teste: 'linha 11' },
@@ -201,25 +216,25 @@ export const REGRAS = [
     regra: 'A mana do time é a fração do orçamento (0 a 1) por dentro e uma de quatro faixas por fora (cheia ≥ 75%, meia ≥ 35%, baixa acima de 0, vazia); a barra muda com a faixa (pública) ou a cada 5 pontos (interna).',
     exemplo: '`mana { fracao: 0.3 }` → pública `mana { faixa: baixa }`; interna `mana { fracao: 0.3 }`', teste: 'linha 12' },
   { id: 'sequencia', linha: 13, item: 'AR-PART-019', trabalho: 'vários commits seguidos', partida: 'sequência (`sequencia`)',
-    regra: 'Três commits do mesmo herói com no máximo 15 min entre um e outro abrem uma sequência; cada commit a mais a faz crescer; 15 min sem commit a fecham.',
+    regra: 'Três commits do mesmo herói com no máximo 15 min entre um e outro abrem uma sequência; cada commit a mais a faz crescer (lance a cada 30 s, no máximo); 15 min sem commit a fecham.',
     exemplo: 'commits às 10:00, 10:06, 10:12 → `sequencia { n: 3, fase: abre }`; às 10:27 → `{ n: 3, fase: fecha }`', teste: 'linha 13' },
   { id: 'dia', linha: 14, item: 'AR-PART-020', trabalho: 'hora do dia', partida: 'dia e noite no mapa',
     regra: 'É dia das 6h às 18h na hora da empresa (o fuso vai gravado na partida); a reprise usa a hora gravada, nunca a de quem assiste.',
-    exemplo: 'fuso −180, 21:00 UTC → 18:00 da empresa → `noite`', teste: 'linha 14' },
+    exemplo: 'fuso −180, 21:00 UTC → 18:00 da empresa → `noite`; o primeiro lance do relógio diz o estado de partida (`dia { inicio: true }`)', teste: 'linha 14' },
 
   // ---- o que faltava na tabela da direção ----
   { id: 'push', linha: null, item: 'AR-PART-021', trabalho: 'push', partida: 'a onda cruza o rio (`onda_cruza`)',
-    regra: 'Sem push, a onda para na beira do rio do nosso lado; o push do herói faz cruzar todas as ondas dele que esperam naquela rota.',
-    exemplo: '3 commits sem push → 3 ondas esperam; `push` → `onda_cruza { ondas: 3 }`', teste: 'push' },
+    regra: 'Sem push, a onda para na beira do rio do nosso lado; o push do herói libera as ondas dele naquela rota, e o lance sai quando cada uma passa o meio do rio.',
+    exemplo: '3 commits sem push → 3 ondas esperam; `push` → 4 s depois, `onda_cruza { ondas: 3 }` com a causa no push; a onda presa no choque antes do rio só cruza depois do abate', teste: 'push' },
   { id: 'pr', linha: null, item: 'AR-PART-022', trabalho: 'Pull Request', partida: 'as fases do cerco (`cerco`)',
-    regra: 'Pull Request aberto, em revisão e aprovado são as fases do cerco na torre da rota; mesclado entrega as ondas do cerco; fechado sem mesclar as faz recuar, sem dano.',
-    exemplo: '`pr { estado: mesclado }` → `cerco { fase: mesclado, ondas: 4 }`', teste: 'Pull Request' },
+    regra: 'Pull Request aberto, em revisão e aprovado são as fases do cerco; mesclado entrega as ondas do herói dele (as que ainda marcham, quando chegam); fechado sem mesclar as faz recuar, sem dano.',
+    exemplo: '`pr { estado: mesclado }` de v1a2 → `cerco { fase: mesclado, ondas: 4 }` (as 4 de v1a2; as de outro herói ficam no cerco)', teste: 'Pull Request' },
   { id: 'ci', linha: null, item: 'AR-PART-023', trabalho: 'CI', partida: 'tropas do CI',
     regra: 'CI vermelho faz surgir 4 tropas adversárias na rota; CI verde: a torre abate as tropas do CI; CI pendente não vira nada.',
     exemplo: '`ci { fase: fim, ok: false }` → `adversarias_surgem { motivo: ci, forca: 4 }`', teste: 'CI' },
   { id: 'desfeito', linha: null, item: 'AR-PART-024', trabalho: 'commit ou publicação desfeita', partida: 'a onda recua; o mensageiro volta',
-    regra: 'Commit desfeito: a onda dele recua e sai da sequência e da conta; publicação desfeita: o mensageiro volta.',
-    exemplo: '`desfeito { alvo: commit, ref: a1b2 }` → `onda_recua`', teste: 'desfeito' },
+    regra: 'Commit desfeito: a onda dele recua (ou o commit sai da onda que ainda se forma no quartel) e sai da sequência e da conta; publicação desfeita: o mensageiro volta.',
+    exemplo: '`desfeito { alvo: commit, ref: a1b2 }` → `onda_recua`; ainda no quartel → `onda_recua { de: quartel }`', teste: 'desfeito' },
   { id: 'frequentes', linha: null, item: 'AR-PART-025', trabalho: 'ler, buscar, escrever, terminal, web, pensar', partida: 'o herói trabalha (`heroi_trabalha`)',
     regra: 'Ler, buscar, escrever, terminal, web e pensar: o herói trabalha na rota, um lance quando ele volta ao trabalho e no máximo um a cada 5 min; nunca dano, abate ou onda.',
     exemplo: '40 eventos de leitura e escrita em 10 min → 2 `heroi_trabalha`', teste: 'frequentes' },
@@ -234,19 +249,19 @@ export const REGRAS = [
     exemplo: 'teste falhou às 9:00 e segue aberto → `pressao { rota: meio, nivel: 1 }` às 10:00; passa às 10:20 → `adversarias_abatidas { pressao: 0 }`', teste: 'falha que fica aberta' },
   { id: 'tregua', linha: null, item: 'AR-PART-029', trabalho: 'objetivo trocado ou abandonado', partida: 'trégua (`partida_fim`)',
     regra: 'Objetivo trocado ou abandonado: a partida acaba em trégua, sem vencedor; a campanha registra e abre a próxima.',
-    exemplo: '`objetivo { fim: tregua }` → `partida_fim { resultado: tregua }`', teste: 'objetivo trocado' },
+    exemplo: '`objetivo { id, fim: tregua }` → `partida_fim { resultado: tregua }`', teste: 'objetivo trocado' },
   { id: 'pausa', linha: null, item: 'AR-PART-030', trabalho: 'empresa pausada por falta de verba', partida: 'pausa (`pausa`)',
-    regra: 'Empresa pausada (mana zero ou aviso de pausa): os heróis descansam onde estão e pedido não vira habilidade até a verba voltar; o resto segue.',
-    exemplo: '`mana { fracao: 0 }` → `pausa { fase: abre }`; `pedido` → `heroi_trabalha { modo: pedido }`', teste: 'pausa' },
+    regra: 'Empresa pausada (mana zero ou aviso de pausa): os heróis descansam onde estão e pedido não vira habilidade até a verba voltar; a pausa avisada só fecha com o aviso; o resto segue.',
+    exemplo: '`mana { fracao: 0 }` → `pausa { fase: abre }`; `pedido` → `heroi_trabalha { modo: pedido }`; `pausa { fase: abre }` e depois `mana { fracao: 0.8 }` → segue pausada', teste: 'pausa' },
   { id: 'itens', linha: null, item: 'AR-PART-031', trabalho: 'feitos reais', partida: 'itens do herói (`item`)',
-    regra: 'Item é a marca de um feito real, uma vez por partida e por herói; são seis, cada um com o seu feito (tabela de itens), e nada mais dá item.',
+    regra: 'Item é a marca de um feito real, uma vez por partida e por herói; são seis, cada um com o seu feito (tabela de itens); a lanterna só vai a quem ainda está na arena.',
     exemplo: 'primeiro `pr { estado: mesclado }` de v1a2 → `item { item: selo-da-mescla }`', teste: 'itens' },
   { id: 'placar', linha: null, item: 'AR-PART-032', trabalho: 'quem fez quanto', partida: 'nada: o placar é do time',
     regra: 'Sem abate de herói, sem derrota e sem placar por pessoa: o placar é do time (ondas, travessias, entregas, falhas fechadas, torres).',
     exemplo: '`retrato().placar` = `{ ondas, commits, cruzaram (commits), entregues (ondas), recuaram, falhasAbertas, falhasFechadas, torres, publicacoes, guardioes }`', teste: 'sem placar' },
   { id: 'agente', linha: null, item: 'AR-PART-033', trabalho: 'agente de IA', partida: 'herói',
     regra: 'Agente de IA é herói: a classe vem do tipo das tarefas que ele conclui (`tarefa.tipo`); sem histórico, aprendiz.',
-    exemplo: 'agente com 5 tarefas `fix` → Baluarte (`classe { classe: guardiao }`)', teste: 'agentes' },
+    exemplo: 'agente com 5 tarefas `fix` → classe Baluarte (`classe { classe: guardiao }`)', teste: 'agentes' },
   { id: 'fila', linha: null, item: 'AR-PART-034', trabalho: 'vários objetivos', partida: 'uma partida por vez',
     regra: 'Uma partida por arena: objetivo novo com outro em curso espera na fila, em ordem; as torres nunca se misturam.',
     exemplo: '`objetivo { id: o2 }` com o1 em curso → `retrato().objetivo.fila = 1`', teste: 'vários objetivos' },
@@ -266,11 +281,11 @@ export const REGRAS = [
     regra: 'A onda e as tropas adversárias se seguram onde se encontram e ninguém cai sem fato: a adversária cai com a falha fechada; a nossa onda sai do mapa entregue (PR mesclado), recuada (PR fechado, commit desfeito) ou no fim da partida.',
     exemplo: 'teste falha → as adversárias seguram as ondas no rio; teste passa → `adversarias_abatidas` e as ondas seguem ao cerco', teste: 'encontro' },
   { id: 'chegada', linha: null, item: 'AR-PART-046', trabalho: 'a onda que cruzou chega à torre', partida: 'a onda entra no cerco (`onda_chega`)',
-    regra: 'A onda que cruzou entra no cerco da torre deles no compasso de 30 s; o cerco mostra até 5 ondas e as outras o engrossam.',
+    regra: 'A onda que cruzou entra no cerco da torre deles no compasso de 30 s, contado da hora exata em que chega; o cerco mostra até 5 ondas e as outras o engrossam.',
     exemplo: '7 ondas chegam uma a uma → `onda_chega { cerco: 1 }` … `{ cerco: 5 }`, e as duas últimas `{ cerco: 5, engrossa: true }`', teste: 'onda chega' },
-  { id: 'longo', linha: null, item: 'AR-PART-042', trabalho: 'pedido que segue em andamento', partida: 'o herói sustenta a habilidade (`trabalho_longo`)',
-    regra: 'Pedido ainda em andamento depois de 5 min, com o herói trabalhando nele: ele sustenta a habilidade, uma vez por pedido e no máximo uma a cada 5 min.',
-    exemplo: 'pedido às 10:00, leitura às 10:06, turno sem fim → `trabalho_longo { familia: criar, minutos: 6 }`; o fim do turno (`ocioso`) fecha o pedido', teste: 'trabalho longo' },
+  { id: 'longo', linha: null, item: 'AR-PART-042', trabalho: 'pedido que segue em andamento', partida: 'nada (na versão 2, `trabalho_longo`)',
+    regra: 'Não há lance próprio: o pedido em andamento aparece no trabalho do herói (`heroi_trabalha`). Na versão 2 havia o `trabalho_longo`, eco do pedido.',
+    exemplo: 'pedido às 10:00, leitura às 10:06, turno sem fim → nada além do trabalho; na versão 2, `trabalho_longo { familia: criar, minutos: 6 }`', teste: 'trabalho longo' },
   { id: 'densidade', linha: null, item: 'AR-PART-043', trabalho: 'muitos commits de uma vez', partida: 'onda maior, com contagem',
     regra: 'O quartel solta no máximo uma onda a cada 30 s por herói e rota; os commits do intervalo saem juntos na onda seguinte, que leva a contagem.',
     exemplo: '10 commits em 1 min → 3 ondas, com 1, 5 e 4 commits', teste: 'densidade' },
@@ -284,25 +299,40 @@ export const REGRAS = [
     regra: 'Aplauso, marca, gesto e chamado viram efeito e nunca mudam a partida.',
     exemplo: 'a mesma gravação com e sem torcida dá o mesmo retrato', teste: 'torcida' },
   { id: 'repetido', linha: null, item: 'AR-PART-038', trabalho: 'envelope repetido ou forjado', partida: 'nada',
-    regra: 'Envelope com `seq` repetido ou fora de ordem é ignorado; tarefa conta uma vez por id; campos estranhos são aparados; a partida só aceita o que a fonte autenticada entregou.',
-    exemplo: 'o mesmo envelope duas vezes → a segunda não gera lance', teste: 'abuso' },
+    regra: 'Envelope com `seq` repetido ou fora de ordem é ignorado; o mesmo commit (mesmo `ref`) não vira onda de novo; tarefa conta uma vez por id, e sem id não conta; campos estranhos são aparados.',
+    exemplo: 'o mesmo envelope duas vezes → a segunda não gera lance; 44 `tarefa_concluida` sem id → nenhuma conta', teste: 'abuso' },
   { id: 'porta', linha: null, item: 'AR-PART-038', trabalho: 'envelope forjado', partida: 'nada (recusado antes de mudar o estado)',
     regra: 'Quem, projeto e ids são códigos opacos (texto ou número, sem nome interno do JavaScript); o seq é inteiro seguro que não salta mais de um milhão; o em não salta mais de 400 dias; até 200 heróis.',
     exemplo: '`quem: __proto__` → recusado ("quem inválido"); `seq: 1e300` → recusado, e o envelope seguinte entra', teste: 'abuso, ataque' },
+  { id: 'teto', linha: null, item: 'AR-PART-038', trabalho: 'rajada de eventos', partida: 'nada acima do teto',
+    regra: 'No máximo 6 lances por minuto por herói, e 6 dos eventos do time; acima, o evento é recusado (sair, fim de turno, frequentes, commit e objetivo passam).',
+    exemplo: 'cem testes que passam num minuto → até 6 lances do herói; os commits do minuto seguem contando na onda', teste: 'abuso, ataque rajada' },
   { id: 'juntam', linha: null, item: 'AR-PART-043', trabalho: 'várias ondas paradas do mesmo herói', partida: 'uma onda só',
     regra: 'Ondas paradas do mesmo herói no mesmo ponto da rota (na beira do rio, no choque) viram uma só: os commits somam e a onda ganha uma tropa por onda que entra, até 12.',
     exemplo: 'seis commits grandes, um por minuto, sem push → uma onda na beira do rio, com 6 commits e 12 tropas', teste: 'ondas que se juntam' },
   { id: 'teto-falhas', linha: null, item: 'AR-PART-010', trabalho: 'muitas falhas na mesma rota', partida: 'reforço da falha mais antiga',
     regra: 'Uma rota guarda até 8 falhas abertas; a nona reforça a mais antiga da rota (+1 de força) e é abatida junto com ela.',
     exemplo: 'nove pessoas com teste falhando na rota do meio → 8 falhas; o teste da 1ª passa e abate as tropas das duas', teste: 'teto de falhas' },
+  { id: 'apelidos', linha: null, item: 'AR-PART-045', trabalho: 'dois e-mails ou duas estações da mesma pessoa', partida: 'um herói só',
+    regra: 'Dois códigos da mesma pessoa (dois e-mails, duas estações) viram um herói só quando a configuração informa os apelidos (`herois[].apelidos`); sem isso, nada muda.',
+    exemplo: '`herois: [{ quem: a, apelidos: [b] }]` e um commit de b → `onda_sai { heroi: a }`; b nunca vira herói à parte', teste: 'apelidos' },
+  { id: 'etiqueta', linha: null, item: 'AR-PART-045', trabalho: 'etiqueta de versão no git (tag)', partida: 'marco informado (`objetivo`)',
+    regra: 'No git, cada etiqueta de versão vira marco informado (`objetivo`); com o objetivo na configuração, a última antes do fim é a vitória; sem etiqueta, nenhuma torre cai, e o texto diz isso.',
+    exemplo: 'etiquetas v0.1, v0.2, v0.3 sem objetivo → `objetivo { marcos: 4, cumpridos: 1 }`, `{ cumpridos: 2 }`, `{ cumpridos: 3 }` (o último trecho fica de pé); com `objetivo { id }` → marcos 3, e a v0.3 é `{ fim: vitoria }`', teste: 'etiqueta' },
+  { id: 'elenco', linha: null, item: 'AR-PART-007', trabalho: 'quem é cada pessoa ou agente', partida: 'nome, tipo, papel e epíteto do herói',
+    regra: 'O herói da configuração leva nome, tipo (pessoa ou agente), papel e epíteto, que vão ao retrato e às frases; a frase diz o nome, e a classe fica na ficha, nunca no lugar dele.',
+    exemplo: '`herois: [{ quem: a, nome: Ana, tipo: pessoa, papel: a líder }]` → "Ana entra na arena na rota do meio (a líder): classe Baluarte, nível 4"; `retrato().herois[0]` leva nome, tipo, papel e epíteto', teste: 'elenco' },
+  { id: 'time', linha: null, item: 'AR-PART-032', trabalho: 'a empresa', partida: 'o nosso lado',
+    regra: 'O nosso lado leva o nome e a marca da empresa que a configuração der (`time`); a partida só os repassa ao retrato, e nenhum lance os leva.',
+    exemplo: '`time: { nome, marca: /arena/local/… }` → `retrato().time`; sem `time`, nada de marca', teste: 'elenco' },
   { id: 'versao', linha: null, item: 'AR-PLAT-022', trabalho: 'regra que muda', partida: 'gravação antiga',
-    regra: 'Toda gravação leva a versão das regras e toca sempre com os números daquela versão.',
-    exemplo: 'gravação da versão 1 toca igual depois que a versão 2 existir', teste: 'versão' },
+    regra: 'Toda gravação leva a versão das regras e toca sempre com os números dela; a padrão é a 3, e as gravações da 1 e da 2 tocam como foram feitas.',
+    exemplo: 'gravação da versão 2 de antes da rodada 5 → os mesmos lances, byte a byte; `novaPartida({})` → versão 3; `versao: 4` pede o minuto do time', teste: 'versão' },
 ];
 
 /**
- * A versão 3 (rodada 3, o voto do júri): o que muda quando ela é pedida (`novaPartida({ versao: 3 })`). A padrão
- * segue a 2 até a direção virar; a porta do envelope (linha `porta`) vale nas duas.
+ * A versão 3 (rodada 3, o voto do júri), a padrão desde a rodada 5: o que ela mudou em relação à 2. A tabela da
+ * direção e a do que faltava, acima, já dizem a regra da 3; esta tabela diz o que mudou e onde está o teste.
  */
 export const VERSAO3 = [
   { id: 'marco-informado', item: 'AR-PART-014', regra: 'Marco e vitória são fato informado: só o evento `objetivo` (com o id do objetivo) derruba torre; o Núcleo cai só com `objetivo { fim: vitoria }`; a tarefa racha e nunca derruba nem vence; tarefa sem id não conta.', teste: 'marco informado' },
@@ -320,8 +350,18 @@ export const VERSAO3 = [
 ];
 
 /**
- * O que a versão 2 (a padrão) ainda deixa aberto, e onde a versão 3 fecha. A tabela pública diz isso com todas
- * as letras: enquanto a direção não virar a padrão, estes caminhos seguem abertos em quem toca a versão 2.
+ * A versão 4 (rodada 5, o ruído do minuto): a 3 inteira, mais o minuto do time. Pedida por configuração
+ * (`novaPartida({ versao: 4 })`); é versão nova porque muda o que uma gravação da 3 dá.
+ */
+export const VERSAO4 = [
+  { id: 'minuto-do-time', item: 'AR-PART-043', regra: 'No máximo 6 lances por minuto no time: trabalhar fora da cova, descansar, a troca de classe e a sequência que fecha saem no fim do minuto, juntados por tipo (`n`), no espaço que sobra.', teste: 'minuto do time' },
+  { id: 'presenca-que-volta', item: 'AR-PART-026', regra: 'A presença que o próprio minuto desmente não sai: quem descansa e volta no mesmo minuto não tem lance de descanso, e quem vai à cova do Guardião não "trabalha na rota" no mesmo minuto.', teste: 'minuto do time' },
+  { id: 'itens-juntos', item: 'AR-PART-031', regra: 'O mesmo item ganho por vários heróis no mesmo instante sai num lance só, com `n` e a lista dos heróis.', teste: 'minuto do time' },
+];
+
+/**
+ * Histórico: o que a versão 2 (a padrão até a rodada 5) deixava aberto, e onde a versão 3 fechou. Segue valendo
+ * para quem toca uma gravação da 2, que toca como foi feita.
  */
 export const ABERTO_NA_V2 = [
   ['Tarefa sem `id`, repetida, conta: 44 envios iguais vencem a partida', 'tarefa sem id não conta; marco e vitória só pelo `objetivo` informado', 'ref-uma-vez, marco-informado'],
@@ -336,12 +376,13 @@ export const ABERTO_NA_V2 = [
   ['A lanterna vai para quem saiu da arena; a mana fecha a pausa de feriado; o commit desfeito no quartel segue marchando', 'consertados na versão 3', 'resto-v3'],
 ];
 
-/** O que NÃO vira lance, e por quê. Tudo o que entra e não está aqui gera pelo menos um lance. */
+/** O que NÃO vira lance, e por quê (na versão padrão). Tudo o que entra e não está aqui gera pelo menos um lance. */
 export const NAO_VIRA = [
   ['`commit` com a onda do herói ainda se formando no quartel (menos de 30 s da anterior)', 'ele sai na onda seguinte, que leva a contagem de commits'],
+  ['`commit` com um `ref` já visto', 'o mesmo commit reenviado não vira onda de novo'],
   ['`ocioso` sem invocações', 'o fim do turno não é descanso: o herói descansa depois de 3 min sem evento'],
   ['`push` sem onda esperando', 'nada a cruzar; o push já está contado nas ondas que cruzaram'],
-  ['`push` com onda esperando, na versão 3', 'o lance `onda_cruza` sai depois, quando a onda passa o meio do rio, com a causa no push'],
+  ['`push` com onda esperando', 'o lance `onda_cruza` sai depois, quando a onda passa o meio do rio, com a causa no push'],
   ['`ci` pendente', 'ainda não é fato: só o fim do CI conta'],
   ['`ci` verde sem tropas de CI na rota', 'nada a abater'],
   ['eventos frequentes a menos de 5 min do último lance de trabalho do herói', 'densidade: o herói já está trabalhando ali (o modo novo vai para o retrato)'],
@@ -349,15 +390,18 @@ export const NAO_VIRA = [
   ['`ativo` com o herói trabalhando no mesmo modo', 'sinal de presença; só renova a contagem do descanso'],
   ['`nivel` igual ou menor que o atual', 'o nível só sobe'],
   ['`mana` sem mudar a faixa (pública) ou 5 pontos (interna)', 'a barra não pisca à toa'],
-  ['`tarefa_concluida` com um id já contado', 'cada tarefa conta uma vez'],
+  ['`tarefa_concluida` com um id já contado, ou sem id', 'cada tarefa conta uma vez; sem id não há como saber se é repetida'],
   ['`reuniao` com o herói já na praça', 'ele já está lá'],
-  ['`objetivo` sem mudança, ou de outro objetivo (vai para a fila)', 'nada mudou nesta partida'],
+  ['`objetivo` sem id, sem mudança, ou de outro objetivo (vai para a fila)', 'nada mudou nesta partida'],
+  ['`objetivo` com marco e nenhuma onda nossa em cerco nenhum', 'a queda espera a primeira onda chegar ao cerco; o lance sai nessa hora, com a causa no objetivo'],
   ['`objetivo` que derruba torres enquanto as de um marco anterior ainda caem', 'a queda espera a vez: o lance sai na hora dela, com a causa no objetivo'],
-  ['`objetivo` depois que o último marco já foi cumprido', 'a vitória já está a caminho: as torres e o Núcleo caem na contagem'],
+  ['`objetivo` depois que a vitória foi informada', 'a vitória já está a caminho: as torres e o Núcleo caem na contagem'],
   ['envelope com `seq` repetido ou menor', 'repetição ou ataque'],
+  ['evento acima de 6 lances no minuto do mesmo herói (ou dos eventos do time)', 'o teto contra rajada; sair, fim de turno, frequentes, commit e objetivo passam'],
   ['qualquer evento depois do fim da partida', 'a campanha abre a próxima'],
   ['tipo de evento desconhecido', 'sem tradução boa, não vira nada (e nunca quebra)'],
   ['texto do pedido, arquivos, saídas de comando, nomes de projeto', 'nunca entram na partida'],
+  ['na versão 4: presença num minuto que já tem 6 lances, ou desfeita no mesmo minuto', 'o retrato mostra o herói; os lances de jogo nunca são cortados'],
 ];
 
 import { ARQUETIPOS } from '../../arquetipos.js';
@@ -369,31 +413,35 @@ export function documento() {
   const L = [];
   L.push('<!-- gerado por public/arena/partida/regras.js (node scripts/simular-partida.mjs --documento); não edite à mão -->');
   L.push('# A partida: as regras que transformam o trabalho em jogo', '');
-  L.push(`Versão das regras: **${VERSAO_REGRAS}**. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.`, '');
+  L.push(`Versão das regras: **${VERSAO_REGRAS}**, a padrão desde 01/12/2026. Toda gravação leva a versão com que foi feita e toca com ela: as gravações da versão 1 e da 2 seguem tocando como foram feitas, byte a byte. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.`, '');
   L.push('## A tabela da direção, linha a linha', '');
   L.push('| Linha | No trabalho | Na partida | A regra | Exemplo | Item |', '|---|---|---|---|---|---|');
   for (const r of REGRAS.filter((x) => x.linha)) L.push(`| ${r.linha} | ${esc(r.trabalho)} | ${esc(r.partida)} | ${esc(r.regra)} | ${esc(r.exemplo)} | ${r.item} |`);
   L.push('', '## O que faltava na tabela', '');
   L.push('| No trabalho | Na partida | A regra | Exemplo | Item |', '|---|---|---|---|---|');
   for (const r of REGRAS.filter((x) => !x.linha)) L.push(`| ${esc(r.trabalho)} | ${esc(r.partida)} | ${esc(r.regra)} | ${esc(r.exemplo)} | ${r.item} |`);
-  L.push('', '## A versão 3 das regras (pedida por configuração; a padrão segue a 2)', '');
+  L.push('', `## A versão ${VERSAO_NOVA}: o minuto do time (pedida por configuração)`, '');
+  L.push('É a versão 3 inteira, mais o teto de 6 lances por minuto no time. Entrou como versão nova, e não dentro da 3, porque muda o que uma gravação da 3 dá (a partida de demonstração pede a 3 e dá os mesmos lances, nos mesmos instantes). Virar a padrão é uma linha: `VERSAO_REGRAS` em `public/arena/partida/regras.js`.', '');
+  L.push('| O que muda | A regra na versão 4 | Item |', '|---|---|---|');
+  for (const r of VERSAO4) L.push(`| ${r.id} | ${esc(r.regra)} | ${r.item} |`);
+  L.push('', '## O que a versão 3 mudou em relação à 2', '');
   L.push('| O que muda | A regra na versão 3 | Item |', '|---|---|---|');
   for (const r of VERSAO3) L.push(`| ${r.id} | ${esc(r.regra)} | ${r.item} |`);
-  L.push('', '## O que a versão 2 (a padrão) ainda deixa aberto', '');
-  L.push('A versão 3 só vale quando a configuração a pede. Enquanto a direção não virar a padrão, quem toca a versão 2 fica com estes caminhos abertos. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.', '');
+  L.push('', '## Histórico: o que a versão 2 deixava aberto', '');
+  L.push('A versão 2 foi a padrão até 01/12/2026; a 3 fechou estes caminhos. Quem toca uma gravação da versão 2 toca com eles, como ela foi feita. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.', '');
   L.push('| Aberto na versão 2 | Como a versão 3 fecha | Linha da versão 3 |', '|---|---|---|');
   for (const [a, f, id] of ABERTO_NA_V2) L.push(`| ${esc(a)} | ${esc(f)} | ${id} |`);
-  L.push('', 'Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Só na versão 3: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`.');
+  L.push('', 'Envelopes recusados em todas as versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Da versão 3 em diante: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`. Na versão 4: `presença: sai no fim do minuto`.');
   L.push('', '## As sete tropas e as famílias de habilidade', '');
   L.push('| Tipo do commit | Tropa |', '|---|---|');
   for (const [k, v] of Object.entries(TROPAS)) L.push(`| \`${k}\` | ${v} |`);
   L.push('', '| Intenção do pedido | Família |', '|---|---|');
   for (const [k, v] of Object.entries(FAMILIAS)) L.push(`| \`${k}\` | ${v} |`);
-  L.push('', '## As classes: o lance leva o id, quem assiste lê o título', '');
+  L.push('', '## As classes: o lance leva o id, a ficha do herói mostra o título', '');
   L.push('| Tipo de commit que mais pesa | `id` no lance | Título |', '|---|---|---|');
   for (const [k, a] of Object.entries(ARQUETIPOS)) L.push(`| \`${k}\` | \`${a.id}\` | ${a.titulo} |`);
   L.push('| (menos de 3 commits) | `aprendiz` | Aprendiz |');
-  L.push('', '"Guardião" é só o do rio (linha 10); a classe de quem mais conserta é o Baluarte.');
+  L.push('', '"Guardião" é só o do rio (linha 10); a classe de quem mais conserta é o Baluarte. A classe é um atributo do herói, na ficha: a frase diz o nome de quem joga, nunca a classe no lugar dele.');
   L.push('', '## Os itens (marcas de feitos reais)', '');
   L.push('| Item | O feito |', '|---|---|');
   for (const [k, v] of Object.entries(ITENS)) L.push(`| \`${k}\` | ${v} |`);
@@ -401,7 +449,7 @@ export function documento() {
   L.push('| Evento | Por quê |', '|---|---|');
   for (const [e, p] of NAO_VIRA) L.push(`| ${esc(e)} | ${esc(p)} |`);
   L.push('', '## Os lances', '');
-  L.push('Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (' + LANCES_DE_TEMPO.map((t) => `\`${t}\``).join(', ') + ') levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`.', '');
+  L.push('Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (' + LANCES_DE_TEMPO.map((t) => `\`${t}\``).join(', ') + ') levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`. Na versão 4, o lance que junta vários heróis leva `heroi` (o primeiro), `herois` (todos), `n` e `causas`.', '');
   L.push(LANCES.map((t) => `\`${t}\``).join(', ') + '.');
   return L.join('\n') + '\n';
 }

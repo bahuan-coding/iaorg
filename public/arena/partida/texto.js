@@ -1,6 +1,8 @@
 // A partida em texto: a frase descritiva de cada lance, para a simulação, os testes e quem lê uma gravação. Pura.
-// A voz do narrador é da equipe de história; isto é só o texto de conferência. A classe aparece pelo título
-// (public/arquetipos.js: "Baluarte" para `guardiao`), nunca pelo id, para não colidir com o Guardião do rio.
+// A voz do narrador é da equipe de história; isto é só o texto de conferência. O herói é chamado pelo nome (o dono do
+// produto, 01/12/2026: o nome vem sempre primeiro, e a classe nunca fica no lugar dele). A classe é um atributo, que a
+// ficha do herói mostra, e aparece pelo título (public/arquetipos.js: "Baluarte" para `guardiao`), nunca pelo id,
+// para não colidir com o Guardião do rio.
 import { ARQUETIPOS, APRENDIZ } from '../../arquetipos.js';
 import { TROPAS, FAMILIAS } from './regras.js';
 
@@ -23,15 +25,21 @@ const texto = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /**
  * Como quem assiste chama o herói. `opcoes` = { nome, heroiTitulo }, cada um um mapa { código: texto } ou uma
- * função (código) → texto. Com o nome: "Ana" (e "Ana (Baluarte)" quando o título também vem); só com o título:
+ * função (código) → texto. Com o nome: só o nome, sempre ("Ana", nunca "Ana (Baluarte)"); sem nome e com o título:
  * "Baluarte"; sem nenhum dos dois: o código, como antes. Com nome ou título, o código nunca aparece.
- * `comTitulo: false` deixa só o nome (o lance que já diz a classe).
+ * `comTitulo` fica na assinatura por compatibilidade: com o nome, ele não muda nada.
  */
 export function nomeDoHeroi(id, opcoes, comTitulo = true) {
+  void comTitulo;
   if (id == null) return '';
   const nome = texto(busca(opcoes?.nome, id)), titulo = texto(busca(opcoes?.heroiTitulo, id));
-  if (nome) return comTitulo && titulo ? `${nome} (${titulo})` : nome;
-  return titulo || String(id);
+  return nome || titulo || String(id);
+}
+
+/** Vários heróis numa frase: "Ana, Davi e Eva" (o lance que junta heróis, na versão 4). */
+export function nomesDosHerois(ids, opcoes) {
+  const n = (Array.isArray(ids) ? ids : []).map((id) => nomeDoHeroi(id, opcoes));
+  return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} e ${n.at(-1)}`;
 }
 
 /**
@@ -39,30 +47,48 @@ export function nomeDoHeroi(id, opcoes, comTitulo = true) {
  * lido do retrato (um retrato ou uma função que devolve o retrato de agora; a classe muda na partida).
  */
 export function nomesDaGravacao(g, retratoAgora) {
-  const nome = {};
-  for (const h of Array.isArray(g?.config?.herois) ? g.config.herois : []) if (h && h.quem != null && texto(h.nome)) nome[String(h.quem)] = texto(h.nome);
+  // o elenco real (rodada 5): o nome, o papel e o epíteto de `config.herois[]`, quando vêm
+  const nome = {}, papel = {}, epiteto = {};
+  for (const h of Array.isArray(g?.config?.herois) ? g.config.herois : []) {
+    if (!h || h.quem == null) continue;
+    if (texto(h.nome)) nome[String(h.quem)] = texto(h.nome);
+    if (texto(h.papel)) papel[String(h.quem)] = texto(h.papel);
+    if (texto(h.epiteto)) epiteto[String(h.quem)] = texto(h.epiteto);
+  }
   const heroiTitulo = (id) => {
     const r = typeof retratoAgora === 'function' ? retratoAgora() : retratoAgora;
     const h = r && Array.isArray(r.herois) ? r.herois.find((x) => x.id === id) : null;
     return h ? tituloDaClasse(h.classe) : null;
   };
-  return { nome, heroiTitulo };
+  return { nome, heroiTitulo, papel, epiteto };
 }
 
-/** A frase de um lance. `opcoes` (opcional) dá o nome de exibição e o título da classe de cada herói. */
+/**
+ * A frase de um lance. `opcoes` (opcional) dá o nome de exibição de cada herói e, do elenco real, o papel e o
+ * epíteto (`nomesDaGravacao`); sem nome, o título da classe ou o código. A frase chama o herói pelo nome; a classe
+ * só aparece quando o lance é sobre ela (a entrada e a troca de classe), como atributo, nunca no lugar do nome.
+ */
 export function frase(l, opcoes) {
-  const q = (comTitulo = true) => nomeDoHeroi(l.heroi, opcoes, comTitulo);
+  const q = () => nomeDoHeroi(l.heroi, opcoes);
   const h = l.heroi ? ` [${q()}]` : '';
+  // o lance que junta vários heróis (versão 4): "Ana, Davi e Eva", ou o nome do único
+  const varios = Array.isArray(l.herois) && l.herois.length > 1;
+  const todos = () => (varios ? nomesDosHerois(l.herois, opcoes) : q());
+  const v = (um, muitos) => (varios ? muitos : um);
   switch (l.tipo) {
-    case 'heroi_entra': return `${q(false)} entra na arena: ${tituloDaClasse(l.classe)}, nível ${l.nivel}${l.agente ? ', agente de IA' : ''}, na ${ROTA[l.rota]}`;
+    case 'heroi_entra': {
+      const ep = texto(busca(opcoes?.epiteto, l.heroi)), papel = texto(busca(opcoes?.papel, l.heroi));
+      return `${q()}${ep ? `, ${ep},` : ''} entra na arena na ${ROTA[l.rota]}${papel ? ` (${papel})` : ''}: classe ${tituloDaClasse(l.classe)}, nível ${l.nivel}${l.agente ? ', agente de IA' : ''}`;
+    }
     case 'heroi_sai': return `${q()} volta à fonte e sai da arena`;
-    case 'heroi_descansa': return `${q()} ${(ONDE[l.onde] || ONDE.fonte)(l)}`;
-    case 'heroi_trabalha': return l.modo === 'guardiao' ? `${q()} sai da ${ROTA[l.rota]} e vai à cova do Guardião, ${l.cova === 'eles' ? 'do lado deles' : 'do nosso lado'}` : `${q()} trabalha na ${ROTA[l.rota]} (${l.modo})`;
+    case 'heroi_descansa': return varios ? `${todos()} descansam onde estão` : `${q()} ${(ONDE[l.onde] || ONDE.fonte)(l)}`;
+    case 'heroi_trabalha': return l.modo === 'guardiao' ? `${q()} sai da ${ROTA[l.rota]} e vai à cova do Guardião, ${l.cova === 'eles' ? 'do lado deles' : 'do nosso lado'}`
+      : varios ? `${todos()} trabalham nas suas rotas` : `${q()} trabalha na ${ROTA[l.rota]} (${l.modo})`;
     case 'trabalho_longo': return `${q()} sustenta a ${FAMILIAS[l.familia]} na ${ROTA[l.rota]}: o pedido segue em andamento há ${l.minutos} min`;
     case 'reuniao': return `${q()} vai à praça da base (reunião)`;
-    case 'classe': return `${q(false)} agora é ${tituloDaClasse(l.classe)}`;
+    case 'classe': return `${q()} passa à classe ${tituloDaClasse(l.classe)}`;
     case 'nivel': return `${q()} sobe ao nível ${l.nivel}`;
-    case 'item': return `${q()} ganha o item ${l.item}`;
+    case 'item': return `${todos()} ${v('ganha', 'ganham')} o item ${l.item}`;
     case 'onda_sai': return `${TROPAS[l.tropa]} (${TAM[l.tamanho]}, ${l.n} tropas${l.commits > 1 ? `, ${l.commits} commits` : ''}) sai do quartel da ${ROTA[l.rota]}${h}`;
     case 'onda_cruza': if (l.onda != null) return `${l.ondas > 1 ? `${l.ondas} ondas cruzam` : 'a onda cruza'} o rio na ${ROTA[l.rota]} (${l.commits} commit(s), liberada pelo push${l.deduzido ? ' deduzido pela fonte' : ''})${h}`;
       return `push${l.deduzido ? ' (deduzido pela fonte)' : ''}: ${l.ondas} onda(s) (${l.commits} commit(s)) cruzam o rio na ${ROTA[l.rota]}${h}`;

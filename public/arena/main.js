@@ -5,7 +5,9 @@
 // Parâmetros: ?modo=pesado (sombra fina a cada quadro, brilho, mais mata e partículas), ?hora=0..24
 // (força a hora; sem ele, segue a hora da partida), ?cam=x,z,zoom (zoom 1 = mapa inteiro), ?foto=1 (esconde as
 // dicas), ?info=1 (contadores).
-// A partida (INTERFACES.md, seções 4 e 5): padrão, a partida de demonstração (partidaDeDemonstracao); ?fonte=dia, o dia comprimido; ou
+// A partida (INTERFACES.md, seções 4 e 5): padrão, a partida de demonstração (partidaDeDemonstracao); ?fonte=dia, o dia comprimido;
+// ?fonte=nossa, a nossa partida real, da pasta local (public/arena/local/nossa-partida/: fora do git e servida só
+// nesta máquina; sem os arquivos, a página toca a demonstração); ou
 // ?fonte=demo (o simulador antigo, de reserva); ?t=segundos (pula para esse instante da tela); ?vel=N (segundos
 // da partida por segundo de tela; padrão 144, a escala do dia comprimido, com os trechos parados acelerados; com
 // ?vel= a velocidade é fixa); ?semente=N (a mesma semente dá a mesma partida); ?manual=1 (o tempo só anda com
@@ -29,7 +31,7 @@ import * as planta from './planta.js';
 const q = new URLSearchParams(location.search);
 const pesado = q.get('modo') === 'pesado';
 const foto = q.has('foto');
-const fonte = q.get('fonte') === 'demo' ? 'demo' : 'simulada';
+const fonte = q.get('fonte') === 'demo' ? 'demo' : q.get('fonte') === 'nossa' ? 'nossa' : 'simulada';
 const manual = q.get('manual') === '1';
 const reduzido = q.get('movimento') === 'reduzido' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const arena = (window.__arena = { pronto: false, erro: null, info: {}, pesado, qualidade: pesado ? 'pesado' : 'leve', fonte, reduzido, planta });
@@ -114,17 +116,49 @@ function palcoPasso(dt) {
 // Lances de "calma" não seguram o ritmo: num trecho sem lance de jogo a tela acelera (até 8 vezes), para a partida
 // inteira caber em poucos minutos sem pular nada; perto de um lance de jogo volta à velocidade normal.
 const CALMOS = new Set(['heroi_trabalha', 'trabalho_longo', 'heroi_descansa', 'mana', 'dia', 'noite', 'habilidade', 'pausa', 'nivel', 'item', 'classe']);
+
+// ---------- a nossa partida (?fonte=nossa): a gravação real e o elenco real, da pasta local ----------
+// A pasta public/arena/local/ é ignorada pelo git e servida só nesta máquina (os repositórios são públicos): nada
+// do que está nela vai para o código. Daqui saem só caminhos e nomes de campo. O elenco (elenco-real.json) casa com
+// os heróis da gravação pelo nome; nome, tipo, papel e epíteto vão para a configuração da partida (o retrato e as
+// frases os levam), e o resto (aparência, perfil, foto) fica em `arena.nossa`, para o elenco desenhar e a ficha
+// mostrar. A linha do tempo, quando existe, diz que equipes cada invocação chamou (a cor da frente de cada uma).
+const LOCAL = '/arena/local/nossa-partida/';
+const ESCALA_NOSSA = 60; // 25 h de trabalho em ~10 min de tela (os trechos parados acelerados, como no dia comprimido)
+async function lerNossa(formato) {
+  const ler = (f) => fetch(LOCAL + f, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [g, e] = await Promise.all([ler('gravacao.json'), ler('elenco-real.json')]);
+  if (!g || g.formato !== formato || !Array.isArray(g.envelopes) || !g.envelopes.length || !g.config || !e || !Array.isArray(e.herois)) return null;
+  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const achar = (h) => e.herois.find((x) => norm(x.nome) === norm(h.nome) || norm(x.id) === norm(h.quem) || (x.apelidos || []).some((a) => norm(a) === norm(h.nome) || norm(a) === norm(h.quem)));
+  const elenco = { base: LOCAL, time: e.time && typeof e.time === 'object' ? e.time : null, herois: {}, equipesPorSeq: {} };
+  const herois = (Array.isArray(g.config.herois) ? g.config.herois : []).map((h) => {
+    const r = achar(h); if (!r) return h;
+    elenco.herois[h.quem] = { ...r, quem: h.quem };
+    const tipo = r.tipo === 'agente' || r.tipo === 'pessoa' ? r.tipo : null;
+    return { ...h, nome: r.nome || h.nome, ...(tipo ? { tipo, agente: tipo === 'agente' } : {}), ...(r.papel ? { papel: r.papel } : {}), ...(r.epiteto ? { epiteto: r.epiteto } : {}) };
+  });
+  const grav = { ...g, config: { ...g.config, herois, ...(elenco.time ? { time: { nome: elenco.time.nome, marca: elenco.time.marca } } : {}) } };
+  // as equipes de cada invocação (opcional): { seq do evento: { equipe: quantas } }
+  const lt = await ler('linha-do-tempo.json');
+  for (const f of Array.isArray(lt?.fatos) ? lt.fatos : []) if (f && f.tipo === 'invocacao' && f.seq != null && f.equipes && typeof f.equipes === 'object') elenco.equipesPorSeq[f.seq] = f.equipes;
+  return { grav, elenco };
+}
+
 async function criarPartida() {
   const P = await import('./partida/index.js');
   const F = await import('./partida/fonte-simulada.js');
   const T = await import('./partida/texto.js');
+  const nossa = fonte === 'nossa' ? await lerNossa(P.FORMATO || 'iaorg-arena-gravacao') : null;
+  arena.nossa = nossa ? nossa.elenco : null;
+  if (fonte === 'nossa' && !nossa) arena.fonte = 'simulada'; // sem a pasta local: a demonstração, como antes
   // A partida que a página toca: a de demonstração da equipe da partida (várias ondas por rota, o Guardião, o
   // mensageiro e o Núcleo caindo de dia), quando existe; ?fonte=dia toca o dia comprimido (a da rodada 1).
-  const demo = q.get('fonte') !== 'dia' && q.get('perfil') !== 'dia' && typeof F.partidaDeDemonstracao === 'function';
-  const velBase = +q.get('vel') || (demo ? F.ESCALA_DEMONSTRACAO || 1 : F.ESCALA_DIA_COMPRIMIDO);
+  const demo = !nossa && q.get('fonte') !== 'dia' && q.get('perfil') !== 'dia' && typeof F.partidaDeDemonstracao === 'function';
+  const velBase = +q.get('vel') || (nossa ? ESCALA_NOSSA : demo ? F.ESCALA_DEMONSTRACAO || 1 : F.ESCALA_DIA_COMPRIMIDO);
   const fixa = q.has('vel');
   const montar = (semente) => {
-    const grav = demo ? F.partidaDeDemonstracao() : F.diaComprimido({ semente });
+    const grav = nossa ? nossa.grav : demo ? F.partidaDeDemonstracao() : F.diaComprimido({ semente });
     const env = grav.envelopes;
     const t0 = env[0].em - 3000;
     const { lances } = P.tocar(grav, env.at(-1).em + 6 * 3600_000);
@@ -142,7 +176,7 @@ async function criarPartida() {
       m += 0.1 * velBase * 1000 * k; tab.push(m);
     }
     const nomes = Object.fromEntries((grav.config.herois || []).filter((h) => h.nome).map((h) => [h.quem, h.nome]));
-    return { semente, grav, env, t0, fimM, tab, nomes, lances, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: true }), fimTela: null, total: lances.length };
+    return { semente, grav, env, t0, fimM, tab, nomes, lances, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: nossa ? !!(grav.simulacao || grav.config.simulacao) : true }), fimTela: null, total: lances.length };
   };
   const emTela = (D, t) => {
     const f = t / 0.1, i = Math.floor(f);
@@ -176,6 +210,11 @@ async function criarPartida() {
     /** O segundo de tela em que o n-ésimo lance do tipo acontece (para as fotos e o vídeo irem ao instante certo). */
     quando(tipo, n = 0) { const l = D.lances.filter((x) => x.tipo === tipo)[n]; if (!l) return null; const i = D.tab.findIndex((m) => m >= l.em); return i < 0 ? null : +(i * 0.1).toFixed(1); },
     get demo() { return demo; },
+    get nossa() { return !!nossa; },
+    /** Todos os lances da partida que está tocando (a ficha conta o que cada herói fez até agora). */
+    get lances() { return D.lances; },
+    /** O segundo de tela de um instante da partida (ms). */
+    telaDe(em) { const i = D.tab.findIndex((m) => m >= em); return i < 0 ? null : +(i * 0.1).toFixed(1); },
     get fim() { return D.partida.fim; },
     get t0() { return D.t0; },
     /** Pula para o instante t (segundos de tela) sem tocar os lances: o elenco monta a cena pelo retrato. */
@@ -186,11 +225,13 @@ async function criarPartida() {
       const ate = emTela(D, tTela);
       aceleracao = dt > 0 ? (ate - antes) / 1000 / dt / velBase : 1;
       andar(ate, false);
-      // a partida acabou e a última queda já passou: a partida seguinte começa
-      if (D.partida.fim && !palco.fila.length) { if (D.fimTela == null) D.fimTela = tTela; if (tTela - D.fimTela > 14) return 'reinicio'; }
+      // a partida acabou e a última queda já passou: a partida seguinte começa. A nossa partida (real) não tem
+      // fim de jogo: acaba no último fato gravado, e 14 s depois toca de novo, do começo.
+      const acabou = D.partida.fim || (nossa && D.i >= D.env.length && ate >= D.fimM);
+      if (acabou && !palco.fila.length) { if (D.fimTela == null) D.fimTela = tTela; if (tTela - D.fimTela > 14) return 'reinicio'; }
       return null;
     },
-    reiniciar() { D = montar(D.semente + 1); tTela = 0; recentes.length = 0; andar(D.t0, true); },
+    reiniciar() { D = montar(nossa ? D.semente : D.semente + 1); tTela = 0; recentes.length = 0; andar(D.t0, true); },
   };
 }
 
@@ -229,6 +270,9 @@ async function montar() {
     unidades = await criarUnidades({ cena, altura: terreno.altura, sim, construcoes, pesado, camera: camera.cam });
   } else {
     partida = await criarPartida();
+    // a marca na tela diz de onde vem a partida: SIMULAÇÃO ou, na nossa partida, DADOS REAIS
+    const marcaSim = document.getElementById('marcaSim');
+    if (marcaSim && partida.nossa) { marcaSim.textContent = 'DADOS REAIS'; marcaSim.classList.add('reais'); marcaSim.setAttribute('aria-label', 'Partida com dados reais'); }
     partida.pular(+q.get('t') || 0);
     palco.estado.tempo = 0;
     for (const t of palco.estado.torres) if (t.caida) t.caidaT = -999;
@@ -332,6 +376,9 @@ async function montar() {
   arena.alturaEm = (x, z) => terreno.altura(x, z);
   arena.palco = () => palco;
   arena.quando = (tipo, n) => partida?.quando(tipo, n) ?? null;
+  /** Todos os lances da partida que está tocando, e o segundo de tela de um instante dela (ms). */
+  arena.lances = () => partida?.lances || [];
+  arena.telaDe = (em) => partida?.telaDe(em) ?? null;
 
   function passoDoTempo(dtReal) {
     const dt = dtReal * (tTelaVisual < lentoAte ? lento : 1);

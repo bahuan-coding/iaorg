@@ -1,64 +1,79 @@
 <!-- gerado por public/arena/partida/regras.js (node scripts/simular-partida.mjs --documento); não edite à mão -->
 # A partida: as regras que transformam o trabalho em jogo
 
-Versão das regras: **2**. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.
+Versão das regras: **3**, a padrão desde 01/12/2026. Toda gravação leva a versão com que foi feita e toca com ela: as gravações da versão 1 e da 2 seguem tocando como foram feitas, byte a byte. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.
 
 ## A tabela da direção, linha a linha
 
 | Linha | No trabalho | Na partida | A regra | Exemplo | Item |
 |---|---|---|---|---|---|
-| 1 | pessoa ou agente | herói (`heroi_entra`) | Cada `quem` novo vira um herói, uma vez só; a classe sai do tipo de commit que mais pesa no histórico (aprendiz abaixo de 3 commits) e o nível é o de carreira. | `sessao_inicio` de v1a2 → `heroi_entra { heroi: v1a2, classe: guardiao, nivel: 4 }`: entra um Baluarte de nível 4 | AR-PART-007 |
+| 1 | pessoa ou agente | herói (`heroi_entra`) | Cada `quem` novo vira um herói, uma vez só; a classe sai do tipo de commit que mais pesa no histórico (aprendiz abaixo de 3 commits) e o nível é o de carreira. | `sessao_inicio` de v1a2 → `heroi_entra { heroi: v1a2, classe: guardiao, nivel: 4 }`: entra um herói de classe Baluarte, nível 4 | AR-PART-007 |
 | 2 | frente de trabalho ou projeto | rota | O 1º projeto que aparece fica com a rota do meio, o 2º com a de cima, o 3º com a de baixo; do 4º em diante, a rota com menos projetos (empate: meio, cima, baixo); a rota do projeto não muda na partida, e sem projeto é a do meio. | projetos p1, p2, p3, p4 → meio, cima, baixo, meio | AR-PART-008 |
 | 3 | commit | onda (`onda_sai`) | Commit: uma onda sai do quartel da rota do projeto e marcha; a tropa é o tipo do commit (sete) e o tamanho é o do commit (p 3, m 5, g 7 tropas). | `commit { tipo: fix, tamanho: m }` → `onda_sai { rota: meio, tropa: fix, tamanho: m, n: 5 }`: onda de correção | AR-PART-009 |
 | 4 | teste que falha, tarefa travada | tropas adversárias (`adversarias_surgem`) | Teste que falha ou tarefa travada: tropas adversárias saem do quartel deles e descem a rota (3 tropas); falhar de novo reforça a mesma falha (+1, até 6). | `teste { ok: false }` → `adversarias_surgem { rota: meio, motivo: teste, forca: 3 }` | AR-PART-010 |
 | 5 | teste que passa, correção | o herói e a torre abatem (`adversarias_abatidas`) | Teste que passa ou commit `fix` abate as tropas das falhas de teste do mesmo herói na rota; a tarefa destravada abate as da trava; o CI verde, as do CI (pela torre); cada falha leva só as suas tropas. | `teste { ok: true }` → `adversarias_abatidas { rota: meio, por: heroi, n: 3 }` | AR-PART-011 |
 | 6 | pedido ao Claude | habilidade; pedido épico é a suprema | Pedido ao Claude: habilidade do herói, da família da intenção do pedido; escala épica é a suprema; sem assinatura, habilidade simples. | `pedido { assinatura: { intencao: consertar, escala: epica } }` → `suprema { familia: consertar }` | AR-PART-012 |
 | 7 | subagentes | invocações (`invocacao`) | Subagentes: o herói invoca `paralelo` aliados (1 a 12); eles se desfazem quando o turno acaba (`ocioso`) ou a estação desliga. | `agente { paralelo: 4 }` → `invocacao { n: 4 }`; `ocioso` → `invocacao { n: 0 }` | AR-PART-013 |
-| 8 | tarefa concluída | a torre racha (`torre_dano`) | Tarefa concluída racha a torre deles mais de fora na rota da tarefa; rachar nunca derruba. | plano de 44 tarefas: cada uma tira 0,9 × 11 ÷ 44 = 22,5% da vida, que para em 10%; sem plano, 25% por tarefa | AR-PART-014 |
-| 8 | marco cumprido | torres caem (`torre_cai`) | Marco cumprido derruba a parte dele das 11 torres, uma por vez, de fora para dentro, a mais rachada primeiro. | objetivo de 3 marcos: o 1º derruba 4 torres (11 ÷ 3, arredondado), as 3 de fora e uma do meio, 8 s entre uma e outra; empate: meio, cima, baixo; sem marcos, uma torre a cada 1/12 do objetivo | AR-PART-014 |
-| 9 | objetivo da empresa | o Núcleo adversário | O Núcleo deles cai só com o objetivo em 100%, depois da última torre, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota. | `objetivo { progresso: 1, fim: vitoria }` → `torre_cai` das que faltam, uma por vez, e então `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }` | AR-PART-015 |
-| 10 | auditoria, incidente | o Guardião do rio | Incidente ou auditoria aberta: o Guardião surge numa cova do rio (incidente na do nosso lado, auditoria na outra; ocupada, a outra; as duas ocupadas, espera a vez); fechar o vence; quem trabalha com ele aberto vai à cova. | `incidente { fase: abre }` → `guardiao_surge { cova: nos }`; `{ fase: fecha }` → `guardiao_vencido` | AR-PART-016 |
+| 8 | tarefa concluída | a torre racha (`torre_dano`) | Tarefa concluída (com id) racha a torre deles mais de fora na rota dela; rachar nunca derruba. | plano de 44 tarefas: cada uma tira 0,9 × 11 ÷ 44 = 22,5% da vida, que para em 10% (dali em diante a tarefa é `heroi_trabalha { modo: tarefa }`); sem plano, 25% por tarefa; tarefa sem id não conta | AR-PART-014 |
+| 8 | marco cumprido | torres caem (`torre_cai`) | Marco informado (`objetivo`) derruba torres, uma por vez, de fora para dentro, onde uma onda nossa chegou ao cerco. | objetivo de 3 marcos e `objetivo { id, cumpridos: 1 }` → caem 4 torres (11 ÷ 3, arredondado), de fora para dentro em cada rota com onda no cerco, 8 s entre uma e outra (empate: a mais rachada; depois meio, cima, baixo); o Núcleo, depois de uma rota inteira; sem rota assim, a queda espera a primeira onda chegar; a tarefa nunca derruba | AR-PART-014 |
+| 9 | objetivo da empresa | o Núcleo adversário | O Núcleo deles cai só com `objetivo { fim: vitoria }`, depois das torres das rotas com trabalho, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota. | `objetivo { id, fim: vitoria }` → `torre_cai` das que faltam nas rotas com onda no cerco (as rotas vazias ficam de pé), uma por vez, e então `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }` | AR-PART-015 |
+| 10 | auditoria, incidente | o Guardião do rio | Incidente ou auditoria aberta: o Guardião surge na primeira cova livre do rio (incidente prefere a nossa, auditoria a deles) ou espera a vez; fechar o vence; quem trabalha com ele aberto vai à cova. | `incidente { fase: abre }` → `guardiao_surge { cova: nos }`; o terceiro ao mesmo tempo → `guardiao_surge { espera: true }`; trabalho com ele aberto → `heroi_trabalha { modo: guardiao }`; `{ fase: fecha }` → `guardiao_vencido` | AR-PART-016 |
 | 11 | publicação em produção | o mensageiro chega à base | Publicação que deu certo: o mensageiro chega à base, com fogos; publicação que falhou: ele chega sem fogos. | `publicacao { ok: true }` → `mensageiro { ok: true }` | AR-PART-017 |
 | 12 | orçamento de tokens | a mana do time | A mana do time é a fração do orçamento (0 a 1) por dentro e uma de quatro faixas por fora (cheia ≥ 75%, meia ≥ 35%, baixa acima de 0, vazia); a barra muda com a faixa (pública) ou a cada 5 pontos (interna). | `mana { fracao: 0.3 }` → pública `mana { faixa: baixa }`; interna `mana { fracao: 0.3 }` | AR-PART-018 |
-| 13 | vários commits seguidos | sequência (`sequencia`) | Três commits do mesmo herói com no máximo 15 min entre um e outro abrem uma sequência; cada commit a mais a faz crescer; 15 min sem commit a fecham. | commits às 10:00, 10:06, 10:12 → `sequencia { n: 3, fase: abre }`; às 10:27 → `{ n: 3, fase: fecha }` | AR-PART-019 |
-| 14 | hora do dia | dia e noite no mapa | É dia das 6h às 18h na hora da empresa (o fuso vai gravado na partida); a reprise usa a hora gravada, nunca a de quem assiste. | fuso −180, 21:00 UTC → 18:00 da empresa → `noite` | AR-PART-020 |
+| 13 | vários commits seguidos | sequência (`sequencia`) | Três commits do mesmo herói com no máximo 15 min entre um e outro abrem uma sequência; cada commit a mais a faz crescer (lance a cada 30 s, no máximo); 15 min sem commit a fecham. | commits às 10:00, 10:06, 10:12 → `sequencia { n: 3, fase: abre }`; às 10:27 → `{ n: 3, fase: fecha }` | AR-PART-019 |
+| 14 | hora do dia | dia e noite no mapa | É dia das 6h às 18h na hora da empresa (o fuso vai gravado na partida); a reprise usa a hora gravada, nunca a de quem assiste. | fuso −180, 21:00 UTC → 18:00 da empresa → `noite`; o primeiro lance do relógio diz o estado de partida (`dia { inicio: true }`) | AR-PART-020 |
 
 ## O que faltava na tabela
 
 | No trabalho | Na partida | A regra | Exemplo | Item |
 |---|---|---|---|---|
-| push | a onda cruza o rio (`onda_cruza`) | Sem push, a onda para na beira do rio do nosso lado; o push do herói faz cruzar todas as ondas dele que esperam naquela rota. | 3 commits sem push → 3 ondas esperam; `push` → `onda_cruza { ondas: 3 }` | AR-PART-021 |
-| Pull Request | as fases do cerco (`cerco`) | Pull Request aberto, em revisão e aprovado são as fases do cerco na torre da rota; mesclado entrega as ondas do cerco; fechado sem mesclar as faz recuar, sem dano. | `pr { estado: mesclado }` → `cerco { fase: mesclado, ondas: 4 }` | AR-PART-022 |
+| push | a onda cruza o rio (`onda_cruza`) | Sem push, a onda para na beira do rio do nosso lado; o push do herói libera as ondas dele naquela rota, e o lance sai quando cada uma passa o meio do rio. | 3 commits sem push → 3 ondas esperam; `push` → 4 s depois, `onda_cruza { ondas: 3 }` com a causa no push; a onda presa no choque antes do rio só cruza depois do abate | AR-PART-021 |
+| Pull Request | as fases do cerco (`cerco`) | Pull Request aberto, em revisão e aprovado são as fases do cerco; mesclado entrega as ondas do herói dele (as que ainda marcham, quando chegam); fechado sem mesclar as faz recuar, sem dano. | `pr { estado: mesclado }` de v1a2 → `cerco { fase: mesclado, ondas: 4 }` (as 4 de v1a2; as de outro herói ficam no cerco) | AR-PART-022 |
 | CI | tropas do CI | CI vermelho faz surgir 4 tropas adversárias na rota; CI verde: a torre abate as tropas do CI; CI pendente não vira nada. | `ci { fase: fim, ok: false }` → `adversarias_surgem { motivo: ci, forca: 4 }` | AR-PART-023 |
-| commit ou publicação desfeita | a onda recua; o mensageiro volta | Commit desfeito: a onda dele recua e sai da sequência e da conta; publicação desfeita: o mensageiro volta. | `desfeito { alvo: commit, ref: a1b2 }` → `onda_recua` | AR-PART-024 |
+| commit ou publicação desfeita | a onda recua; o mensageiro volta | Commit desfeito: a onda dele recua (ou o commit sai da onda que ainda se forma no quartel) e sai da sequência e da conta; publicação desfeita: o mensageiro volta. | `desfeito { alvo: commit, ref: a1b2 }` → `onda_recua`; ainda no quartel → `onda_recua { de: quartel }` | AR-PART-024 |
 | ler, buscar, escrever, terminal, web, pensar | o herói trabalha (`heroi_trabalha`) | Ler, buscar, escrever, terminal, web e pensar: o herói trabalha na rota, um lance quando ele volta ao trabalho e no máximo um a cada 5 min; nunca dano, abate ou onda. | 40 eventos de leitura e escrita em 10 min → 2 `heroi_trabalha` | AR-PART-025 |
 | estação liga, fica ociosa, desliga | o herói entra, descansa, sai | Estação liga: o herói entra; 3 min parado: descansa onde está, na rota; 15 min parado ou estação desligada: volta à fonte e sai. | último evento 10:00 → `heroi_descansa { onde: rota }` 10:03 → `heroi_sai` 10:15; um evento às 10:05 o põe de pé na mesma rota | AR-PART-026 |
 | reunião | a praça da base (`reuniao`) | Reunião: o herói da reunião vai à praça da base e volta à rota no trabalho seguinte; os outros não se movem. | `reuniao` de v1a2 → `reuniao { heroi: v1a2 }` | AR-PART-027 |
 | falha que fica aberta | pressão na nossa torre (`pressao`) | Falha aberta há 1 h, 4 h e 24 h põe pressão 1, 2 e 3 na nossa torre de fora da rota; o abate leva a pressão embora; pressão nunca derruba torre. | teste falhou às 9:00 e segue aberto → `pressao { rota: meio, nivel: 1 }` às 10:00; passa às 10:20 → `adversarias_abatidas { pressao: 0 }` | AR-PART-028 |
-| objetivo trocado ou abandonado | trégua (`partida_fim`) | Objetivo trocado ou abandonado: a partida acaba em trégua, sem vencedor; a campanha registra e abre a próxima. | `objetivo { fim: tregua }` → `partida_fim { resultado: tregua }` | AR-PART-029 |
-| empresa pausada por falta de verba | pausa (`pausa`) | Empresa pausada (mana zero ou aviso de pausa): os heróis descansam onde estão e pedido não vira habilidade até a verba voltar; o resto segue. | `mana { fracao: 0 }` → `pausa { fase: abre }`; `pedido` → `heroi_trabalha { modo: pedido }` | AR-PART-030 |
-| feitos reais | itens do herói (`item`) | Item é a marca de um feito real, uma vez por partida e por herói; são seis, cada um com o seu feito (tabela de itens), e nada mais dá item. | primeiro `pr { estado: mesclado }` de v1a2 → `item { item: selo-da-mescla }` | AR-PART-031 |
+| objetivo trocado ou abandonado | trégua (`partida_fim`) | Objetivo trocado ou abandonado: a partida acaba em trégua, sem vencedor; a campanha registra e abre a próxima. | `objetivo { id, fim: tregua }` → `partida_fim { resultado: tregua }` | AR-PART-029 |
+| empresa pausada por falta de verba | pausa (`pausa`) | Empresa pausada (mana zero ou aviso de pausa): os heróis descansam onde estão e pedido não vira habilidade até a verba voltar; a pausa avisada só fecha com o aviso; o resto segue. | `mana { fracao: 0 }` → `pausa { fase: abre }`; `pedido` → `heroi_trabalha { modo: pedido }`; `pausa { fase: abre }` e depois `mana { fracao: 0.8 }` → segue pausada | AR-PART-030 |
+| feitos reais | itens do herói (`item`) | Item é a marca de um feito real, uma vez por partida e por herói; são seis, cada um com o seu feito (tabela de itens); a lanterna só vai a quem ainda está na arena. | primeiro `pr { estado: mesclado }` de v1a2 → `item { item: selo-da-mescla }` | AR-PART-031 |
 | quem fez quanto | nada: o placar é do time | Sem abate de herói, sem derrota e sem placar por pessoa: o placar é do time (ondas, travessias, entregas, falhas fechadas, torres). | `retrato().placar` = `{ ondas, commits, cruzaram (commits), entregues (ondas), recuaram, falhasAbertas, falhasFechadas, torres, publicacoes, guardioes }` | AR-PART-032 |
-| agente de IA | herói | Agente de IA é herói: a classe vem do tipo das tarefas que ele conclui (`tarefa.tipo`); sem histórico, aprendiz. | agente com 5 tarefas `fix` → Baluarte (`classe { classe: guardiao }`) | AR-PART-033 |
+| agente de IA | herói | Agente de IA é herói: a classe vem do tipo das tarefas que ele conclui (`tarefa.tipo`); sem histórico, aprendiz. | agente com 5 tarefas `fix` → classe Baluarte (`classe { classe: guardiao }`) | AR-PART-033 |
 | vários objetivos | uma partida por vez | Uma partida por arena: objetivo novo com outro em curso espera na fila, em ordem; as torres nunca se misturam. | `objetivo { id: o2 }` com o1 em curso → `retrato().objetivo.fila = 1` | AR-PART-034 |
 | relógio | o relógio da partida | O relógio começa quando o objetivo é dado e anda 1 para 1 com o tempo de verdade; quem comprime é a reprise, que mostra a escala. | `retrato().relogio.decorrido` = agora − início | AR-PART-035 |
 | fuso | a hora do mapa | O fuso é o da empresa, fixo e gravado na partida; a mesma gravação dá a mesma hora no mapa em qualquer fuso de quem assiste. | TZ=Asia/Tokyo e TZ=America/Sao_Paulo → o mesmo retrato | AR-PART-036 |
 | experiência | nível (`nivel`) | O nível é de carreira: vem do servidor (experiência só por trabalho, com tetos) e na partida só sobe; a partida nunca dá experiência. | `nivel { nivel: 5 }` → `nivel { heroi, nivel: 5 }` | AR-PART-037 |
 | o que a pessoa mais faz agora | troca de classe (`classe`) | A classe é o tipo mais frequente nos últimos 30 commits do herói; troca só quando outro tipo passa o atual por 3 ou mais. | 30 commits: 14 fix e 16 feat, Baluarte → segue Baluarte; 17 feat e 13 fix → Arquimago | AR-PART-040 |
 | o encontro na rota | quem se segura e quem cai | A onda e as tropas adversárias se seguram onde se encontram e ninguém cai sem fato: a adversária cai com a falha fechada; a nossa onda sai do mapa entregue (PR mesclado), recuada (PR fechado, commit desfeito) ou no fim da partida. | teste falha → as adversárias seguram as ondas no rio; teste passa → `adversarias_abatidas` e as ondas seguem ao cerco | AR-PART-046 |
-| a onda que cruzou chega à torre | a onda entra no cerco (`onda_chega`) | A onda que cruzou entra no cerco da torre deles no compasso de 30 s; o cerco mostra até 5 ondas e as outras o engrossam. | 7 ondas chegam uma a uma → `onda_chega { cerco: 1 }` … `{ cerco: 5 }`, e as duas últimas `{ cerco: 5, engrossa: true }` | AR-PART-046 |
-| pedido que segue em andamento | o herói sustenta a habilidade (`trabalho_longo`) | Pedido ainda em andamento depois de 5 min, com o herói trabalhando nele: ele sustenta a habilidade, uma vez por pedido e no máximo uma a cada 5 min. | pedido às 10:00, leitura às 10:06, turno sem fim → `trabalho_longo { familia: criar, minutos: 6 }`; o fim do turno (`ocioso`) fecha o pedido | AR-PART-042 |
+| a onda que cruzou chega à torre | a onda entra no cerco (`onda_chega`) | A onda que cruzou entra no cerco da torre deles no compasso de 30 s, contado da hora exata em que chega; o cerco mostra até 5 ondas e as outras o engrossam. | 7 ondas chegam uma a uma → `onda_chega { cerco: 1 }` … `{ cerco: 5 }`, e as duas últimas `{ cerco: 5, engrossa: true }` | AR-PART-046 |
+| pedido que segue em andamento | nada (na versão 2, `trabalho_longo`) | Não há lance próprio: o pedido em andamento aparece no trabalho do herói (`heroi_trabalha`). Na versão 2 havia o `trabalho_longo`, eco do pedido. | pedido às 10:00, leitura às 10:06, turno sem fim → nada além do trabalho; na versão 2, `trabalho_longo { familia: criar, minutos: 6 }` | AR-PART-042 |
 | muitos commits de uma vez | onda maior, com contagem | O quartel solta no máximo uma onda a cada 30 s por herói e rota; os commits do intervalo saem juntos na onda seguinte, que leva a contagem. | 10 commits em 1 min → 3 ondas, com 1, 5 e 4 commits | AR-PART-043 |
 | pedidos em rajada | a aura do herói | Três pedidos em 3 min acendem a aura do herói (`sequencia` de pedidos) e encadeiam as habilidades; 3 min sem pedido a apagam. | pedidos às 10:00, 10:01, 10:02 → `sequencia { de: pedidos, n: 3, fase: abre }` | AR-JEIT-009 |
 | o jeito de pedir | as quatro habilidades do herói | As quatro habilidades do herói são as intenções mais usadas nos últimos 40 pedidos; uma sai do conjunto só quando outra a passa por 2. | muitos pedidos de consertar e revisar → o conjunto começa por consertar e revisar | AR-JEIT-007 |
 | aplauso, marca, gesto, chamado | efeito | Aplauso, marca, gesto e chamado viram efeito e nunca mudam a partida. | a mesma gravação com e sem torcida dá o mesmo retrato | AR-INTR-016 |
-| envelope repetido ou forjado | nada | Envelope com `seq` repetido ou fora de ordem é ignorado; tarefa conta uma vez por id; campos estranhos são aparados; a partida só aceita o que a fonte autenticada entregou. | o mesmo envelope duas vezes → a segunda não gera lance | AR-PART-038 |
+| envelope repetido ou forjado | nada | Envelope com `seq` repetido ou fora de ordem é ignorado; o mesmo commit (mesmo `ref`) não vira onda de novo; tarefa conta uma vez por id, e sem id não conta; campos estranhos são aparados. | o mesmo envelope duas vezes → a segunda não gera lance; 44 `tarefa_concluida` sem id → nenhuma conta | AR-PART-038 |
 | envelope forjado | nada (recusado antes de mudar o estado) | Quem, projeto e ids são códigos opacos (texto ou número, sem nome interno do JavaScript); o seq é inteiro seguro que não salta mais de um milhão; o em não salta mais de 400 dias; até 200 heróis. | `quem: __proto__` → recusado ("quem inválido"); `seq: 1e300` → recusado, e o envelope seguinte entra | AR-PART-038 |
+| rajada de eventos | nada acima do teto | No máximo 6 lances por minuto por herói, e 6 dos eventos do time; acima, o evento é recusado (sair, fim de turno, frequentes, commit e objetivo passam). | cem testes que passam num minuto → até 6 lances do herói; os commits do minuto seguem contando na onda | AR-PART-038 |
 | várias ondas paradas do mesmo herói | uma onda só | Ondas paradas do mesmo herói no mesmo ponto da rota (na beira do rio, no choque) viram uma só: os commits somam e a onda ganha uma tropa por onda que entra, até 12. | seis commits grandes, um por minuto, sem push → uma onda na beira do rio, com 6 commits e 12 tropas | AR-PART-043 |
 | muitas falhas na mesma rota | reforço da falha mais antiga | Uma rota guarda até 8 falhas abertas; a nona reforça a mais antiga da rota (+1 de força) e é abatida junto com ela. | nove pessoas com teste falhando na rota do meio → 8 falhas; o teste da 1ª passa e abate as tropas das duas | AR-PART-010 |
-| regra que muda | gravação antiga | Toda gravação leva a versão das regras e toca sempre com os números daquela versão. | gravação da versão 1 toca igual depois que a versão 2 existir | AR-PLAT-022 |
+| dois e-mails ou duas estações da mesma pessoa | um herói só | Dois códigos da mesma pessoa (dois e-mails, duas estações) viram um herói só quando a configuração informa os apelidos (`herois[].apelidos`); sem isso, nada muda. | `herois: [{ quem: a, apelidos: [b] }]` e um commit de b → `onda_sai { heroi: a }`; b nunca vira herói à parte | AR-PART-045 |
+| etiqueta de versão no git (tag) | marco informado (`objetivo`) | No git, cada etiqueta de versão vira marco informado (`objetivo`); com o objetivo na configuração, a última antes do fim é a vitória; sem etiqueta, nenhuma torre cai, e o texto diz isso. | etiquetas v0.1, v0.2, v0.3 sem objetivo → `objetivo { marcos: 4, cumpridos: 1 }`, `{ cumpridos: 2 }`, `{ cumpridos: 3 }` (o último trecho fica de pé); com `objetivo { id }` → marcos 3, e a v0.3 é `{ fim: vitoria }` | AR-PART-045 |
+| quem é cada pessoa ou agente | nome, tipo, papel e epíteto do herói | O herói da configuração leva nome, tipo (pessoa ou agente), papel e epíteto, que vão ao retrato e às frases; a frase diz o nome, e a classe fica na ficha, nunca no lugar dele. | `herois: [{ quem: a, nome: Ana, tipo: pessoa, papel: a líder }]` → "Ana entra na arena na rota do meio (a líder): classe Baluarte, nível 4"; `retrato().herois[0]` leva nome, tipo, papel e epíteto | AR-PART-007 |
+| a empresa | o nosso lado | O nosso lado leva o nome e a marca da empresa que a configuração der (`time`); a partida só os repassa ao retrato, e nenhum lance os leva. | `time: { nome, marca: /arena/local/… }` → `retrato().time`; sem `time`, nada de marca | AR-PART-032 |
+| regra que muda | gravação antiga | Toda gravação leva a versão das regras e toca sempre com os números dela; a padrão é a 3, e as gravações da 1 e da 2 tocam como foram feitas. | gravação da versão 2 de antes da rodada 5 → os mesmos lances, byte a byte; `novaPartida({})` → versão 3; `versao: 4` pede o minuto do time | AR-PLAT-022 |
 
-## A versão 3 das regras (pedida por configuração; a padrão segue a 2)
+## A versão 4: o minuto do time (pedida por configuração)
+
+É a versão 3 inteira, mais o teto de 6 lances por minuto no time. Entrou como versão nova, e não dentro da 3, porque muda o que uma gravação da 3 dá (a partida de demonstração pede a 3 e dá os mesmos lances, nos mesmos instantes). Virar a padrão é uma linha: `VERSAO_REGRAS` em `public/arena/partida/regras.js`.
+
+| O que muda | A regra na versão 4 | Item |
+|---|---|---|
+| minuto-do-time | No máximo 6 lances por minuto no time: trabalhar fora da cova, descansar, a troca de classe e a sequência que fecha saem no fim do minuto, juntados por tipo (`n`), no espaço que sobra. | AR-PART-043 |
+| presenca-que-volta | A presença que o próprio minuto desmente não sai: quem descansa e volta no mesmo minuto não tem lance de descanso, e quem vai à cova do Guardião não "trabalha na rota" no mesmo minuto. | AR-PART-026 |
+| itens-juntos | O mesmo item ganho por vários heróis no mesmo instante sai num lance só, com `n` e a lista dos heróis. | AR-PART-031 |
+
+## O que a versão 3 mudou em relação à 2
 
 | O que muda | A regra na versão 3 | Item |
 |---|---|---|
@@ -74,9 +89,9 @@ Versão das regras: **2**. Regra de ferro: **nenhum lance sem fato de trabalho.*
 | compasso | As ondas andam em passos de 1 s alinhados ao relógio; a vez no compasso do cerco conta da hora exata de chegada; a onda que volta a marchar (a torre da frente caiu) perde a vez e pega a seguinte. | AR-PART-003 |
 | terceiro-guardiao | Com as duas covas ocupadas, o Guardião novo espera a vez no rio, com lance (`guardiao_surge { espera: true }`); fechado antes de surgir, ele se recolhe, também com lance. | AR-PART-016 |
 
-## O que a versão 2 (a padrão) ainda deixa aberto
+## Histórico: o que a versão 2 deixava aberto
 
-A versão 3 só vale quando a configuração a pede. Enquanto a direção não virar a padrão, quem toca a versão 2 fica com estes caminhos abertos. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.
+A versão 2 foi a padrão até 01/12/2026; a 3 fechou estes caminhos. Quem toca uma gravação da versão 2 toca com eles, como ela foi feita. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.
 
 | Aberto na versão 2 | Como a versão 3 fecha | Linha da versão 3 |
 |---|---|---|
@@ -91,7 +106,7 @@ A versão 3 só vale quando a configuração a pede. Enquanto a direção não v
 | O terceiro incidente ao mesmo tempo abre e fecha sem lance | o Guardião espera a vez no rio, com lance | terceiro-guardiao |
 | A lanterna vai para quem saiu da arena; a mana fecha a pausa de feriado; o commit desfeito no quartel segue marchando | consertados na versão 3 | resto-v3 |
 
-Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Só na versão 3: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`.
+Envelopes recusados em todas as versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Da versão 3 em diante: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`. Na versão 4: `presença: sai no fim do minuto`.
 
 ## As sete tropas e as famílias de habilidade
 
@@ -118,7 +133,7 @@ Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inv�
 | `conversar` | habilidade de conversar |
 | `simples` | habilidade simples |
 
-## As classes: o lance leva o id, quem assiste lê o título
+## As classes: o lance leva o id, a ficha do herói mostra o título
 
 | Tipo de commit que mais pesa | `id` no lance | Título |
 |---|---|---|
@@ -131,7 +146,7 @@ Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inv�
 | `chore` | `desbravador` | Desbravador |
 | (menos de 3 commits) | `aprendiz` | Aprendiz |
 
-"Guardião" é só o do rio (linha 10); a classe de quem mais conserta é o Baluarte.
+"Guardião" é só o do rio (linha 10); a classe de quem mais conserta é o Baluarte. A classe é um atributo do herói, na ficha: a frase diz o nome de quem joga, nunca a classe no lugar dele.
 
 ## Os itens (marcas de feitos reais)
 
@@ -149,9 +164,10 @@ Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inv�
 | Evento | Por quê |
 |---|---|
 | `commit` com a onda do herói ainda se formando no quartel (menos de 30 s da anterior) | ele sai na onda seguinte, que leva a contagem de commits |
+| `commit` com um `ref` já visto | o mesmo commit reenviado não vira onda de novo |
 | `ocioso` sem invocações | o fim do turno não é descanso: o herói descansa depois de 3 min sem evento |
 | `push` sem onda esperando | nada a cruzar; o push já está contado nas ondas que cruzaram |
-| `push` com onda esperando, na versão 3 | o lance `onda_cruza` sai depois, quando a onda passa o meio do rio, com a causa no push |
+| `push` com onda esperando | o lance `onda_cruza` sai depois, quando a onda passa o meio do rio, com a causa no push |
 | `ci` pendente | ainda não é fato: só o fim do CI conta |
 | `ci` verde sem tropas de CI na rota | nada a abater |
 | eventos frequentes a menos de 5 min do último lance de trabalho do herói | densidade: o herói já está trabalhando ali (o modo novo vai para o retrato) |
@@ -159,19 +175,22 @@ Envelopes recusados nas duas versões (a porta): `quem inválido`, `projeto inv�
 | `ativo` com o herói trabalhando no mesmo modo | sinal de presença; só renova a contagem do descanso |
 | `nivel` igual ou menor que o atual | o nível só sobe |
 | `mana` sem mudar a faixa (pública) ou 5 pontos (interna) | a barra não pisca à toa |
-| `tarefa_concluida` com um id já contado | cada tarefa conta uma vez |
+| `tarefa_concluida` com um id já contado, ou sem id | cada tarefa conta uma vez; sem id não há como saber se é repetida |
 | `reuniao` com o herói já na praça | ele já está lá |
-| `objetivo` sem mudança, ou de outro objetivo (vai para a fila) | nada mudou nesta partida |
+| `objetivo` sem id, sem mudança, ou de outro objetivo (vai para a fila) | nada mudou nesta partida |
+| `objetivo` com marco e nenhuma onda nossa em cerco nenhum | a queda espera a primeira onda chegar ao cerco; o lance sai nessa hora, com a causa no objetivo |
 | `objetivo` que derruba torres enquanto as de um marco anterior ainda caem | a queda espera a vez: o lance sai na hora dela, com a causa no objetivo |
-| `objetivo` depois que o último marco já foi cumprido | a vitória já está a caminho: as torres e o Núcleo caem na contagem |
+| `objetivo` depois que a vitória foi informada | a vitória já está a caminho: as torres e o Núcleo caem na contagem |
 | envelope com `seq` repetido ou menor | repetição ou ataque |
+| evento acima de 6 lances no minuto do mesmo herói (ou dos eventos do time) | o teto contra rajada; sair, fim de turno, frequentes, commit e objetivo passam |
 | qualquer evento depois do fim da partida | a campanha abre a próxima |
 | tipo de evento desconhecido | sem tradução boa, não vira nada (e nunca quebra) |
 | texto do pedido, arquivos, saídas de comando, nomes de projeto | nunca entram na partida |
+| na versão 4: presença num minuto que já tem 6 lances, ou desfeita no mesmo minuto | o retrato mostra o herói; os lances de jogo nunca são cortados |
 
 ## Os lances
 
-Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (`heroi_descansa`, `heroi_sai`, `sequencia`, `pressao`, `onda_sai`, `onda_chega`, `torre_cai`, `nucleo_cai`, `partida_fim`, `onda_cruza`, `item`) levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`.
+Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (`heroi_descansa`, `heroi_sai`, `sequencia`, `pressao`, `onda_sai`, `onda_chega`, `torre_cai`, `nucleo_cai`, `partida_fim`, `onda_cruza`, `item`) levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`. Na versão 4, o lance que junta vários heróis leva `heroi` (o primeiro), `herois` (todos), `n` e `causas`.
 
 `heroi_entra`, `heroi_sai`, `heroi_descansa`, `heroi_trabalha`, `reuniao`, `classe`, `nivel`, `item`, `onda_sai`, `onda_cruza`, `onda_chega`, `onda_recua`, `cerco`, `trabalho_longo`, `adversarias_surgem`, `adversarias_abatidas`, `pressao`, `habilidade`, `suprema`, `invocacao`, `sequencia`, `torre_dano`, `torre_cai`, `nucleo_cai`, `partida_fim`, `guardiao_surge`, `guardiao_vencido`, `mensageiro`, `mana`, `pausa`, `dia`, `noite`, `gesto`, `aplauso`, `marca`, `chamado`.
 
@@ -181,16 +200,7 @@ Faixa escrita: de 0 a 12 ondas e tropas vivas por rota (fora o cerco, que é con
 
 Por que o herói sozinho tem faixa própria: o deserto do perfil de poucos commits grandes é o tempo em que ele lê, pensa e escreve sem commit, pedido, teste ou tarefa. Não há fato, e a partida não inventa lance; a tabela mostra o número verdadeiro (o pior das oito sementes).
 
-### Regras da versão 2 (a padrão), semente 7
-
-| Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo (sem contar o eco) | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| muitos commits pequenos | 3804 | 177 | 21.5 | 12.8 | 7.6% | 0.4% | 0 | 5 | 0.8; 4 | 11 | vitoria | 4002 |
-| poucos commits grandes | 3052 | 189 | 16.1 | 6.6 | 32.6% | 1.1% | 0 | 4 | 0.3; 3 | 11 | vitoria | 3452 |
-| um agente de IA | 11628 | 657 | 17.7 | 8.6 | 27.1% | 0.1% | 0 | 4 | 0.3; 3 | 11 | vitoria | 4715 |
-| o time dos três | 18554 | 673 | 27.6 | 13.9 | 18.6% | 0.1% | 0 | 6 | 0.7; 4 | 11 | vitoria | 7837 |
-
-### Regras da versão 3 (pedida por configuração), semente 7
+### Regras da versão 3 (a padrão), semente 7
 
 | Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo (sem contar o eco) | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -199,18 +209,27 @@ Por que o herói sozinho tem faixa própria: o deserto do perfil de poucos commi
 | um agente de IA | 11622 | 657 | 17.7 | 8.4 | 27.7% | 0.1% | 0 | 4 | 0.3; 3 | 5 | vitoria | 7898 |
 | o time dos três | 18544 | 673 | 27.6 | 13.8 | 19.0% | 0.1% | 1 | 7 | 0.7; 4 | 11 | vitoria | 11139 |
 
-| Perfil, oito sementes (1 a 8) | Deserto sem o eco, pior semente (v1 → v2 → v3) | Máximo num minuto, pior semente | Minutos com mais de 6 lances, pior semente | Vivas por rota, pior semente |
-|---|---|---|---|---|
-| muitos commits pequenos | 9.1% → 9.1% → 9.4% | 5 → 5 → 7 | 0 → 0 → 1 | 5 → 5 → 5 |
-| poucos commits grandes | 34.9% → 34.9% → 35.5% | 5 → 5 → 6 | 0 → 0 → 0 | 4 → 4 → 4 |
-| um agente de IA | 29.6% → 29.6% → 30.5% | 5 → 5 → 6 | 0 → 0 → 0 | 5 → 5 → 5 |
-| o time dos três | 21.2% → 21.2% → 21.7% | 7 → 7 → 8 | 2 → 2 → 2 | 5 → 5 → 5 |
+### Regras da versão 4 (pedida por configuração: o minuto do time), semente 7
 
-**Versão 2, fora da faixa escrita em alguma das oito sementes:** time: até 2 minuto(s) com mais de 6 lances.
+| Perfil (um mês, 30 dias) | Lances | Horas na arena | Lances por hora | Lances de jogo por hora | Deserto: janelas de 10 min com alguém trabalhando e nenhum lance de jogo (sem contar o eco) | Janelas de 10 min com alguém na arena e nenhum lance | Minutos com mais de 6 lances | Máximo num minuto | Ondas e tropas vivas por rota (média; máximo) | Torres | Resultado | Estado da partida (bytes) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| muitos commits pequenos | 3786 | 177 | 21.4 | 12.7 | 7.8% | 0.4% | 0 | 6 | 0.8; 4 | 5 | vitoria | 7004 |
+| poucos commits grandes | 3039 | 189 | 16.1 | 6.5 | 32.9% | 1.1% | 0 | 4 | 0.3; 3 | 5 | vitoria | 4151 |
+| um agente de IA | 11579 | 657 | 17.6 | 8.4 | 27.7% | 0.1% | 0 | 4 | 0.3; 3 | 5 | vitoria | 8045 |
+| o time dos três | 18147 | 673 | 27.0 | 13.8 | 19.0% | 0.1% | 0 | 6 | 0.7; 4 | 11 | vitoria | 11287 |
+
+| Perfil, oito sementes (1 a 8) | Deserto sem o eco, pior semente (v1 → v2 → v3 → v4) | Máximo num minuto, pior semente | Minutos com mais de 6 lances, pior semente | Vivas por rota, pior semente |
+|---|---|---|---|---|
+| muitos commits pequenos | 9.2% → 9.1% → 9.4% → 9.4% | 6 → 5 → 7 → 6 | 0 → 0 → 1 → 0 | 5 → 5 → 5 → 5 |
+| poucos commits grandes | 34.9% → 34.9% → 35.5% → 35.5% | 6 → 5 → 6 → 6 | 0 → 0 → 0 → 0 | 4 → 4 → 4 → 4 |
+| um agente de IA | 29.9% → 29.6% → 30.5% → 30.5% | 6 → 5 → 6 → 6 | 0 → 0 → 0 → 0 | 5 → 5 → 5 → 5 |
+| o time dos três | 21.7% → 21.2% → 21.7% → 21.7% | 7 → 7 → 8 → 6 | 1 → 2 → 2 → 0 | 5 → 5 → 5 → 5 |
 
 **Versão 3, fora da faixa escrita em alguma das oito sementes:** pequenos: até 1 minuto(s) com mais de 6 lances; time: até 2 minuto(s) com mais de 6 lances.
 
-Cinco semanas do time: 21658 lances, estado da partida com 8912 bytes (teto escrito: 64 kB).
+**Versão 4:** todos os perfis dentro da faixa nas oito sementes.
+
+Cinco semanas do time: 21640 lances, estado da partida com 12337 bytes (teto escrito: 64 kB).
 
 | Perfil (um ano) | Nível no dia 1 | dia 30 | dia 90 | dia 180 | dia 365 | Maior trecho sem subir de nível |
 |---|---|---|---|---|---|---|

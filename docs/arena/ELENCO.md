@@ -143,3 +143,15 @@ Provas em `/hd/home/obra/iaorg-apoio/fotos/arena/sim3/`.
 7. **Lâminas da ligeira** mais largas e grossas, com guarda em cruz; **mensageiro** sai de um portão de luz (arco dourado que sobe do chão em 0,35 s e se apaga em 2 s).
 
 Vídeo: `partida-simulada-v4.mp4` e `partida-simulada-v4-leve.mp4`, os mesmos segmentos e instantes da v3 (roteiro em `video/gravar-v4.sh`).
+
+## Rodada 4: a nossa partida (pedido da direção, 01/12/2026, 19h44; em obra)
+
+Pedido: tocar a partida real da pasta local (`?fonte=nossa`), com o elenco real, o nome sempre primeiro e a marca da empresa no nosso lado. Os dados reais e a marca ficam só em `public/arena/local/` (fora do git, servidos só nesta máquina); o código lê o que estiver lá e, sem a pasta, a página segue como antes.
+
+O roteiro (cinco linhas, escritas antes de mexer; conferidas no fim desta seção):
+
+1. Abre a cartela: a marca da empresa, a partida, as horas de começo e fim, e o elenco pelo nome e pelo epíteto.
+2. O dono do produto entra pela fonte com o rosto dele (pele, cabelo, barba, camiseta, brinco) e deixa um rastro de luz âmbar e dourada a cada passo; a placa diz só o nome.
+3. Ele pede: o pedido vira habilidade, a suprema corta a tela em luz dourada, e o registro escreve o nome dele, sem a classe.
+4. O Claude, de capuz e sem rosto, chama as equipes: figuras de luz encapuzadas, cada uma na cor da sua frente, andam em volta dele; os quartéis e as torres nossas levam a marca da empresa.
+5. Quem clica num herói (ou a câmera que o segue) vê a ficha: a foto, o nome grande, o epíteto, o perfil e o que ele fez na partida.

@@ -24,7 +24,18 @@
 //   - assunto que termina com "(#N)" é Pull Request mesclado por squash: o commit já está no ramo principal, então
 //     vêm o push (1 s depois) e o `pr { estado: mesclado }` (2 s depois), os dois com `deduzido` no envelope.
 //     DEDUÇÃO pela marca do GitHub, escrita no envelope; o lance do push leva `deduzido: true`.
+//
+// Da rodada 5 (a versão 3 é a padrão desde então; `versao: 2` pede a importação de antes):
+//   - etiqueta (tag) de versão: `etiquetas: [{ nome, hash, em? }]` (quem lê o disco passa; `git for-each-ref`).
+//     Cada etiqueta de versão de um commit do histórico vira marco informado (`objetivo`), 3 s depois do commit
+//     (ou na hora da etiqueta, se for depois). Com `objetivo: { id, etiqueta? }`, a etiqueta dada (ou a última
+//     antes do fim) é a vitória; sem objetivo, o último trecho fica de pé (marcos = etiquetas + 1). Sem etiqueta,
+//     nenhuma torre cai, e `nota` diz isso. Fato: a etiqueta está no repositório.
+//   - apelidos: `herois: [{ quem, nome?, tipo?, papel?, epiteto?, apelidos: [e-mails ou códigos] }]` (o elenco).
+//     Os commits de qualquer e-mail da lista são do mesmo herói. O e-mail nunca sai daqui: a configuração da
+//     gravação leva só os códigos opacos.
 import { classificarCommit, tamanhoCommit } from '../../arquetipos.js';
+import { VERSAO_REGRAS } from './regras.js';
 
 const LEVA = 2 * 3600_000;
 // Arquivos gerados não são trabalho de quem escreve: não contam no tamanho nem na frente de trabalho.
@@ -99,8 +110,19 @@ export function projetoDe(c) {
  * Os envelopes de um histórico. Devolve { envelopes, config, mapa } onde `mapa[seq]` diz de que commit veio
  * cada envelope (para conferir lance por lance contra o git log).
  */
-export function gitParaEnvelopes(commits, { fuso = -180, reverte = {}, versao } = {}) {
+export function gitParaEnvelopes(commits0, { fuso = -180, reverte = {}, versao = VERSAO_REGRAS, herois = [], etiquetas = [], objetivo = null } = {}) {
   const v3 = +versao >= 3;
+  // os apelidos do elenco: o código opaco de cada e-mail (ou o código dado) leva ao herói
+  const elenco = (Array.isArray(herois) ? herois : []).filter((h) => h && (h.quem != null || h.id != null)).slice(0, 200);
+  const dono = {};
+  for (const h of elenco) {
+    const q = String(h.quem ?? h.id).slice(0, 40);
+    for (const a of Array.isArray(h.apelidos) ? h.apelidos.slice(0, 16) : []) {
+      if (typeof a !== 'string' || !a.trim()) continue;
+      for (const c of new Set([a.trim(), opaco(a.trim()), opaco(a.trim().toLowerCase())])) if (!Object.prototype.hasOwnProperty.call(dono, c)) dono[c] = q;
+    }
+  }
+  const commits = commits0.map((c) => (Object.prototype.hasOwnProperty.call(dono, c.quem) ? { ...c, quem: dono[c.quem] } : c));
   const brutos = [];
   const porHash = new Set(commits.map((c) => c.hash));
   const ultimoDe = {};
@@ -134,13 +156,60 @@ export function gitParaEnvelopes(commits, { fuso = -180, reverte = {}, versao } 
     for (const q of Object.keys(ultimoDe)) if (q !== c.quem && c.em - ultimoDe[q].em > LEVA) { fecharLeva(q); delete ultimoDe[q]; }
   }
   for (const q of Object.keys(ultimoDe)) fecharLeva(q);
+  // as etiquetas de versão viram marco informado (versão 3 em diante: o marco é fato que a empresa informa)
+  const objetivoId = (objetivo && typeof objetivo.id === 'string' && objetivo.id.trim() ? objetivo.id.trim().slice(0, 64) : null) || 'historico-do-git';
+  const marcos = v3 ? marcosDasEtiquetas(commits, etiquetas, objetivo) : { lista: [], total: 0 };
+  for (const [k, m] of marcos.lista.entries()) {
+    const fim = m.vitoria ? { fim: 'vitoria', cumpridos: marcos.total, progresso: 1 } : { cumpridos: k + 1, progresso: Math.round(((k + 1) / marcos.total) * 1000) / 1000 };
+    brutos.push([m.em, null, null, { tipo: 'objetivo', id: objetivoId, marcos: marcos.total, ...fim, deduzido: 'etiqueta de versão' }, m.hash]);
+  }
   const ord = brutos.map((b, i) => [b, i]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]).map(([b]) => b);
   const mapa = {};
-  const envelopes = ord.map(([em, quem, projeto, ev, hash], i) => { mapa[i + 1] = hash.slice(0, 10); return { seq: i + 1, em, quem, projeto, ev }; });
-  const quemNaOrdem = [...new Set(ord.map((b) => b[1]))];
+  const envelopes = ord.map(([em, quem, projeto, ev, hash], i) => { mapa[i + 1] = hash.slice(0, 10); return { seq: i + 1, em, ...(quem != null ? { quem } : {}), ...(projeto != null ? { projeto } : {}), ev }; });
+  const quemNaOrdem = [...new Set(ord.map((b) => b[1]).filter((q) => q != null))];
   const inicioEm = ord.length ? ord[0][0] - 60_000 : 0;
-  return {
-    envelopes, mapa,
-    config: { semente: 1, inicioEm, fuso, simulacao: false, herois: quemNaOrdem.map((quem) => ({ quem })), objetivo: { id: 'historico-do-git' }, ...(v3 ? { versao: 3 } : {}) },
+  // o herói do elenco leva os campos de exibição e os apelidos já como códigos (o e-mail fica aqui)
+  const doElenco = (quem) => {
+    const h = elenco.find((x) => String(x.quem ?? x.id).slice(0, 40) === quem);
+    if (!h) return { quem };
+    const codigos = [...new Set((h.apelidos || []).filter((a) => typeof a === 'string' && a.trim()).map((a) => (/^g[0-9a-z]+$/.test(a.trim()) ? a.trim() : opaco(a.trim()))))].filter((c) => c !== quem);
+    return { quem, ...['nome', 'tipo', 'papel', 'epiteto'].reduce((o, k) => (typeof h[k] === 'string' && h[k].trim() ? { ...o, [k]: h[k].trim() } : o), {}), ...(codigos.length ? { apelidos: codigos } : {}) };
   };
+  const nota = !v3 ? null : marcos.lista.length ? null : 'o histórico não tem etiqueta de versão: nenhuma torre cai (a torre só cai por marco informado)';
+  return {
+    envelopes, mapa, ...(nota ? { nota } : {}),
+    config: { semente: 1, inicioEm, fuso, simulacao: false, herois: quemNaOrdem.map(doElenco), objetivo: { id: objetivoId, ...(marcos.total ? { marcos: marcos.total } : {}) }, ...(v3 ? { versao: +versao } : {}) },
+  };
+}
+
+// a etiqueta de versão: v1, v1.2, 1.2.3, release-2, versao-3, com sufixo opcional (-rc1, +meta)
+const ETIQUETA_DE_VERSAO = /^(v|release[-_]?|vers[aã]o[-_]?)?\d+(\.\d+)*([-+][0-9a-z.]+)?$/i;
+
+/**
+ * Os marcos das etiquetas: as de versão, de commits do histórico, na ordem do histórico. Com objetivo, a dada em
+ * `objetivo.etiqueta` (ou a última) é a vitória e as depois dela ficam de fora; sem objetivo, total = etiquetas + 1.
+ */
+export function marcosDasEtiquetas(commits, etiquetas, objetivo) {
+  const pos = new Map(commits.map((c, i) => [c.hash, i]));
+  const achar = (h) => { if (typeof h !== 'string' || h.length < 7) return null; if (pos.has(h)) return h; for (const k of pos.keys()) if (k.startsWith(h)) return k; return null; };
+  const vistas = new Set();
+  let lista = [];
+  for (const e of Array.isArray(etiquetas) ? etiquetas.slice(0, 500) : []) {
+    if (!e || typeof e.nome !== 'string' || !ETIQUETA_DE_VERSAO.test(e.nome.trim())) continue;
+    const h = achar(e.hash);
+    if (!h || vistas.has(e.nome)) continue;
+    vistas.add(e.nome);
+    const c = commits[pos.get(h)];
+    lista.push({ nome: e.nome.trim(), hash: h, i: pos.get(h), em: Math.max(c.em + 3000, Number.isFinite(+e.em) ? +e.em : 0) });
+  }
+  lista.sort((a, b) => a.i - b.i || a.em - b.em || (a.nome < b.nome ? -1 : 1));
+  if (!lista.length) return { lista: [], total: 0 };
+  if (objetivo && typeof objetivo === 'object') {
+    const alvo = typeof objetivo.etiqueta === 'string' ? lista.findIndex((x) => x.nome === objetivo.etiqueta.trim()) : -1;
+    const fim = alvo >= 0 ? alvo : lista.length - 1;
+    lista = lista.slice(0, fim + 1);
+    lista[fim] = { ...lista[fim], vitoria: true };
+    return { lista, total: lista.length };
+  }
+  return { lista, total: lista.length + 1 };
 }
