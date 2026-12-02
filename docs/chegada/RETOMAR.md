@@ -1,6 +1,15 @@
 # Retomar daqui
 
-## Estado em 01/12/2026, 23h10 (vale por cima do resto deste arquivo)
+## Estado em 02/12/2026, 00h45 (vale por cima do resto deste arquivo)
+
+- **As duas orquestrações caíram às 00h20 por limite de uso da conta e foram retomadas às 00h45, na conta nova, do ponto onde pararam** (o que terminou voltou do diário):
+  - frente A, `wf_8c4c4ab1-438`: o roteiro (revisão 2) fechou às 23h15, com a prova de privacidade 11 de 11; o júri da rodada 3 deu 8,5; 8,5; 8,5 e 7,5 (espectador). Retoma na revisão 3 → as nossas ações na tela (duas entradas) → o Episódio 1 em vídeo → júri do episódio.
+  - frente B, `wf_051ee8fa-8d6`: o júri da partida (rodada 6) deu mediana 7,75; a segunda auditoria do repasse deu 7 e o desenho foi consertado (rodada 3). Retoma na primeira versão do repasse, que já tem boa parte de `server/repasse/` em disco → ataque independente → conserto.
+- Gravado em `92b5753`: o roteiro fechado, os votos e o desenho do repasse. O código do repasse (`server/repasse/`, `scripts/repasse-exemplos/`, a linha em `server/index.js`, desligada por padrão) **ainda não está gravado**: espera a equipe terminar e o ataque.
+- **Pendente da direção:** tirar dos documentos públicos (`docs/arena/DIRECAO.md`, este arquivo e outros) as frases do dono entre aspas, trocando por paráfrase; o repositório é público. Achado do roteirista às 23h15.
+- Os avisos às equipes estão em `/hd/home/obra/iaorg-apoio/avisos-da-direcao.md` (bloco de 00h40).
+
+## Estado em 01/12/2026, 23h10
 
 - **Regime (ordem do dono, 22h50, em `~/.config/fila-indiana/regime.json`):** Fable 5.2 no esforço xhigh em tudo o que decide, escreve, audita ou redige; coleta e trabalho mecânico em Sonnet ou Haiku. Duas frentes ao mesmo tempo, um agente por vez em cada uma; só a frente A abre navegador.
 - **Rodando, frente A (a Arena, item 20):** Workflow `wf_8c4c4ab1-438`, roteiro `.../workflows/scripts/arena-frente-a-episodio.js`: fecho da revisão 2 do roteiro → júri do roteiro, rodada 3 (se reprovar, revisão 3) → as nossas ações na tela, em duas entradas (as pessoas e o núcleo 1.0 a 1.7; depois 1.8 a 1.20) → o Episódio 1 em vídeo com som → júri do episódio.
