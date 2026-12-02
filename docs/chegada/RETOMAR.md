@@ -1,6 +1,16 @@
 # Retomar daqui
 
-## Estado em 02/12/2026, 00h45 (vale por cima do resto deste arquivo)
+## Estado em 02/12/2026, 18h45 (vale por cima do resto deste arquivo)
+
+- As duas frentes caíram por volta de 01h50, na troca de conta. Às 02h15 o dono pausou o IAORG na fila indiana; às 18h34 mandou este chat continuar.
+- **Feito entre 00h45 e 01h50, em disco e sem commit:** a revisão 3 do roteiro (00h43); as nossas ações na tela, primeira entrada (as pessoas e o núcleo 1.0 a 1.7, pré-voto em `docs/arena/votos/acoes-rodada-1.md`), e o começo da segunda, que caiu no meio; o repasse, primeira versão (`server/repasse/`, `scripts/test-repasse.mjs`, `scripts/atacar-repasse.mjs`, `docs/arena/REPASSE-CONSTRUIDO.md`, pré-voto), e o ataque independente, que deu nota 6 (`docs/arena/votos/repasse-ataque-rodada-1.md`).
+- **Rodando desde 18h45: uma orquestração só, um agente por vez, em Opus 5.5 no esforço máximo** (o Fable da conta logada acabou). É o Workflow `wf_82fa1000-90c`, com o roteiro `.../workflows/scripts/arena-retomada-18h40.js`: conserto do repasse → ações na tela, segunda entrada → Episódio 1 em vídeo → júri do episódio e espectador de fora → conserto do episódio, se o júri pedir. **Se cair: `Workflow` com o mesmo roteiro e `resumeFromRunId: "wf_82fa1000-90c"`.**
+- **Ao voltar cada etapa:** conferir, passar a privacidade, gravar e enviar aos dois remotos (o código do repasse vai depois do conserto), e mandar ao dono o vídeo do Episódio 1.
+- Avisos às equipes: bloco de 18h40 em `/hd/home/obra/iaorg-apoio/avisos-da-direcao.md`. Servidor da Arena: `node scripts/mundo-dev.mjs` (porta 4173), subido às 18h40.
+- **Ainda pendente da direção:** tirar dos documentos públicos as frases do dono entre aspas, trocando por paráfrase.
+- **Fora destas frentes, sem commit desde 30/11:** `docker-compose.interna.yml`, `scripts/interna.sh`, `public/assinatura.js`, `public/narrativa/`, `public/som/` (a versão interna do item 24). Conferir a privacidade antes de gravar.
+
+## Estado em 02/12/2026, 00h45
 
 - **As duas orquestrações caíram às 00h20 por limite de uso da conta e foram retomadas às 00h45, na conta nova, do ponto onde pararam** (o que terminou voltou do diário):
   - frente A, `wf_8c4c4ab1-438`: o roteiro (revisão 2) fechou às 23h15, com a prova de privacidade 11 de 11; o júri da rodada 3 deu 8,5; 8,5; 8,5 e 7,5 (espectador). Retoma na revisão 3 → as nossas ações na tela (duas entradas) → o Episódio 1 em vídeo → júri do episódio.

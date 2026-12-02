@@ -1,6 +1,6 @@
 # Equipe da versão interna
 
-Três papéis, quem constrói: engenheiro de infraestrutura (Docker e Keycloak), engenheiro de testes de ponta a ponta e engenheiro de integração do aplicativo (a entrada da Arena no aplicativo logado). Modelo: Opus.
+Quatro papéis, quem constrói: engenheiro de infraestrutura (Docker e Keycloak), engenheiro de testes de ponta a ponta e engenheiro de integração do aplicativo (a entrada da Arena no aplicativo logado) e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: Opus.
 
 Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (seção 6, pública e interna), a fase [`../roadmap/13-versao-interna.md`](../roadmap/13-versao-interna.md), a ficha [`../observacoes/interna/2026-12-01-direcao-conteiner-sem-saude.md`](../observacoes/interna/2026-12-01-direcao-conteiner-sem-saude.md) e o tópico "interna" de [`../ACERVO.md`](../ACERVO.md). É na versão interna que o dono vê a Arena pela primeira vez, com o trabalho real dele. Nada do que é interno sai desta máquina.
 
@@ -72,6 +72,7 @@ Votos cruzados: `dados` (`AR-INTE-011`, `AR-INTE-022`, `AR-INTE-024` a `AR-INTE-
 | 9 | A primeira vez | o dono, só com `INTERNA.md`, sobe, entra e chega à Arena | chega, com uma dúvida que o documento não responde |
 | 10 | Papéis | dono, administrador e membro veem o que a regra diz; sem sessão, nada | os papéis funcionam; um caso de borda mostra mais do que devia |
 | 11 | Segredos | nenhuma senha, chave ou token em resposta, registro, documento ou commit; o arquivo de ambiente com permissão restrita | nada vazou, mas um segredo aparece num registro local |
+| 12 | Roteiro | o dono vê, na versão com login, as nossas ações com os dados reais, com nome e hora, sem texto de pedido na tela nem no registro; o ensaio de ponta a ponta conta a história inteira | a versão funciona, mas uma tela mostra a mecânica do gênero sem a ação nossa, ou texto de pedido aparece num registro |
 
 ## Resposta final
 
