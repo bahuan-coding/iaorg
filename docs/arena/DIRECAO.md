@@ -35,6 +35,14 @@ O que isso decide:
 | O portão do site | o portão da base, fechado até o dono abrir | o estado do portão |
 | A interação de negócio (cliente, fornecedor, operadora) | chega ao portão como carta selada; vai à equipe especialista; a resposta volta ao dono; só sai com o OK dele | item 38 da fila: desenho primeiro; dados depois, só na versão interna |
 
+### Personagens fixos do mundo (NPC), por ordem do dono em 01/12/2026, 22h20
+
+Nem todo mundo da equipe deixa rastro em git ou em sessão. Quem o dono apresentar assim entra como **NPC**: personagem fixo de todos os mundos, com nome, rosto e papel próprios, lidos da pasta local (`elenco-npcs.json`), e nunca com ação inventada a partir de dados.
+
+- **A convocadora:** é ela quem chama os times. Na Arena, a direção decide e planeja; quem soa o chamado no santuário, recebe a carta selada no portão e entrega cada caso à equipe especialista é ela. Em cada mundo ela tem uma personalidade forte e própria, escrita pelo roteirista com respeito e aprovada pelo dono.
+- Outras pessoas apresentadas pelo dono entram no elenco, na base, com nome e rosto; o papel de cada uma é o que ele disser.
+- Na versão pública, NPC aparece só como papel ("a convocadora"), sem nome nem rosto, até o dono e a própria pessoa aprovarem.
+
 **O contrato dos dados** (para a equipe de dados, a da partida e a do elenco): a gravação passa a ter envelopes destes tipos, além dos do trabalho: `ordem`, `reacao`, `plano`, `convocacao`, `equipe_volta`, `juri`, `captura`, `medida`, `teste`, `envio_git`, `energia`, `troca_de_conta`, `entrega`, `recado`, `portao`, `interacao_negocio`, e o `incidente` que já existe. A partida devolve cada um como lance `acao`, com o campo `acao` igual ao tipo, os campos do envelope e a `causa`, sem traduzir para mecânica do jogo. Só números, opções de lista e códigos opacos.
 
 ## O que foi reprovado, e por quê
