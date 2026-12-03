@@ -26,4 +26,4 @@ Três papéis: engenheiro de plugins do Claude Code, engenheiro de servidor Node
 
 ## Conferência
 
-Os três testes, os testes antigos, `claude plugin validate plugins/iaorg` (binário em `/home/bahuan/.config/Claude/claude-code/2.1.330/d53a3f9aab93/claude`) e `node scripts/demo-ao-vivo.mjs --porta=3120 --foto=/hd/home/obra/iaorg-apoio/fotos/estacao/vitrine.png`.
+Os três testes, os testes antigos, `claude plugin validate plugins/iaorg` (binário em `~/.config/Claude/claude-code/2.1.330/d53a3f9aab93/claude`) e `node scripts/demo-ao-vivo.mjs --porta=3120 --foto=/hd/home/obra/iaorg-apoio/fotos/estacao/vitrine.png`.

@@ -2,7 +2,7 @@
 
 > **O roadmap vivo agora é [`../arena/ROADMAP.md`](../arena/ROADMAP.md).** Este roteiro de dez fases é anterior à direção nova; o que continua valendo, o que mudou e o que morreu está lá.
 
-Escrito em 30/11/2026, na chegada do André ao projeto do Leandro. Este é o plano inteiro: o que já existe, o que está em curso e tudo o que falta para o IAORG virar a referência mundial de "ver o trabalho acontecer".
+Escrito em 30/11/2026, na chegada do dono ao projeto do Leandro. Este é o plano inteiro: o que já existe, o que está em curso e tudo o que falta para o IAORG virar a referência mundial de "ver o trabalho acontecer".
 
 ## A ideia em uma frase
 
@@ -41,7 +41,7 @@ O ponto exato de retomada está em [`RETOMAR.md`](RETOMAR.md).
 
 ## Fase 1. Os sete mundos
 
-Um time por universo citado pelo André. Cada time tem três papéis (estudioso do gênero, artista técnico, coreógrafo), entrega um **estudo escrito** e um **mundo completo**, e confere o próprio trabalho por fotos.
+Um time por universo citado pelo dono. Cada time tem três papéis (estudioso do gênero, artista técnico, coreógrafo), entrega um **estudo escrito** e um **mundo completo**, e confere o próprio trabalho por fotos.
 
 | Mundo | Universo estudado | O que o commit vira | Monumento do objetivo |
 |---|---|---|---|
@@ -156,7 +156,7 @@ O desenvolvedor liga a estação e o personagem dele passa a trabalhar junto com
 
 Cada time segue a mesma regra de qualidade: faz, um auditor independente tenta refutar, corrige.
 
-## Decisões que são do André e do Leandro
+## Decisões que são do dono e do Leandro
 
 1. **Nome público da biblioteca.** `@iaorg/mundos` é a proposta.
 2. **Qual mundo abre a vitrine da empresa.**

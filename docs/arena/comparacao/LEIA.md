@@ -1,6 +1,6 @@
 # A Arena contra as referências do gênero
 
-Pedido do dono do produto em 01/12/2026: "compare nosso jogo com ferramentas". Esta página compara o estado da Arena naquele dia (rodada 5 do mapa, commit `7df9ec6`) com a referência do gênero de três rotas, que para o dono é o Dota 2 (quase 12 mil horas jogadas).
+Pedido do dono do produto em 01/12/2026: que ferramentas servissem de base para comparar a Arena. Esta página compara o estado da Arena naquele dia (rodada 5 do mapa, commit `7df9ec6`) com a referência do gênero de três rotas, que para o dono é o Dota 2 (quase 12 mil horas jogadas).
 
 Três comparações, da mais objetiva para a menos:
 

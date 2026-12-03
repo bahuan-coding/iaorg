@@ -1,7 +1,7 @@
 # Modelos da Arena (KayKit, CC0)
 
 Peças prontas de Kay Lousberg (o mesmo autor dos personagens em `public/assets/kaykit/`), copiadas de
-`/hd/home/obra/iaorg-apoio/kaykit/` (fora do repositório) com autorização do André em 30/11/2026.
+`/hd/home/obra/iaorg-apoio/kaykit/` (fora do repositório) com autorização do dono em 30/11/2026.
 Licença CC0 nos três pacotes: uso livre, inclusive comercial, sem atribuição obrigatória; não revender
 cópias sem modificação. O `LICENSE.txt` de cada pacote está na sua pasta.
 

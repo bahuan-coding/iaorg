@@ -58,7 +58,7 @@ Uma linha do tempo com os capítulos da nossa história. Ele clica no primeiro e
 | AR-CAMP-019 | A crônica interna: cada marco com o significado real, escrito pelo dono ou aprovado por ele. | AR-CAMP-003, AR-CAMP-013 | campanha | privacidade | o texto interno só é lido com sessão; a montagem pública não o contém | teste de acesso | P | a fazer |
 | AR-CAMP-020 | "Onde estamos": a entrada diz em uma frase qual é o capítulo atual e quanto falta para o Núcleo. | AR-CAMP-007, AR-NARR-002 | campanha | historia | a frase vem do estado da partida e muda quando uma torre cai | par de fotos antes e depois | P | a fazer |
 
-### Épico E · Acompanhar ao vivo pela internet
+### Épico E · Ao vivo, aberto ao público
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|

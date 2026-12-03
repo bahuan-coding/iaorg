@@ -1,6 +1,6 @@
 # IAORG Arena: o roadmap vivo
 
-A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento mundial, e ao que vem depois. Escrito em 01/12/2026, por ordem do dono do produto (01/12/2026, 00h35): "um roadmap aí muito gigantesco… termine a definição dos times". O estado de cada item foi conferido no repositório entre 00h48 e 01h56 daquele dia e refeito às 06h28, no conserto pedido pela auditoria independente ([`AUDITORIA-2026-12-01-conserto.md`](AUDITORIA-2026-12-01-conserto.md)).
+A página de entrada de tudo o que falta para a Arena ir do mapa ao lançamento mundial, e ao que vem depois. Escrito em 01/12/2026, por ordem do dono do produto (01/12/2026, 00h35): ele pediu um roadmap de tamanho enorme e que nenhuma equipe ficasse com o desenho pela metade. O estado de cada item foi conferido no repositório entre 00h48 e 01h56 daquele dia e refeito às 06h28, no conserto pedido pela auditoria independente ([`AUDITORIA-2026-12-01-conserto.md`](AUDITORIA-2026-12-01-conserto.md)).
 
 - A direção de jogo, que vale por cima de tudo: [`DIRECAO.md`](DIRECAO.md).
 - As equipes, os júris, as réguas e o protocolo do voto: [`equipes/LEIA.md`](equipes/LEIA.md).

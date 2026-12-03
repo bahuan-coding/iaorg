@@ -78,7 +78,7 @@ Furos de conferência num documento que se declara conferido e fechado:
 | 10 | Gancho | 8,5 | quero saber se alguma coisa passa e o que a direção vai fazer na rota; a pergunta final é boa; puxa menos do que podia porque não sei o que o portão abre |
 | 11 | Privacidade | 9,0 | nenhum texto de pedido, nenhum cliente, as cenas de negócio são desenho; nome e rosto das duas pessoas novas presos à versão interna até a aprovação delas |
 | 12 | Originalidade | 9,0 | os nomes são próprios (Apagão, Tremor, Círculo do Chamado, Estafeta, as três gramáticas de nota); nada que eu reconheça de jogo, série ou marca |
-| 13 | Nós, não o jogo | 8,5 | oito ações da empresa em primeiro plano, cada uma com a sua linha; aprendo como ela trabalha e não o que está construindo; o negócio só aparece em desenho |
+| 13 | A empresa em primeiro plano | 8,5 | oito ações da empresa em primeiro plano, cada uma com a sua linha; aprendo como ela trabalha e não o que está construindo; o negócio só aparece em desenho |
 
 ## A conta
 

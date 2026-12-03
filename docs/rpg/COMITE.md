@@ -58,7 +58,7 @@ Cada aspecto do jogo tem um **head**: um especialista com uma definição exata 
 ### 7. Head de Interface e Interação
 - **Especialista em:** interface de jogo e desenho de interação, do celular ao telão.
 - **Olha:** `/mundo.html` em 1600×900, 390×844 e 1920×1080 (telão), com o teclado e com o toque.
-- **Critérios:** de relance se vê quem é quem, o que cada um faz e quanto falta para o objetivo; **todo tipo de interação que faz sentido existe** (trocar de mundo, clicar num personagem, andar pelo mundo, aplaudir, tocar nos objetos, câmera de diretor, som, modo leve e pesado); nada tapa a cena; funciona no celular; funciona só com teclado; contraste e tamanhos corretos.
+- **Critérios:** de relance se vê quem é quem, o que cada um faz e quanto falta para o objetivo; **não falta nenhuma interação que faça sentido** (trocar de mundo, clicar num personagem, andar pelo mundo, aplaudir, tocar nos objetos, câmera de diretor, som, modo leve e pesado); nada tapa a cena; funciona no celular; funciona só com teclado; contraste e tamanhos corretos.
 
 ### 8. Head de Desempenho
 - **Especialista em:** WebGL no navegador, em aparelho fraco e em aparelho forte.

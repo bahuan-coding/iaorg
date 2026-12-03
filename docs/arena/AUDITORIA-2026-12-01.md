@@ -201,7 +201,7 @@ E hoje `mundos/build.mjs`, com `aberto: true`, monta `/mundo.html`, o escritóri
 
 **Onde:** `roadmap/22`, item `AR-LANC-001`.
 
-**O que se viu.** `AR-LANC-001` é o passo 7 da direção: "voto de todas as equipes; com 9,5 em tudo, o dono vê em privado". As dependências dele cobrem as fases 00 a 04, 07, 08, 10, 11 e 12. Nenhum item da fase 05 (18 itens), da fase 06 (24 itens) nem da fase 09 (19 itens) está antes do voto geral, nem antes da sessão com o dono (`AR-INTE-027`), nem antes dos critérios do portão (`AR-PUBL-002`). São três frentes que o dono citou com as palavras dele: a nossa história contada no mapa, o jeito de cada um virando o mundo, e ter o que fazer além de conversar. Pelo roadmap, dá para dizer "9,5 em tudo" sem nenhuma delas.
+**O que se viu.** `AR-LANC-001` é o passo 7 da direção: "voto de todas as equipes; com 9,5 em tudo, o dono vê em privado". As dependências dele cobrem as fases 00 a 04, 07, 08, 10, 11 e 12. Nenhum item da fase 05 (18 itens), da fase 06 (24 itens) nem da fase 09 (19 itens) está antes do voto geral, nem antes da sessão com o dono (`AR-INTE-027`), nem antes dos critérios do portão (`AR-PUBL-002`). São três frentes que o dono pediu de forma explícita: a trajetória real da empresa narrada no mapa, o estilo de trabalho de cada pessoa dando forma ao mundo, e ações à mão de quem assiste, no lugar de uma interação feita só de falas. Pelo roadmap, dá para dizer "9,5 em tudo" sem nenhuma delas.
 
 **Conserto exato.** `AR-LANC-001`, "Depende de": acrescentar `AR-CAMP-010, AR-CAMP-022, AR-JEIT-018, AR-INTR-011, AR-INTR-016`.
 
@@ -283,7 +283,7 @@ Itens que pedem pessoa de fora, ouvido, aparelho ou o próprio dono: 61 achados 
 
 **Onde:** `equipes/mapa.md`, linhas 5, 7, 19, 47 e 51.
 
-**O que se viu.** É o único pedido em execução. Ele dá à equipe do mapa `public/arena/**`, a pasta inteira. A tabela de `LEIA.md`, seção 5, dá só os arquivos soltos na raiz: as subpastas são das outras equipes. Ele manda ler só a direção: não cita `LEIA.md`, `mapa-voto.md`, o método nem a fase. E não pede fichas de observação. O resultado está no disco: três rodadas, nenhuma ficha (`docs/arena/observacoes/mapa/` não existe), e 217 fotos numa pasta só, sem a pasta por rodada que o roadmap manda. O dono disse do método: "qualquer pessoa que execute a tarefa tem que fazer assim". O título da linha 19 traz o primeiro nome do dono, num repositório público.
+**O que se viu.** É o único pedido em execução. Ele dá à equipe do mapa `public/arena/**`, a pasta inteira. A tabela de `LEIA.md`, seção 5, dá só os arquivos soltos na raiz: as subpastas são das outras equipes. Ele manda ler só a direção: não cita `LEIA.md`, `mapa-voto.md`, o método nem a fase. E não pede fichas de observação. O resultado está no disco: três rodadas, nenhuma ficha (`docs/arena/observacoes/mapa/` não existe), e 217 fotos numa pasta só, sem a pasta por rodada que o roadmap manda. Sobre o método, o dono deixou claro que é obrigatório e não tem exceção. O título da linha 19 traz o primeiro nome do dono, num repositório público.
 
 **Conserto exato.**
 
@@ -523,7 +523,7 @@ Os 16 itens genéricos têm conserto um a um na seção 6, pergunta 3.
 | O que procurar | Resultado |
 |---|---|
 | Volta do escritório | nenhum trabalho novo no escritório. Fica o detalhe de `AR-INTE-016` (falta P8) |
-| Interação "só conversa" | não volta: fases 08 e 09 têm o que fazer, e a conversa pública está proibida por escrito |
+| Interação feita só de falas | não volta: fases 08 e 09 têm o que fazer, e a conversa pública está proibida por escrito |
 | Combate inventado | o roadmap proíbe em seis lugares, mas `AR-UNID-014` pede vencedor sem regra de fato (falta M10) e a montagem pública não tem guarda contra simulação (falta M9) |
 | Publicação antes de o dono ver | possível pela coluna "Depende de" (falta G2) |
 | Nota abaixo de 9,5 | nenhuma |
@@ -635,13 +635,13 @@ Seis de dez. Das quatro falhas, duas são acervo velho (M1), uma é arquivo que 
 | Frente que o dono citou | Itens | Suficiente? | Na ordem certa? |
 |---|---|---|---|
 | A história real contada no mapa e seguida ao vivo | fase 06 (24), ponte e ao vivo na fase 14 (5), fase 04 | sim | não: a campanha fecha zero itens na vez dela (G1) e não entra no voto geral (G3). Falta decidir qual história é pública (M12, linha 10) |
-| A história que controla os movimentos | fase 07, épicos C, D e E (15) | sim | não: o tocador de gravação depende dos dados (G1) |
+| O enredo no comando do que se move | fase 07, épicos C, D e E (15) | sim | não: o tocador de gravação depende dos dados (G1) |
 | Os melhores momentos | `AR-NARR-018` a `025`, mais 6 itens em outras fases | sim, com repetição | sim, depois de G1 |
 | Seu jeito vira o mundo | fase 05 (18) | sim | não: não tem vez na fila e não entra no voto geral (G1, G3) |
 | A versão interna com login | fase 13 (30) | sim | sim. O defeito de porta (`AR-INTE-001`) é pequeno e não depende de ninguém: pode entrar antes |
 | A versão pública | fases 14 (26) e 22 (20) | sim | não: o portão (G2) |
 
-Tudo o que a direção lista em "o que dá para fazer, além de conversar" tem item. As 14 linhas da tabela "o trabalho vira a partida" têm item, uma por linha.
+Tudo o que a direção lista em "o que cada um pode fazer na tela" tem item. As 14 linhas da tabela "o trabalho vira a partida" têm item, uma por linha.
 
 ---
 

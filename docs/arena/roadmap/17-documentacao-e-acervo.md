@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-Guardar tudo por tópico, como um documentário, para que qualquer pessoa ou agente ache em um minuto o que precisa antes de executar uma tarefa. O dono pediu assim: o roadmap bem documentado, para todo mundo ter o acervo necessário. O acervo é vivo: cada observação feita volta para ele.
+Guardar tudo num acervo no feitio de documentário, com um tópico para cada assunto, para que quem vai trabalhar na Arena, gente ou agente, ache em um minuto o que precisa antes de começar. O dono pediu um roadmap escrito de modo a não deixar ninguém sem o material de que precisa. O acervo é vivo: cada observação feita volta para ele.
 
 ## O que o dono vê quando a fase fecha
 

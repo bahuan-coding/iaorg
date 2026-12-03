@@ -1,6 +1,6 @@
 # Acervo da Arena
 
-O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como um documentário. Serve para qualquer pessoa ou agente achar, em um minuto, o que precisa ler antes de executar uma tarefa. É o passo 1 do método ([`METODO.md`](METODO.md)).
+O índice de tudo o que existe sobre a IAORG Arena, no feitio de um documentário, com um tópico para cada assunto. Serve para quem vai trabalhar na Arena, gente ou agente, achar em um minuto o que precisa ler antes de começar. É o passo 1 do método ([`METODO.md`](METODO.md)).
 
 **Como ler.** Cada tópico conta a história dele em poucas linhas e depois traz duas listas. "O que existe" só tem caminhos conferidos em 01/12/2026. "O que vai nascer" diz o caminho combinado e a equipe que cria: não procure esses arquivos antes de a equipe entregar. Os caminhos são a partir da raiz do repositório; os que começam com `/hd/` ficam fora dele.
 
@@ -35,7 +35,7 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 <a id="mapa"></a>
 ## Mapa
 
-**A história.** Seis mundos foram feitos em 30/11/2026. O dono reprovou a versão pública e disse que só um mapa prestava: a Arena das Três Rotas. Pediu mais detalhe e tudo reprogramado. A Arena deixou de ser um cenário ao fundo do escritório e virou o jogo inteiro, na tela inteira. O dono autorizou baixar três pacotes de modelos de licença livre. A equipe do mapa começou a construir em 01/12/2026, às 00h46. A primeira entrega, por volta de 01h30, não passou no primeiro voto: 8,25, contra o mínimo de 9,5. A segunda (02h41) e a terceira (05h20) também não: 8,8 e 9,15, todas no pré-voto de quem construiu. O júri ainda não foi chamado.
+**A história.** Seis mundos foram feitos em 30/11/2026. O dono reprovou a versão pública e salvou um mapa só: a Arena das Três Rotas. Pediu um nível de detalhe maior e o código refeito do zero. A Arena deixou de ser um cenário ao fundo do escritório e virou o jogo inteiro, na tela inteira. O dono autorizou baixar três pacotes de modelos de licença livre. A equipe do mapa começou a construir em 01/12/2026, às 00h46. A primeira entrega, por volta de 01h30, não passou no primeiro voto: 8,25, contra o mínimo de 9,5. A segunda (02h41) e a terceira (05h20) também não: 8,8 e 9,15, todas no pré-voto de quem construiu. O júri ainda não foi chamado.
 
 | O que existe | Onde |
 |---|---|
@@ -153,7 +153,7 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 <a id="historia"></a>
 ## História
 
-**A história.** O dono pediu a nossa história contada e acompanhada pela internet, e uma história que determina e controla os movimentos, para assistir por alguns minutos. A direção respondeu com três coisas: a campanha (cada objetivo é uma partida; as partidas são os capítulos), o narrador (a crônica ao vivo, na língua do jogo) e os melhores momentos (uma reprise dirigida, que é o que o visitante vê primeiro). Da fila antiga sobrou um começo de narrador, com uma voz por mundo, que não carrega.
+**A história.** O dono pediu a trajetória real da empresa narrada e aberta ao público na internet, em tempo real, e um enredo no comando de tudo o que se move, para ser visto em poucos minutos. A direção respondeu com três coisas: a campanha (cada objetivo é uma partida; as partidas são os capítulos), o narrador (a crônica ao vivo, na língua do jogo) e os melhores momentos (uma reprise dirigida, que é o que o visitante vê primeiro). Da fila antiga sobrou um começo de narrador, com uma voz por mundo, que não carrega.
 
 | O que existe | Onde |
 |---|---|
@@ -178,11 +178,11 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 <a id="interface"></a>
 ## Interface
 
-**A história.** A interface antiga tinha um diário, um seletor de mundo e etiquetas sobre os personagens. O dono reprovou: "só conversa". A direção pede a tela de espectador do gênero (barra do topo com o relógio, minimapa, registro de eventos, painel do herói, câmera de espectador) e o que fazer nela: seguir um herói, rever um momento, marcar um ponto, aplaudir, trocar de câmera. Do celular ao telão. A acessibilidade e as línguas entram aqui.
+**A história.** A interface antiga tinha um diário, um seletor de mundo e etiquetas sobre os personagens. O dono reprovou: a interação não passava de falas. A direção pede a tela de espectador do gênero (barra do topo com o relógio, minimapa, registro de eventos, painel do herói, câmera de espectador) e o que fazer nela: seguir um herói, rever um momento, marcar um ponto, aplaudir, trocar de câmera. Do celular ao telão. A acessibilidade e as línguas entram aqui.
 
 | O que existe | Onde |
 |---|---|
-| O que dá para fazer, além de conversar | `docs/arena/DIRECAO.md`, seção "O que dá para fazer, além de conversar" |
+| O que cada um pode fazer na tela | `docs/arena/DIRECAO.md`, seção "O que cada um pode fazer na tela" |
 | A fase da interface de espectador | `docs/arena/roadmap/08-interface-de-espectador.md` |
 | A fase da interação | `docs/arena/roadmap/09-interacao.md` |
 | A fase da acessibilidade e das línguas | `docs/arena/roadmap/21-acessibilidade-e-linguas.md` |
@@ -202,7 +202,7 @@ O índice de tudo o que existe sobre a IAORG Arena, guardado por tópico, como u
 <a id="som"></a>
 ## Som
 
-**A história.** O dono pediu imersão completa e gente olhando a trilha sonora. A fila antiga começou um motor de áudio por síntese, sem nenhum arquivo de som, com uma trilha por mundo; foi parada com o motor pela metade e sem nada tocando. Agora a trilha é uma só, a da Arena, e cada lance tem o seu som.
+**A história.** O dono pediu uma experiência que envolva por inteiro, com pessoas da equipe responsáveis pela trilha sonora. A fila antiga começou um motor de áudio por síntese, sem nenhum arquivo de som, com uma trilha por mundo; foi parada com o motor pela metade e sem nada tocando. Agora a trilha é uma só, a da Arena, e cada lance tem o seu som.
 
 | O que existe | Onde |
 |---|---|
@@ -398,13 +398,13 @@ Só o que está registrado. Nada deduzido.
 | Quando | A decisão | Onde está registrada |
 |---|---|---|
 | 30/11/2026, à noite (portão fechado às 21h48) | A versão pública foi reprovada. O site fica fechado e só reabre com o OK dele, depois de ele ver | `docs/chegada/RETOMAR.md` (seção da direção nova) e `mundos/portao.json` |
-| 30/11/2026 | A Arena das Três Rotas é o único mapa que presta: mais detalhe, tudo reprogramado | `docs/chegada/RETOMAR.md` |
-| 30/11/2026 | A nossa história real, contada no mapa e acompanhada pela internet; uma história que controla os movimentos, para assistir por alguns minutos | `docs/chegada/RETOMAR.md` |
+| 30/11/2026 | A Arena das Três Rotas é o único mapa aprovado: nível de detalhe maior, código refeito do zero | `docs/chegada/RETOMAR.md` |
+| 30/11/2026 | A trajetória real da empresa, narrada no mapa e aberta ao público na internet; um enredo no comando de tudo o que se move, para ser visto em poucos minutos | `docs/chegada/RETOMAR.md` |
 | 30/11/2026 | Nota mínima de 9,5, votada pela equipe de cada head; abaixo disso, refaz. Sem pressa: qualidade | `docs/arena/DIRECAO.md` (decisões 5 e 7) |
 | 30/11/2026 | As sete decisões da direção de jogo | `docs/arena/DIRECAO.md`, seção "Decisões" |
 | 30/11/2026 | Uma equipe por vez (fila indiana) | `docs/chegada/RETOMAR.md` |
 | 30/11/2026 (registrado às 23h45) | Autorizou baixar os três pacotes de modelos de licença livre | `docs/arena/equipes/mapa.md` e `docs/chegada/RETOMAR.md` |
-| 01/12/2026 | O método de trabalho: por tópicos, observações entre telas, refazer até ser excelente; roadmap gigante e vivo; terminar a definição dos times | `docs/arena/METODO.md` e `docs/arena/ROADMAP.md` |
+| 01/12/2026 | O método de trabalho: acervo no feitio de documentário, um tópico para cada assunto; o que se nota na passagem de uma tela para outra vai para o tópico certo; refazer até ser excelente; roadmap enorme e sempre em dia; nenhuma equipe com o desenho pela metade | `docs/arena/METODO.md` e `docs/arena/ROADMAP.md` |
 
 As decisões que ainda são dele estão em `docs/arena/ROADMAP.md`, seção "O que só o dono decide". O registro único, com data e frase de cada decisão (`docs/arena/DECISOES.md`), vai nascer pela equipe do acervo.
 
@@ -418,8 +418,8 @@ Guardar o que foi reprovado evita repetir. A cada rodada de voto reprovada, a eq
 | O quê | Quando | Por quê | Onde está a prova |
 |---|---|---|---|
 | A versão pública com os mundos antigos | 30/11/2026, à noite, pelo dono | não tinha qualidade para ser pública; foi publicada com pressa | `docs/chegada/RETOMAR.md`; `mundos/portao.json`; fotos em `/hd/home/obra/iaorg-apoio/fotos/publica/` |
-| O escritório como palco | 30/11/2026, pelo dono | "uma plataforma de ladrilhos com mesas, com o mundo pequeno ao fundo": o bonito ficava longe e o perto era sem graça | `docs/arena/DIRECAO.md`, seção "O que foi reprovado, e por quê" |
-| A interação | 30/11/2026, pelo dono | só conversa e etiquetas; nada para fazer | `docs/arena/DIRECAO.md` |
+| O escritório como palco | 30/11/2026, pelo dono | um piso quadriculado tomado de mesas, com o mundo miúdo lá atrás: a parte bonita ficava distante e a parte próxima não prendia o olho | `docs/arena/DIRECAO.md`, seção "O que foi reprovado, e por quê" |
+| A interação | 30/11/2026, pelo dono | só de leitura, com falas e rótulos e nenhuma ação ao alcance de quem assiste | `docs/arena/DIRECAO.md` |
 | O processo de publicar uma primeira versão para cumprir prazo | 30/11/2026, pelo dono | ele prefere qualidade à pressa | `docs/arena/DIRECAO.md` |
 | Os outros cinco mundos como produto | 30/11/2026, pelo dono | só a Arena prestava | `docs/chegada/RETOMAR.md`; as fotos em `docs/chegada/fotos/`; a crítica de arte em `docs/mundos/DIRECAO-DE-ARTE.md` |
 | Quinze equipes disparadas ao mesmo tempo | 30/11/2026, 21h25 a 21h32 | o ritmo de uso subiu depressa demais e todas foram paradas no meio, deixando arquivos pela metade; desde então, uma equipe por vez | `docs/chegada/RETOMAR.md`; `docs/arena/roadmap/00-a-espinha-que-ja-existe.md`, épico B |

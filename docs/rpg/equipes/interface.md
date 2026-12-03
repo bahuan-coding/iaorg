@@ -14,7 +14,7 @@ Vale para a demonstração, a reprise de repositório e a vitrine.
 2. **Campanha e missões:** o objetivo com a barra de progresso e a lista de missões. Na vitrine e na demonstração, os nomes vêm da Narrativa.
 3. **Crônica:** o diário narrado (`narrar`, da Narrativa; sem ela, o rótulo atual).
 4. **Ficha do personagem:** ao clicar num personagem ou no quadro dele. Classe, significado, nível, título, experiência e, quando houver, a divisão por tipo de commit.
-5. **Todo tipo de interação que faz sentido:**
+5. **Nenhuma interação que faça sentido fica de fora:**
    - trocar de mundo;
    - câmera de diretor, que segue sozinha o momento mais importante e volta à vista geral;
    - aplaudir (na vitrine, `POST /api/vitrine/:slug/aplauso`, e encena ao receber `aplauso`; na demonstração, `office.aplauso?.(n)`);

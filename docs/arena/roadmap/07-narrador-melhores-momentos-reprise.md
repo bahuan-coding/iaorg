@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-Dar voz e direção à partida. O narrador conta cada lance na língua do jogo. O diretor de câmera segue a ação sozinho. Os melhores momentos são uma reprise dirigida de alguns minutos, com roteiro, câmera, cortes e trilha: é o que o visitante assiste primeiro, e é o que aparece quando ninguém está trabalhando. É aqui que se cumpre o pedido do dono: uma história que determina e controla os movimentos, para assistir por alguns minutos.
+Dar voz e direção à partida. O narrador conta cada lance na língua do jogo. O diretor de câmera segue a ação sozinho. Os melhores momentos são uma reprise dirigida de alguns minutos, com roteiro, câmera, cortes e trilha: é o que o visitante assiste primeiro, e é o que aparece quando ninguém está trabalhando. É aqui que se cumpre o pedido do dono: um enredo no comando de tudo o que se move, para ser visto em poucos minutos.
 
 ## O que o dono vê quando a fase fecha
 
@@ -63,7 +63,7 @@ Abre a página e, sem tocar em nada, assiste a três minutos da última partida:
 | AR-NARR-024 | Exportar a reprise em vídeo, por script e sem tela (`scripts/gravar-reprise.mjs`). | AR-NARR-026 | reprise | reprise | o vídeo sai em 1080p, sem quadro perdido e sem interface de depuração | arquivo de vídeo na pasta de apoio | M | a fazer |
 | AR-NARR-025 | Cartão de compartilhar: uma foto de 1200×630 do momento, tirada do mesmo quadro. | AR-NARR-018 | reprise | interface | a foto é a do momento de maior peso da reprise | a imagem gerada | P | a fazer |
 
-### Épico E · A história que controla os movimentos
+### Épico E · O enredo no comando do que se move
 
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|

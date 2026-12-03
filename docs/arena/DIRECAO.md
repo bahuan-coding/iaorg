@@ -2,9 +2,9 @@
 
 Decidida em 30/11/2026, depois de o dono do produto reprovar a versão pública. Vale por cima de `docs/rpg/VISAO.md` onde os dois discordarem.
 
-## Direção do dono, 01/12/2026, 21h20: as mecânicas são as nossas ações (vale por cima de todo o resto deste arquivo)
+## Direção do dono, 01/12/2026, 21h20: o que se joga é o nosso trabalho (vale por cima de todo o resto deste arquivo)
 
-Palavras do dono, depois de ver os vídeos: "está ficando bem mais legal"; "parece que imita a mecânica do jogo; eu não quero imitar todos os jogos"; "invista em mecânicas de ações da gente e não em mecânicas do jogo"; "todo mundo conhece o jogo, ninguém conhece a gente nem o que a gente faz: quero que as pessoas conheçam a gente e não o jogo"; "o jogo é famoso, então gostei do detalhe da mecânica que você está trazendo"; "agora chegou a hora de você entrar no jogo com a gente".
+Resumo nosso do recado do dono, depois de ver os vídeos. A Arena melhorou bastante, mas, do jeito que está, o que se vê é uma empresa fazendo a sua versão do jogo de referência, e não é para a Arena sair copiando os jogos em geral: o esforço deixa as regras do jogo de referência e vai para a mecânica que nasce do nosso trabalho real. Esse jogo dispensa apresentação, e por isso mesmo o pouco da mecânica dele que já vinha entrando agradou ao dono; já da empresa e do que ela faz ninguém ouviu falar; a vitrine, então, é dela: é a empresa que quem assiste precisa descobrir. E, a partir de agora, o dono quer a direção (o Claude) em campo, como mais um do time.
 
 O que isso decide:
 
@@ -39,7 +39,7 @@ O que isso decide:
 
 Nem todo mundo da equipe deixa rastro em git ou em sessão. Quem o dono apresentar assim entra como **NPC**: personagem fixo de todos os mundos, com nome, rosto e papel próprios, lidos da pasta local (`elenco-npcs.json`), e nunca com ação inventada a partir de dados.
 
-- **A convocadora:** é ela quem chama os times. Na Arena, a direção decide e planeja; quem soa o chamado no santuário, recebe a carta selada no portão e entrega cada caso à equipe especialista é ela. Em cada mundo ela tem uma personalidade forte e própria, escrita pelo roteirista com respeito e aprovada pelo dono.
+- **A convocadora:** em todos os mundos, uma figura que marca presença, com um feitio próprio em cada um, escrito pelo roteirista com respeito e aprovado pelo dono. Na Arena, a direção decide e planeja, e é a convocadora quem põe a decisão em marcha: soa o chamado no santuário, recebe a carta selada no portão e entrega cada caso à equipe especialista.
 - Outras pessoas apresentadas pelo dono entram no elenco, na base, com nome e rosto; o papel de cada uma é o que ele disser.
 - Na versão pública, NPC aparece só como papel ("a convocadora"), sem nome nem rosto, até o dono e a própria pessoa aprovarem.
 
@@ -47,11 +47,11 @@ Nem todo mundo da equipe deixa rastro em git ou em sessão. Quem o dono apresent
 
 ## O que foi reprovado, e por quê
 
-- **O escritório:** uma plataforma de ladrilhos com mesas, com o mundo pequeno ao fundo. O que era bonito ficava longe e o que ficava perto era sem graça.
-- **A interação:** só conversa e etiquetas. Nada para fazer.
+- **O escritório:** um piso quadriculado tomado de mesas, com o mundo miúdo lá atrás. A parte bonita ficava distante e a parte próxima não prendia o olho.
+- **A interação:** só de leitura, com falas e rótulos e nenhuma ação ao alcance de quem assiste.
 - **O processo:** publicar uma primeira versão para cumprir prazo.
 
-O único mapa aprovado foi a **Arena das Três Rotas**. O pedido: mais detalhe, reprogramar tudo, a nossa história contada e acompanhada ao vivo pela internet.
+O único mapa aprovado foi a **Arena das Três Rotas**. O pedido: um nível de detalhe maior, o código refeito do zero, e a trajetória real da empresa narrada e aberta ao público na internet, em tempo real.
 
 ## Decisões
 
@@ -99,7 +99,7 @@ O único mapa aprovado foi a **Arena das Três Rotas**. O pedido: mais detalhe, 
 - **Melhores momentos:** uma reprise dirigida de alguns minutos, com roteiro, câmera, cortes e trilha. É o que o visitante assiste primeiro. Quando ninguém está trabalhando, o site mostra os melhores momentos da última partida, e não um time simulado.
 - **Ao vivo:** a partida em curso, alimentada pelo trabalho real (estação, servidor, vitrine e ponte, que continuam valendo).
 
-## O que dá para fazer, além de conversar
+## O que cada um pode fazer na tela
 
 - **Quem assiste:** seguir um herói; abrir o painel dele (habilidades, itens, nível, histórico); arrastar a linha do tempo da partida e rever um momento; marcar um ponto no mapa; aplaudir; trocar entre câmera livre e diretor; minimapa; modo telão.
 - **Quem trabalha:** gestos do herói; chamar o time para o Guardião; comemorar a queda de uma torre.

@@ -2,7 +2,7 @@
 
 Quatro papéis, quem constrói: roteirista de campanha, pesquisador do histórico (lê o `git log` e os registros e monta a tabela de fatos) e engenheiro de ferramentas e roteirista da Arena (a bíblia é [`../ROTEIRO.md`](../ROTEIRO.md); constrói junto e vota). Modelo: a crônica e os títulos, que são texto final para o público, em Fable; a ferramenta e o teste, em Opus; a extração do histórico, em Sonnet ou Haiku.
 
-Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a seção "A nossa história"), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (seção 7, a gravação), a fase [`../roadmap/06-campanha-e-historia-real.md`](../roadmap/06-campanha-e-historia-real.md) e o tópico "história" de [`../ACERVO.md`](../ACERVO.md). O dono pediu a nossa história contada e acompanhada pela internet. Ela é contada com fatos: cada torre que cai aponta para algo que aconteceu, com data.
+Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **Não faça commit nem mexa em git.** Leia inteiros, antes de escrever: [`../DIRECAO.md`](../DIRECAO.md) (a seção "A nossa história"), [`LEIA.md`](LEIA.md), [`../INTERFACES.md`](../INTERFACES.md) (seção 7, a gravação), a fase [`../roadmap/06-campanha-e-historia-real.md`](../roadmap/06-campanha-e-historia-real.md) e o tópico "história" de [`../ACERVO.md`](../ACERVO.md). O dono pediu a trajetória real da empresa narrada e aberta ao público na internet, em tempo real. Ela é contada com fatos: cada torre que cai aponta para algo que aconteceu, com data.
 
 **Seus arquivos:** `public/arena/campanha/**`, `scripts/capitulos.mjs`, `scripts/test-campanha.mjs` e `docs/arena/CAMPANHA.md`. Não edite mais nada. Pode ler: `public/arena/partida/` (as regras e a gravação), `public/arena/historia/` (o narrador e o glossário), `docs/chegada/RETOMAR.md` e `docs/arena/DIRECAO.md` (o que aconteceu em 30/11/2026), e o `git log` do ramo.
 
@@ -18,7 +18,7 @@ Itens `AR-CAMP-001` a `AR-CAMP-024`. Em outras fases: `AR-INTE-019` (com a equip
 6. **A reprovação faz parte da história:** o capítulo conta que a primeira versão pública foi reprovada e que o trabalho recomeçou pelo mapa. Na língua do jogo, sem citar ninguém, sem esconder o fato.
 7. **Os objetivos como partidas:** o objetivo dado pelo dono abre um capítulo; ele divide o objetivo em até 11 marcos (as torres); o capítulo fecha em vitória ou em trégua, com um resumo tirado dos dados.
 8. **A crônica do capítulo:** de 10 a 20 linhas, feitas do vocabulário do narrador e dos fatos. E "onde estamos": a frase de entrada, que diz o capítulo atual e quanto falta para o Núcleo.
-9. **Acompanhar ao vivo:** o resumo de 20 s para quem chega no meio; os melhores momentos do último capítulo quando ninguém trabalha; o aviso de capítulo novo por arquivo estático; endereços que não mudam.
+9. **Ao vivo, aberto ao público:** o resumo de 20 s para quem chega no meio; os melhores momentos do último capítulo quando ninguém trabalha; o aviso de capítulo novo por arquivo estático; endereços que não mudam.
 10. **`scripts/test-campanha.mjs`** e **`docs/arena/CAMPANHA.md`** (o formato, como fechar um capítulo, como conferir os fatos).
 
 O capítulo de abertura com o projeto base (`AR-CAMP-008`) **não** é feito agora: depende do acordo do autor do projeto base, que só o dono pode pedir.

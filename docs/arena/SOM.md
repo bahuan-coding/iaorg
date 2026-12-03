@@ -1,6 +1,6 @@
 # A trilha e o som da Arena
 
-Rodada 1 da equipe de trilha e som, fechada em 01/12/2026, 21h40. Régua: [`equipes/som.md`](equipes/som.md). Direção: [`DIRECAO.md`](DIRECAO.md) (a seção do topo, de 01/12/2026, 21h20: as mecânicas são as nossas ações).
+Rodada 1 da equipe de trilha e som, fechada em 01/12/2026, 21h40. Régua: [`equipes/som.md`](equipes/som.md). Direção: [`DIRECAO.md`](DIRECAO.md) (a seção do topo, de 01/12/2026, 21h20: o que se joga é o nosso trabalho).
 
 **Ninguém ouviu nada disto.** Tudo o que está abaixo foi medido por máquina. O ouvido é do dono do produto: a prova humana está pendente em cada critério que depende de ouvir (seção 9).
 

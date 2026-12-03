@@ -3,7 +3,7 @@
 - **Data e hora:** 01/12/2026, 22h01 (conferida com `date`)
 - **Quem votou:** um olho do júri, no papel de espectador que nunca viu a Arena, não conhece a empresa nem as pessoas
 - **O que foi julgado:** o roteiro do episódio 1 ("O portão fechado"), revisão 1, e a partida em texto de onde ele saiu. Os dois ficam na pasta local, fora do git, porque levam nomes reais e a marca.
-- **Régua usada:** a régua de 13 critérios do roteiro (premissa, personagens, verdade, estrutura, ritmo, preparação e pagamento, cenário, câmera, voz, gancho, privacidade, originalidade, nós e não o jogo)
+- **Régua usada:** a régua de 13 critérios do roteiro (premissa, personagens, verdade, estrutura, ritmo, preparação e pagamento, cenário, câmera, voz, gancho, privacidade, originalidade, a empresa em primeiro plano)
 - **O que o júri recebeu:** só os dois arquivos da pasta local `public/arena/local/nossa-partida/` (o roteiro e a partida em texto). Nada mais foi lido.
 - **Modelo e formato do júri:** um agente, um olho
 
@@ -60,7 +60,7 @@ Saí sabendo quem manda, quem faz e qual é a regra do jogo. Não saí sabendo p
 | 10. Gancho | 7 | a direção entra no jogo e é bom; a pergunta final ("o mapa precisa subir de 8,5 para 9,5") é nota de júri sobre uma vitrine, e eu não sei por que torcer por ela |
 | 11. Privacidade | 9 | nenhum texto do dono; só assinatura e reação classificada; o epíteto ficou fora. Pendente e marcado: a frase da empresa e a ilustração do balcão ainda dependem do OK do dono |
 | 12. Originalidade | 7,5 | Mirante, Quadro, Ampulheta, Estafeta, Tribunal e Portão são nossos; o chefe que sobe da cova à beira do rio, a classe de mago e a Coroa guardada por duas torres são o gênero quase sem mudança |
-| 13. Nós, não o jogo | 7,5 | as mecânicas da frente são nossas (ordem, plano, Chamado, júri, medida, entrega, cota, portão), e isso funciona; mas o que a empresa faz para os clientes aparece em 4 s de ilustração e no escudo; nenhuma interação de negócio; o episódio ensina como a empresa trabalha por dentro, não o que ela vende, e os clímaxes ainda se vestem de torre e Coroa |
+| 13. A empresa em primeiro plano | 7,5 | as mecânicas da frente são nossas (ordem, plano, Chamado, júri, medida, entrega, cota, portão), e isso funciona; mas o que a empresa faz para os clientes aparece em 4 s de ilustração e no escudo; nenhuma interação de negócio; o episódio ensina como a empresa trabalha por dentro, não o que ela vende, e os clímaxes ainda se vestem de torre e Coroa |
 
 ## Nota do olho
 

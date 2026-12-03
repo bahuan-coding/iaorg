@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-A interface de quem assiste, na língua do gênero: a barra do topo com o relógio, o minimapa, o registro de eventos, o painel do herói, a linha do tempo e a câmera de espectador. Quem joga entende sem explicação. Quem nunca jogou aprende em vinte segundos. Funciona do celular ao telão. A interação reprovada foi "só conversa e etiquetas": aqui há o que fazer.
+A interface de quem assiste, na língua do gênero: a barra do topo com o relógio, o minimapa, o registro de eventos, o painel do herói, a linha do tempo e a câmera de espectador. Quem joga entende sem explicação. Quem nunca jogou aprende em vinte segundos. Funciona do celular ao telão. A interação reprovada era só de leitura, com falas e rótulos: aqui há o que fazer.
 
 ## O que o dono vê quando a fase fecha
 

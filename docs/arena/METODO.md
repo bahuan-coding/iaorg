@@ -1,15 +1,15 @@
 # O método de trabalho da Arena
 
-Fixado pelo dono do produto em 01/12/2026. Vale para qualquer pessoa ou agente que execute uma tarefa na Arena. Nas palavras dele: "qualquer que seja a pessoa que execute a tarefa tem que fazer assim".
+Fixado pelo dono do produto em 01/12/2026. Vale para todo mundo que trabalha na Arena, gente ou agente; ele deixou claro que é obrigatório e não tem exceção.
 
-O que ele pediu:
+O que ele pediu, nas nossas palavras:
 
-- as informações ficam guardadas **por tópicos, como um documentário**;
-- as observações são feitas **entre telas, sob tópicos**;
-- cada inserção é refeita **dentro de um contexto**, até ser avaliada como **excelente** ("a gente vai otimizando");
-- o roadmap fica bem documentado, "pra todo mundo ter todo o acervo necessário".
+- um acervo no feitio de **documentário**, com **um tópico para cada assunto**;
+- o que se nota **na passagem de uma tela para outra** vai para o tópico certo;
+- cada acréscimo é refeito **no lugar onde vai viver**, volta após volta, até a régua dizer que está **excelente**;
+- o roadmap é escrito de modo a não deixar ninguém sem o material de que precisa.
 
-E, por escrito: roadmap vivo, sem pendências, qualidade máxima, uma equipe por vez.
+E mais: a qualidade no topo da régua, sem concessão; e, na parte escrita da mesma mensagem, um roadmap sempre em dia e sem nada em aberto e uma equipe trabalhando de cada vez.
 
 ## O método em seis passos
 

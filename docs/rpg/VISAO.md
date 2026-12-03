@@ -1,6 +1,6 @@
 # IAORG RPG: a empresa é o jogo
 
-Direção de jogo, escrita em 30/11/2026 a pedido do André: "monte um jogo de RPG de uma empresa, quero imersão completa, quero gente olhando trilha sonora".
+Direção de jogo, escrita em 30/11/2026 a pedido do dono: um RPG ambientado numa empresa, com uma experiência que envolva por inteiro e pessoas da equipe responsáveis pela trilha sonora.
 
 ## A ideia
 

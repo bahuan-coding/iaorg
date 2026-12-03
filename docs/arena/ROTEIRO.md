@@ -1,6 +1,6 @@
 # A bíblia do roteiro da Arena
 
-Escrita em 01/12/2026 pelo roteirista-chefe, com um diretor de câmera de transmissão e um assistente de continuidade, sob a direção nova do dono do produto (topo de [`DIRECAO.md`](DIRECAO.md)): **as mecânicas da Arena são as nossas ações; o gênero de três rotas é o palco; a direção entra no jogo como personagem.** Vale para todos os times que põem alguma coisa na tela.
+Escrita em 01/12/2026 pelo roteirista-chefe, com um diretor de câmera de transmissão e um assistente de continuidade, sob a direção nova do dono do produto (topo de [`DIRECAO.md`](DIRECAO.md)): **na Arena, o que se joga é o nosso trabalho; o gênero de três rotas é o palco; a direção entra no jogo como personagem.** Vale para todos os times que põem alguma coisa na tela.
 
 Este arquivo vai para o git, que é público: aqui ninguém tem nome, a empresa não tem marca e nenhum fato tem hora. As pessoas aparecem pelo papel (o dono do produto, o fundador, a direção, a convocadora, a estrategista, as equipes, os júris). O episódio com os nomes, a marca e as horas fica só na pasta local da partida, fora do git.
 
@@ -395,7 +395,7 @@ Cada olho do júri dá a cada critério uma nota de 0 a 10, de meio em meio pont
 | 10 | Gancho | quem assiste quer o próximo episódio |
 | 11 | Privacidade | nada estratégico nem pessoal além do que o dono autorizou; texto de pedido nunca aparece |
 | 12 | Originalidade | nada copiado de jogo, série ou marca existente |
-| 13 | Nós, não o jogo | quem assiste aprende quem somos e o que fazemos; as mecânicas em primeiro plano são ações nossas (a ordem do dono, o plano e as equipes da direção, o júri, a medida, a entrega, a energia das contas, as interações de negócio); a língua do gênero é só o palco |
+| 13 | A empresa em primeiro plano | quem assiste aprende quem somos e o que fazemos; as mecânicas em primeiro plano são ações nossas (a ordem do dono, o plano e as equipes da direção, o júri, a medida, a entrega, a energia das contas, as interações de negócio); a língua do gênero é só o palco |
 
 **Como ler o critério 6 na nossa Arena:** os grandes momentos do gênero têm nome nosso. O Guardião é o **Apagão** (o incidente); a suprema é a **Voz Forte**; o Núcleo é **o objetivo**; a torre que cai é a **aprovação** de um marco. O júri julga o anúncio e a consequência de cada um deles e, também, os da virada de cada episódio.
 

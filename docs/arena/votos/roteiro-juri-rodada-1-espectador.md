@@ -53,7 +53,7 @@ Saio sabendo isto: existe uma empresa, um chefe manda, uma IA planeja, agentes c
 | 10 | Gancho | 7,0 | "Continua" com a direção na rota e a Coroa de pé é uma imagem. Falta uma pergunta concreta: o que ela vai fazer agora, e o que acontece se a nota não vier. |
 | 11 | Privacidade | 8,0 | Nenhum texto do dono aparece, e a frase do negócio está marcada para conferir. Mas o episódio expõe a leitura de cota e a troca entre contas da direção, que é detalhe operacional interno e não deveria ir para uma versão pública sem o OK do dono. |
 | 12 | Originalidade | 8,0 | As ações (Voz, Quadro, Chamado, Tribunal, Estafeta, Ampulheta) são próprias. Mas o Guardião na cova do rio, as torres em três camadas e a Coroa ficam muito colados ao gênero de referência. |
-| 13 | Nós, não o jogo | 6,5 | Avançou muito: as ações estão em primeiro plano. Ainda assim, os pagamentos emocionais continuam sendo do jogo: torre cai, tropas descem, "a Coroa de pé" fecha o episódio. E o que a empresa faz para o cliente aparece numa linha só, sem nenhuma ação de negócio em cena. Saio sabendo como a empresa trabalha, não o que ela vende. |
+| 13 | A empresa em primeiro plano | 6,5 | Avançou muito: as ações estão em primeiro plano. Ainda assim, os pagamentos emocionais continuam sendo do jogo: torre cai, tropas descem, "a Coroa de pé" fecha o episódio. E o que a empresa faz para o cliente aparece numa linha só, sem nenhuma ação de negócio em cena. Saio sabendo como a empresa trabalha, não o que ela vende. |
 
 Média: 7,2. Como há critérios abaixo de 9, a nota do olho é a do pior: **6,0**.
 

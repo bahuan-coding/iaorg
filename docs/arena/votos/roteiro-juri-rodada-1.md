@@ -1,6 +1,6 @@
 # Voto: `roteiro`, rodada 1 (júri)
 
-Molde: [`_modelo.md`](_modelo.md). Régua: [`../ROTEIRO.md`](../ROTEIRO.md), seção 7 (treze critérios, com o 13, "nós, não o jogo").
+Molde: [`_modelo.md`](_modelo.md). Régua: [`../ROTEIRO.md`](../ROTEIRO.md), seção 7 (treze critérios, com o 13, "a empresa em primeiro plano").
 
 - **Data e hora:** 01/12/2026, 21h46 (conferida com `date`).
 - **Quem votou:** o júri do roteiro (o voto que vale). Nenhum dos três olhos escreveu o roteiro, nem leu as auditorias anteriores, as respostas do roteirista ou outros votos de roteiro.
@@ -32,7 +32,7 @@ Este arquivo vai para o git público: as pessoas aparecem pelo papel, a empresa 
 | 10. Gancho | 8 | 8,5 | 8 | A direção entrando no jogo é uma boa última imagem, e o placar real é honesto. Falta a pergunta concreta do próximo episódio (qual júri volta, com que nota a bater); "Continua" sem título. |
 | 11. Privacidade | 9 | 9 | 8,5 | Nenhum texto do dono na tela; a bíblia pública não tem nome, marca nem hora. Mas a cena 4:24 ("o dono recusa o rótulo": a placa de classe cai e o nome entra) encena o conteúdo da ordem, que a ficha 1.1 proíbe até como paráfrase; o certo é mostrar o Veredito e a mudança como decisão da direção. |
 | 12. Originalidade | 9 | 9 | 9 | Glossário próprio, com as trocas de "Núcleo" e "mensageiro". O Guardião numa cova junto ao rio é convenção do gênero, livre. |
-| 13. Nós, não o jogo | 8 | 8,5 | 8 | A prova das três linhas passa no "como trabalhamos": o dono manda, a direção planeja e chama equipes, júris de fora dão nota, só passa com 9,5, nada sai sem o dono. Falha no "o que fazemos": o negócio da empresa aparece numa linha de 6 s e não volta; todo o trabalho mostrado é construir a própria Arena, e quem assiste pode sair achando que a empresa faz jogos. A Carta Selada não entra (sem dado, corretamente). E a partida em texto, que alimenta a tela, ainda fala a língua do jogo por cima das nossas ações: "solta a SUPREMA" (linhas 21, 58, 473), "ganha o item" (67, 313), "classe Arquimago" (13), "o Guardião é vencido" num júri que reprovou (802, 895). |
+| 13. A empresa em primeiro plano | 8 | 8,5 | 8 | A prova das três linhas passa no "como trabalhamos": o dono manda, a direção planeja e chama equipes, júris de fora dão nota, só passa com 9,5, nada sai sem o dono. Falha no "o que fazemos": o negócio da empresa aparece numa linha de 6 s e não volta; todo o trabalho mostrado é construir a própria Arena, e quem assiste pode sair achando que a empresa faz jogos. A Carta Selada não entra (sem dado, corretamente). E a partida em texto, que alimenta a tela, ainda fala a língua do jogo por cima das nossas ações: "solta a SUPREMA" (linhas 21, 58, 473), "ganha o item" (67, 313), "classe Arquimago" (13), "o Guardião é vencido" num júri que reprovou (802, 895). |
 
 ## Os fatos que não batem (olho AR)
 

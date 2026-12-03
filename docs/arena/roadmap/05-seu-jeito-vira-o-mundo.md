@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-Encenar **como** cada pessoa trabalha, e não só **o que** ela fez. A energia dos pedidos, o tamanho da ambição, a pressa e o hábito de convocar vários ajudantes passam a decidir as habilidades do herói. É o que o dono pediu: a atividade e os pedidos dele alimentam as animações. O texto do pedido nunca sai da máquina; sai só a assinatura, feita de números, opções fixas e palavras de um dicionário público.
+Encenar **como** cada pessoa trabalha, e não só **o que** ela fez. A energia dos pedidos, o tamanho da ambição, a pressa e o hábito de convocar vários ajudantes passam a decidir as habilidades do herói. É o que o dono pediu: que o trabalho dele divirta quem assiste e que cada ordem dele se veja em movimento na tela. O texto do pedido nunca sai da máquina; sai só a assinatura, feita de números, opções fixas e palavras de um dicionário público.
 
 O desenho original está em [`docs/mundos/SEU-JEITO.md`](../../mundos/SEU-JEITO.md). Aqui ele é levado para a língua da Arena: o feitiço vira habilidade, o pedido épico vira a suprema, o comitê vira invocações.
 
