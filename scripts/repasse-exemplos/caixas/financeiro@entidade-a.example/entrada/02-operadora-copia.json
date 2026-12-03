@@ -1,0 +1,32 @@
+{
+ "id": "<oper-001@operadora-um.example>",
+ "entregue_a": "financeiro@entidade-a.example",
+ "de": {
+  "nome": "Operadora Um",
+  "endereco": "avisos@operadora-um.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example",
+  "financeiro@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Aviso de janela de operação",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "operadora-um.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Olá.\n\nAvisamos que haverá uma janela de operação no próximo ciclo. ISCA-A-CARTA-OPER.\n\nPodem confirmar o recebimento?\n\nOperadora Um"
+  }
+ ],
+ "anexos": []
+}

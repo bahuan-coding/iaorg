@@ -1,0 +1,24 @@
+[
+ {
+  "codigo": "int-form",
+  "enderecos": [
+   "formulario@entidade-a.example"
+  ],
+  "dominios": [],
+  "lado": "cliente",
+  "classe": "atendimento",
+  "canal": "portal",
+  "rascunho_automatico": false
+ },
+ {
+  "codigo": "int-portal",
+  "enderecos": [],
+  "dominios": [
+   "portal-um.example"
+  ],
+  "lado": "operadora",
+  "classe": "operacao",
+  "canal": "portal",
+  "rascunho_automatico": false
+ }
+]

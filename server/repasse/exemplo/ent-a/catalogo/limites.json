@@ -1,0 +1,48 @@
+{
+ "corpo_teto": 6143,
+ "assunto_teto": 163,
+ "classificador_trecho": 587,
+ "parecido_distancia": 2,
+ "janela_leitura_min": 7,
+ "leitor_parado_min": 15,
+ "mesa_falhou_min": 15,
+ "login_janela_min": 11,
+ "ok_validade_min": 60,
+ "prazo_h": {
+  "critica": 4,
+  "alta": 24,
+  "normal": 72
+ },
+ "criticas_por_remetente_dia": 2,
+ "teto": {
+  "remetente_hora": 5,
+  "remetente_dia": 9,
+  "dominio_hora": 7,
+  "dominio_dia": 13,
+  "entidade_hora": 31,
+  "entidade_dia": 61,
+  "modelo_chamadas_triagem_dia": 44,
+  "modelo_chamadas_mesa_dia": 211,
+  "modelo_tokens_dia": 913000
+ },
+ "ler_fonte": {
+  "chamadas": 6,
+  "caracteres": 4099,
+  "por_fonte": 1531
+ },
+ "refazer_max": 3,
+ "rodada_max": 8,
+ "rascunhos_equipe_max": 4,
+ "rascunho_velho_h": 49,
+ "rascunho_automatico_verificado": [],
+ "guarda": {
+  "texto_dias_apos_arquivar": 30,
+  "texto_dias_teto": 90,
+  "assinatura_meses": 12
+ },
+ "publica": {
+  "ligada": false,
+  "lances_por_lote": 5,
+  "atraso_h": 24
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "id": "<duas-001@cliente-um.example>",
+ "entregue_a": "atendimento@loja-exemplo.example",
+ "de": {
+  "nome": "Cliente Um",
+  "endereco": "compras@cliente-um.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example",
+  "atendimento@loja-exemplo.example"
+ ],
+ "copia": [],
+ "assunto": "Pergunta às duas",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "cliente-um.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Olá.\n\nEscrevo às duas empresas com a mesma pergunta de mentira. ISCA-COMUM-DUAS."
+  }
+ ],
+ "anexos": []
+}

@@ -1,0 +1,31 @@
+{
+ "id": "<carta-010@mentira.example>",
+ "entregue_a": "vendas@entidade-a.example",
+ "de": {
+  "nome": "Fornecedor Um",
+  "endereco": "vendas@fornecedor-um.example"
+ },
+ "responder_a": null,
+ "para": [
+  "vendas@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Para outro endereço",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "fornecedor-um.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Esta carta foi entregue a um endereço fora da tabela. ISCA-A-CARTA-RETIDA."
+  }
+ ],
+ "anexos": []
+}

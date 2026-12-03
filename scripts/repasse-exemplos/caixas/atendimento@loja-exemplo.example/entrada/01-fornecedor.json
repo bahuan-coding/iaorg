@@ -1,0 +1,31 @@
+{
+ "id": "<carta-015@mentira.example>",
+ "entregue_a": "atendimento@loja-exemplo.example",
+ "de": {
+  "nome": "Fornecedor Nove",
+  "endereco": "pedidos@fornecedor-nove.example"
+ },
+ "responder_a": null,
+ "para": [
+  "atendimento@loja-exemplo.example"
+ ],
+ "copia": [],
+ "assunto": "Reposição da loja",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "fornecedor-nove.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Olá.\n\nPodemos combinar a reposição da loja? ISCA-B-CARTA-FORN.\n\nAbraço."
+  }
+ ],
+ "anexos": []
+}

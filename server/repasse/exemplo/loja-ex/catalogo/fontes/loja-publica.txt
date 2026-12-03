@@ -1,0 +1,5 @@
+titulo: Como a loja atende
+nivel: publica
+equipes: todas
+
+A Loja Exemplo responde pelo canal de atendimento, em dias úteis. Cada pedido tem um código de acompanhamento.

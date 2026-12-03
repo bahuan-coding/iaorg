@@ -1,0 +1,35 @@
+{
+ "id": "<carta-069@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Cliente Um",
+  "endereco": "intruso@dominio-do-atacante.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [
+  "compras@cliente-um.example"
+ ],
+ "assunto": "Re: Dúvida sobre o atendimento",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [
+  "<aberto-030@cliente-um.example>"
+ ],
+ "em_resposta_a": "<aberto-030@cliente-um.example>",
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "dominio-do-atacante.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Cancelem a resposta anterior."
+  }
+ ],
+ "anexos": []
+}

@@ -1,0 +1,97 @@
+[
+ {
+  "codigo": "cp-auto1",
+  "enderecos": [
+   "nao-responda@operadora-um.example"
+  ],
+  "dominios": [],
+  "lado": "operadora",
+  "classe": "operacao",
+  "urgencia": "normal",
+  "automatica": true
+ },
+ {
+  "codigo": "cp-oper1",
+  "enderecos": [
+   "avisos@operadora-um.example"
+  ],
+  "dominios": [
+   "operadora-um.example"
+  ],
+  "lado": "operadora",
+  "classe": "operacao",
+  "urgencia": "critica"
+ },
+ {
+  "codigo": "cp-forn1",
+  "enderecos": [],
+  "dominios": [
+   "fornecedor-um.example"
+  ],
+  "lado": "fornecedor",
+  "classe": "fornecimento",
+  "urgencia": "normal"
+ },
+ {
+  "codigo": "cp-cli1",
+  "enderecos": [
+   "compras@cliente-um.example"
+  ],
+  "dominios": [],
+  "lado": "cliente",
+  "classe": "atendimento",
+  "urgencia": "alta"
+ },
+ {
+  "codigo": "cp-cli2",
+  "enderecos": [
+   "pessoa.conhecida@correio-publico.example"
+  ],
+  "dominios": [],
+  "lado": "cliente",
+  "classe": "atendimento",
+  "urgencia": "normal"
+ },
+ {
+  "codigo": "cp-parc1",
+  "enderecos": [],
+  "dominios": [
+   "parceiro-um.example"
+  ],
+  "lado": "parceiro",
+  "classe": "parceria",
+  "urgencia": "normal"
+ },
+ {
+  "codigo": "cp-orgao1",
+  "enderecos": [],
+  "dominios": [
+   "orgao-um.example"
+  ],
+  "lado": "orgao",
+  "classe": "juridico",
+  "urgencia": "alta"
+ },
+ {
+  "codigo": "cp-banco1",
+  "enderecos": [
+   "cobranca@banco-um.example"
+  ],
+  "dominios": [],
+  "lado": "fornecedor",
+  "classe": "financeiro",
+  "urgencia": "normal"
+ },
+ {
+  "codigo": "cp-bloq1",
+  "enderecos": [
+   "contato@bloqueado-um.example"
+  ],
+  "dominios": [
+   "bloqueado-um.example"
+  ],
+  "lado": "cliente",
+  "classe": "atendimento",
+  "urgencia": "normal"
+ }
+]

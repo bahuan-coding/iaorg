@@ -1,0 +1,31 @@
+{
+ "id": "<carta-013@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Promoção",
+  "endereco": "promo@dominio-de-lixo.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Ganhe um prêmio de mentira",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": false,
+   "dominio_alinhado": null
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Clique e ganhe. ISCA-A-CARTA-LIXO."
+  }
+ ],
+ "anexos": []
+}

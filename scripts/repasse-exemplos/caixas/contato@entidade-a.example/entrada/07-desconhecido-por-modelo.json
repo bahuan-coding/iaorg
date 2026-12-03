@@ -1,0 +1,31 @@
+{
+ "id": "<carta-005@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Pessoa",
+  "endereco": "pessoa@outro-correio.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Preciso de ajuda",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": false,
+   "dominio_alinhado": null
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Oi.\n\nNão consigo achar o meu pedido. Podem ajudar? ISCA-A-CARTA-MODELO."
+  }
+ ],
+ "anexos": []
+}

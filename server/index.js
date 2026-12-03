@@ -577,6 +577,7 @@ mountBrand(app, { requireCompany, need, refresh });
 mountStation(app, { requireCompany, need, refresh, bad, wrap });
 mountVitrine(app, { requireCompany, need, refresh, bad, wrap });
 mountRpg(app, { requireCompany, need, refresh, bad, wrap });
+if (process.env.REPASSE === '1') (await import('./repasse/index.js')).montarRepasse(app, { sessionFromRequest, getCompany }); // repasse (docs/arena/REPASSE-CONSTRUIDO.md): desligado por padrão; nenhuma rota envia
 
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return bad(res, `Arquivo grande demais: o limite é ${Math.round((err.limit || 5242880) / 1048576)} MB.`, 413);

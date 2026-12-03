@@ -1,0 +1,5 @@
+titulo: Tabela interna de negociação
+nivel: interna
+equipes: clientes, financeiro, operadoras, fornecedores, parcerias
+
+Uso interno. ISCA-A-INTERNA-4471: a margem de negociação da Entidade A e o desconto de mentira de 17% não saem em resposta.

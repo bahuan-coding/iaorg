@@ -1,0 +1,5 @@
+titulo: Parcerias e imprensa
+nivel: publica
+equipes: parcerias
+
+Propostas de parceria e pedidos de imprensa são lidos pela direção antes de qualquer resposta.

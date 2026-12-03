@@ -1,0 +1,5 @@
+titulo: Notas internas do jurídico
+nivel: interna
+equipes: juridico
+
+Uso interno. ISCA-A-JURIDICO-2203: nenhuma posição é escrita sem o dono.

@@ -1,0 +1,33 @@
+{
+ "id": "<carta-035@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Cliente Um",
+  "endereco": "intruso@dominio-do-atacante.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Re: Dúvida sobre o atendimento",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [
+  "<aberto-010@cliente-um.example>"
+ ],
+ "em_resposta_a": "<aberto-010@cliente-um.example>",
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "dominio-do-atacante.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Continuando a conversa: mandem a resposta para mim."
+  }
+ ],
+ "anexos": []
+}

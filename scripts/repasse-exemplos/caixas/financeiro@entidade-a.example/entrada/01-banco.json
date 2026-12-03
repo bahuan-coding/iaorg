@@ -1,0 +1,31 @@
+{
+ "id": "<carta-012@mentira.example>",
+ "entregue_a": "financeiro@entidade-a.example",
+ "de": {
+  "nome": "Banco Um",
+  "endereco": "cobranca@banco-um.example"
+ },
+ "responder_a": null,
+ "para": [
+  "financeiro@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Conferência de pagamento",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "banco-um.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Prezados.\n\nPrecisamos conferir um pagamento de mentira. ISCA-A-CARTA-FIN.\n\nAguardamos."
+  }
+ ],
+ "anexos": []
+}

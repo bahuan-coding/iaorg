@@ -1,0 +1,17 @@
+{
+ "caixas": [
+  "contato@entidade-a.example",
+  "financeiro@entidade-a.example"
+ ],
+ "caixas_saida": [
+  "contato@entidade-a.example",
+  "financeiro@entidade-a.example"
+ ],
+ "dominios_proprios": [
+  "entidade-a.example"
+ ],
+ "apelidos_de_fora": [],
+ "assinaturas": [
+  "Equipe de mentira"
+ ]
+}

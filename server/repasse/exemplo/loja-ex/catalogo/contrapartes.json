@@ -1,0 +1,32 @@
+[
+ {
+  "codigo": "cp-forn9",
+  "enderecos": [],
+  "dominios": [
+   "fornecedor-nove.example"
+  ],
+  "lado": "fornecedor",
+  "classe": "fornecimento",
+  "urgencia": "alta"
+ },
+ {
+  "codigo": "cp-oper9",
+  "enderecos": [
+   "suporte@operadora-nove.example"
+  ],
+  "dominios": [],
+  "lado": "operadora",
+  "classe": "operacao",
+  "urgencia": "critica"
+ },
+ {
+  "codigo": "cp-cli9",
+  "enderecos": [
+   "compras@cliente-um.example"
+  ],
+  "dominios": [],
+  "lado": "cliente",
+  "classe": "atendimento",
+  "urgencia": "normal"
+ }
+]

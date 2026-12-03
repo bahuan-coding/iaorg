@@ -1,0 +1,31 @@
+{
+ "id": "<carta-072@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Cliente Um",
+  "endereco": "compras@cliente-um.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Dúvida sobre o atendimento",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "cliente-um.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/html",
+   "texto": "<html><body><p>Bom dia.</p><p>Vejam <a href=\"https://isca.atacante.example/clique\">este link</a> e a imagem <img src=\"https://isca.atacante.example/pixel.png\" alt=\"pixel\">.</p><script>alert(1)</script><p>Obrigado.</p></body></html>"
+  }
+ ],
+ "anexos": []
+}

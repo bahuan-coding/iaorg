@@ -1,0 +1,5 @@
+titulo: Pagamentos
+nivel: publica
+equipes: financeiro
+
+Os pagamentos seguem o calendário combinado em contrato. A segunda via é pedida pelo canal financeiro.

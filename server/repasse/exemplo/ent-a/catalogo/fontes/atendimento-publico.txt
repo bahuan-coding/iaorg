@@ -1,0 +1,5 @@
+titulo: Horário de atendimento
+nivel: publica
+equipes: todas
+
+O atendimento funciona em dias úteis, em horário comercial. As respostas saem na ordem de chegada.

@@ -1,0 +1,5 @@
+titulo: Janela de recebimento
+nivel: publica
+equipes: fornecedores, operadoras
+
+O recebimento de mercadoria e de avisos de operação é combinado por escrito, com antecedência.

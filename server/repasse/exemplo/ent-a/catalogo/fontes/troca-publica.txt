@@ -1,0 +1,5 @@
+titulo: Política de troca
+nivel: publica
+equipes: clientes
+
+A troca é pedida pelo formulário do site e analisada pela equipe. O pedido precisa do código da compra.

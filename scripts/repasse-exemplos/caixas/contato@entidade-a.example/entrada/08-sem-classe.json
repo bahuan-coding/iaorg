@@ -1,0 +1,31 @@
+{
+ "id": "<carta-006@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Remetente Estranho",
+  "endereco": "contato@dominio-estranho.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Olá",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "dominio-estranho.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Olá.\n\nQueria falar com vocês sobre um assunto. ISCA-A-CARTA-SEMCLASSE."
+  }
+ ],
+ "anexos": []
+}

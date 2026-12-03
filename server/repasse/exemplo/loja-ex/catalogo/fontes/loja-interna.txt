@@ -1,0 +1,5 @@
+titulo: Custos internos da loja
+nivel: interna
+equipes: clientes, fornecedores, operadoras
+
+Uso interno. ISCA-B-INTERNA-9902: o custo de mentira por pedido não sai em resposta.

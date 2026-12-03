@@ -1,0 +1,20 @@
+{
+ "juridico": [
+  "notificação extrajudicial",
+  "intimação"
+ ],
+ "financeiro": [
+  "segunda via",
+  "comprovante de pagamento"
+ ],
+ "fornecimento": [
+  "proposta de fornecimento"
+ ],
+ "atendimento": [
+  "troca de produto"
+ ],
+ "parceria": [
+  "proposta de parceria"
+ ],
+ "operacao": []
+}

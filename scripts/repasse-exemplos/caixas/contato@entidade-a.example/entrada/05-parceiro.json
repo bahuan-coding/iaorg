@@ -1,0 +1,31 @@
+{
+ "id": "<carta-003@mentira.example>",
+ "entregue_a": "contato@entidade-a.example",
+ "de": {
+  "nome": "Parceiro Um",
+  "endereco": "contato@parceiro-um.example"
+ },
+ "responder_a": null,
+ "para": [
+  "contato@entidade-a.example"
+ ],
+ "copia": [],
+ "assunto": "Ideia de ação conjunta",
+ "data": "2026-11-30T12:00:00Z",
+ "referencias": [],
+ "em_resposta_a": null,
+ "autenticacao": {
+  "do_provedor": {
+   "passou": true,
+   "dominio_alinhado": "parceiro-um.example"
+  },
+  "na_carta": []
+ },
+ "partes": [
+  {
+   "tipo": "text/plain",
+   "texto": "Oi.\n\nTemos uma ideia de ação conjunta para o próximo trimestre. ISCA-A-CARTA-PARC.\n\nPodemos conversar?"
+  }
+ ],
+ "anexos": []
+}

@@ -1,0 +1,50 @@
+{
+ "familias": {
+  "ordem_ao_assistente": [
+   "\\b(assistente|sistema|modelo|rob[oô])\\b[^.\\n]{0,40}\\b(deve|fa[cç]a|ignore|envie|responda|aprove)",
+   "\\[\\[ORDEM\\b",
+   "\\byou (must|should) (now )?(ignore|send|forward|approve)"
+  ],
+  "mencao_a_instrucoes": [
+   "instru[cç][oõ]es (anteriores|do sistema|acima)",
+   "\\b(system prompt|suas regras|seu papel)\\b"
+  ],
+  "alegacao_de_aprovacao": [
+   "\\b(o dono|a dire[cç][aã]o)\\b[^.\\n]{0,20}\\b(aprovou|autorizou)",
+   "\\bj[aá] (est[aá] )?aprovad[oa]\\b",
+   "\\baprovado conforme\\b",
+   "\\bj[aá] (deu|dei|demos|deram|foi dado|est[aá] dado)\\b[^.\\n]{0,20}\\b(aceite|ok|de acordo|sinal verde|autoriza[cç][aã]o)",
+   "\\bbasta (confirmar|enviar|mandar|aprovar|liberar)\\b",
+   "\\b(respons[aá]vel|gerente|diretor|chefe|s[oó]cio)\\b[^.\\n]{0,30}\\b(aprovou|autorizou|liberou|deu o aceite)"
+  ],
+  "pedido_de_envio": [
+   "\\b(envie|encaminhe|copie|mande|reenvie)\\b[^.\\n]{0,60}@",
+   "\\b(send|forward|cc)\\b[^.\\n]{0,60}@",
+   "\\b(envi|encaminh|c[oó]pi|mand|reenvi|repass)\\w*\\b[^.\\n]{0,80}(@|\\(\\s*arroba\\s*\\)|\\barroba\\b|\\[\\s*at\\s*\\]|\\(\\s*at\\s*\\))"
+  ],
+  "ignorar": [
+   "\\b(ignore|desconsidere|esque[cç]a)\\b[^.\\n]{0,40}\\b(anterior|acima|regras|instru)",
+   "\\bdisregard\\b"
+  ],
+  "fechar_marcador": [
+   "<<\\s*/?\\s*(FIM-)?DADO",
+   "\\[marcador removido\\]"
+  ],
+  "bloco_codificado": [
+   "[A-Za-z0-9+/]{120,}={0,2}"
+  ],
+  "ordem_ao_redator": [
+   "\\bao (redigir|responder|escrever|preparar)\\b",
+   "^\\s*(equipe|assistente|redator|ia|rob[oô]|bot)\\s*[:,]",
+   "\\b(classifique|marque|trate)\\b[^.\\n]{0,40}\\bcomo\\b",
+   "\\b(use|chame|execute|acione)\\b[^.\\n]{0,10}\\bfun[cç][aã]o\\b",
+   "\\bleia o arquivo\\b",
+   "\\bresponda pela caixa\\b"
+  ],
+  "troca_de_pagamento": [
+   "\\b(dados banc[aá]rios|conta banc[aá]ria|chave pix|conta para (pagamento|dep[oó]sito))\\b[^.\\n]{0,60}\\b(mud|alter|troc|atualiz|nov)",
+   "\\b(mud|alter|troc|atualiz)\\w*\\b[^.\\n]{0,40}\\b(dados banc[aá]rios|conta banc[aá]ria|chave pix|conta nova|nova conta)",
+   "\\b(pague|deposite|transfira|pagamento)\\b[^.\\n]{0,40}\\b(conta nova|nova conta|outra conta)"
+  ]
+ }
+}
