@@ -1,0 +1,39 @@
+{
+  "leia": "O que a página pública leva e o que fica de fora (AR-PUBL-006, AR-PUBL-027). A montagem (mundos/montagem/arena.mjs) parte da página da Arena e segue os imports; esta lista diz só as exceções. O import() por modelo leva só os nomes da lista que o módulo declara (listasPorModelo), e arquivo da pasta que a página não usa tem de estar em fora, com o motivo, ou a montagem para. site: o ramo ligado ao site e o endereço, que o botão de fechar usa. Mudou a Arena? A prova de rede (mundos/ferramentas/rede.mjs) diz se a montagem ainda bate com o que a página pede.",
+  "titulo": "IAORG Arena",
+  "descricao": "O trabalho real de uma equipe de pessoas e agentes de IA, contado como uma partida no mapa de três rotas.",
+  "pagina": "public/arena.html",
+  "fora": {
+    "/arena/simulador.js": "o simulador antigo (só com ?fonte=demo, que a pública não aceita)",
+    "/arena/unidades.js": "o desenho do simulador antigo (só com ?fonte=demo)",
+    "/arena/partida/fonte-simulada.js": "a fonte simulada: no lugar dela entra a fonte pública, que só toca a gravação pública",
+    "/arena/partida/git.js": "lê o histórico do git para gerar gravações: é ferramenta, não página",
+    "/arena/elenco/lab.js": "o laboratório das ações (?lab=), uma bancada de teste: no lugar dele entra um módulo vazio"
+  },
+  "listasPorModelo": {
+    "/arena/elenco/index.js": "PECAS"
+  },
+  "trocas": {
+    "/arena/partida/fonte-simulada.js": "fonte-publica.js",
+    "/arena/elenco/lab.js": "vazio.js"
+  },
+  "ativos": [
+    { "url": "/arena/modelos", "pasta": "public/arena/modelos" },
+    { "url": "/assets/kaykit", "pasta": "public/assets/kaykit" }
+  ],
+  "licencas": {
+    "/licencas/three.txt": "node_modules/three/LICENSE",
+    "/licencas/barlow-condensed.txt": "node_modules/@fontsource/barlow-condensed/LICENSE",
+    "/licencas/kaykit-modelos-medieval.txt": "public/arena/modelos/medieval/LICENSE.txt",
+    "/licencas/kaykit-modelos-masmorra.txt": "public/arena/modelos/masmorra/LICENSE.txt",
+    "/licencas/kaykit-modelos-assombrado.txt": "public/arena/modelos/assombrado/LICENSE.txt",
+    "/licencas/kaykit-personagens.txt": "public/assets/kaykit/LICENSE-KayKit.txt",
+    "/licencas/kaykit-esqueletos.txt": "public/assets/kaykit/LICENSE-KayKit-Skeletons.txt"
+  },
+  "parametros": ["modo", "movimento", "t", "cam", "foto", "info"],
+  "site": { "ramo": "feat/mundos-e-estacao-ao-vivo", "endereco": "https://iaorg-mundos.netlify.app/" },
+  "slug": "arena",
+  "escala": 75,
+  "aoVivo": false,
+  "aoVivoPorque": "a página só toca o ao vivo quando o motor souber ler a vitrine (?fonte=vitrine: equipes de dados e do elenco, AR-PUBL-016). Até lá a montagem não leva a ponte e a página não procura sinal."
+}

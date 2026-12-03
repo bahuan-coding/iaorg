@@ -1,0 +1,37 @@
+/* As peças da página pública por cima da Arena (o selo da reprise, os links, o botão do ao vivo) e as páginas de
+   texto. Sem fonte de fora: a Arena já traz a dela; as páginas de texto usam a do sistema. */
+
+/* o selo: na pública, a partida é a reprise de um dia real, com a data (AR-PUBL-027, AR-PLAT-011) */
+.marca-sim.reprise { border-color: rgba(255, 255, 255, 0.55); color: #f4efe2; letter-spacing: 0.12em; font-size: 14px; }
+
+.publica-links { position: fixed; top: 10px; right: 12px; z-index: 6; display: flex; gap: 10px; font-size: 13px; letter-spacing: 0.04em; }
+.publica-links a { color: #f4efe2; opacity: 0.72; text-decoration: none; padding: 3px 8px 4px; border-radius: 4px; background: rgba(12, 14, 20, 0.55); }
+.publica-links a:hover, .publica-links a:focus-visible { opacity: 1; outline: 1px solid rgba(255, 255, 255, 0.6); }
+body.foto .publica-links { display: none; }
+
+.publica-ao-vivo { position: fixed; top: 46px; left: 12px; z-index: 6; padding: 6px 12px 7px; border-radius: 4px; background: #b3261e; color: #fff; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; font-size: 14px; }
+.publica-ao-vivo::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #fff; vertical-align: 1px; }
+.publica-ao-vivo[hidden] { display: none; }
+
+/* No celular (a mesma quebra da Arena, 640 px) o placar ocupa a faixa de cima inteira e o registro a de baixo
+   (prova de rede de 02/12/2026: o selo cobria o placar e os links cobriam o registro). O selo desce para baixo do
+   placar, em duas linhas curtas; os links ficam acima do registro, à direita do minimapa; o botão do ao vivo, abaixo
+   do selo. */
+@media (max-width: 640px) {
+  .marca-sim.reprise { top: 76px; left: 8px; padding: 2px 7px 3px; font-size: 11px; letter-spacing: 0.1em; line-height: 1.2; }
+  .marca-sim.reprise .selo-sep { display: none; }
+  .marca-sim.reprise .selo-data { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.03em; }
+  .publica-links { top: auto; bottom: 64px; right: 8px; z-index: 3; gap: 6px; font-size: 12px; }
+  .publica-ao-vivo { top: 114px; left: 8px; padding: 4px 9px 5px; font-size: 12px; }
+}
+
+/* as páginas de texto (/sobre, /privacidade) */
+body.texto { margin: 0; background: #0f1218; color: #ece7da; font: 18px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.texto main { max-width: 38rem; margin: 0 auto; padding: 48px 22px 64px; }
+.texto h1 { font-size: 30px; line-height: 1.2; margin: 0 0 20px; letter-spacing: 0.01em; }
+.texto h2 { font-size: 20px; margin: 32px 0 8px; }
+.texto p, .texto li { margin: 0 0 14px; }
+.texto a { color: #ffd76a; }
+.texto .rascunho { display: inline-block; margin: 0 0 22px; padding: 2px 10px; border: 1px solid #ffd76a; border-radius: 4px; color: #ffd76a; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.texto nav { margin-top: 36px; font-size: 15px; }
+.texto nav a { margin-right: 16px; }

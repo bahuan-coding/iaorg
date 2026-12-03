@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--CABECA-->
+  <link rel="icon" href="data:,">
+  <meta name="estado" content="rascunho">
+  <title>Privacidade · IAORG Arena</title>
+</head>
+<body class="texto">
+  <main>
+    <p class="rascunho">Rascunho · texto ainda não aprovado</p>
+    <h1>Privacidade</h1>
+    <!-- Cada frase aponta para a regra do código que a cumpre (AR-PRIV-025). A versão final é da equipe da privacidade,
+         com a lista do que pode sair (AR-PRIV-001); este rascunho é o da plataforma. -->
+    <h2>Para quem assiste</h2>
+    <!-- regra: a política de segurança de conteúdo da página (default-src 'none', só o próprio site), a guarda da
+         montagem (mundos/montagem/guarda.mjs) e a prova de rede (mundos/ferramentas/rede.mjs: cookie, armazenamento do
+         navegador e endereço de fora, em cada etapa). Quando o som entrar na página, ele lembra no navegador a escolha de
+         ligar ou desligar (public/arena/som/index.js): esta frase muda junto, e a prova de rede passa a esperar isso. -->
+    <p>Esta página não grava cookie, não guarda nada no seu navegador, não usa rastreador e não carrega nada de outro endereço.</p>
+    <!-- fato de todo site: a hospedagem recebe o endereço de rede para entregar a página. O que a hospedagem guarda nos
+         registros dela não foi lido: não se promete. -->
+    <p>Como em todo site, a hospedagem recebe o endereço de rede de quem visita, para poder entregar a página. A página não guarda esse endereço.</p>
+    <!-- só sai com o ao vivo ligado em mundos/publica.json (a montagem tira a seção sem ele). Regra do código: a ponte não
+         grava endereço; o limite de aplausos usa uma marca embaralhada, com sal da instância, só na memória, apagada na
+         primeira chamada depois dos 5 s do limite (mundos/netlify/functions/ponte.mjs; scripts/test-ponte.mjs confere). -->
+    <section data-so-ao-vivo>
+      <p>No ao vivo, o limite de aplausos usa uma marca embaralhada do endereço, que fica só na memória e some em segundos.</p>
+    </section>
+    <h2>Para quem trabalha</h2>
+    <!-- regra: a camada pública da gravação (mundos/montagem/gravacao.mjs) e o saneamento da vitrine (server/vitrine.js) -->
+    <p>O que sai do trabalho é o tipo de cada ação (um commit, um teste, uma entrega), o tamanho, a hora e o papel de quem a fez.</p>
+    <p>Nunca saem o texto de um pedido ou de uma mensagem, nomes de arquivo ou de repositório, o assunto de um commit, nem o nome ou o rosto de alguém.</p>
+    <!-- regra: a montagem confere cada gravação antes de publicar e falha se achar o que não pode -->
+    <p>Uma partida só vai ao site depois de passar pela regra da página pública, conferida a cada publicação.</p>
+    <nav><a href="/">voltar à Arena</a><a href="/sobre">o que é isto</a></nav>
+  </main>
+</body>
+</html>
