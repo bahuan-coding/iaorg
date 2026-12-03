@@ -10,6 +10,8 @@
 //        [--quadros=N --intervalo=ms (mais N-1 fotos da mesma câmera, para provar o que se move)]
 //        [--q=t=120&vel=144 (parâmetros a mais para a página)] [--jsquadro=código (roda e espera antes de cada
 //        quadro a mais, no lugar do intervalo: com --q=manual=1, "__arena.passo(1/12)" anda a partida a passo fixo)]
+//        [--pouca-memoria (um processo de página, sem serviços de fundo: para a máquina com pouca memória livre)]
+//        [--debug (a saída de erro do Chrome e cada passo da captura)]
 // Precisa de um servidor que sirva public/ (node scripts/mundo-dev.mjs 4173 serve). Sem --hora, a foto sai
 // com a hora do relógio (como a página). A conta de chamadas e triângulos inclui tudo o que o quadro
 // desenha: a passada de sombra (quando o quadro a refaz) e o pós-processamento.
@@ -65,21 +67,35 @@ if (op.gpu && op.semlimite) motor.push('--disable-gpu-vsync', '--disable-frame-r
 const ambiente = { ...process.env };
 if (op.gpu && op.placa === 'nvidia') Object.assign(ambiente, { __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/10_nvidia.json', __NV_PRIME_RENDER_OFFLOAD: '1', __GLX_VENDOR_LIBRARY_NAME: 'nvidia' });
 if (op.gpu && op.placa === 'intel') Object.assign(ambiente, { __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/50_mesa.json' });
+// --pouca-memoria: um processo de página só, sem os serviços de fundo do Chrome (atualização de componentes, modelos,
+// rede de fundo) e sem cache de sombreador: a captura ocupa menos memória (o guardião de memória da máquina fecha
+// navegador automático com menos de 4 GB livres)
+const POUCA = op['pouca-memoria'] ? ['--renderer-process-limit=1', '--disable-features=site-per-process,IsolateOrigins,OptimizationHints,OptimizationGuideModelDownloading,Translate,MediaRouter,AutofillServerCommunication',
+  '--disable-site-isolation-trials', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-default-apps', '--disable-gpu-shader-disk-cache', '--disable-breakpad', '--no-default-browser-check'] : [];
 const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, `--window-size=${W},${H}`, '--hide-scrollbars', '--mute-audio', '--no-first-run',
-  '--disable-extensions', ...motor, '--force-device-scale-factor=1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: ambiente });
-const fim = (codigo) => { try { proc.kill('SIGKILL'); } catch { /* já saiu */ } try { fs.rmSync(perfil, { recursive: true, force: true }); } catch { /* temporário */ } process.exit(codigo); };
+  '--disable-extensions', ...motor, '--force-device-scale-factor=1', ...(op.debug ? ['--enable-logging=stderr', '--v=0'] : []), ...POUCA, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: ambiente });
+let acabando = false;
+const fim = (codigo) => { acabando = true; try { proc.kill('SIGKILL'); } catch { /* já saiu */ } try { fs.rmSync(perfil, { recursive: true, force: true }); } catch { /* temporário */ } process.exit(codigo); };
+// o Chrome que fecha no meio da captura (sem isto, a captura esperava o teto inteiro): quase sempre é o guardião de
+// memória da máquina (~/.local/share/guardiao-memoria), que fecha navegador automático com menos de 4 GB livres
+proc.on('exit', (c, s) => { if (acabando) return; console.error(`o Chrome fechou no meio da captura (${c ?? s}); com menos de 4 GB de memória livre, o guardião de memória fecha os navegadores automáticos: veja ~/.local/state/guardiao-memoria/log.tsv`); fim(4); });
 // --tempo=segundos: teto da captura (padrão 150; o vídeo a passo fixo, por software, precisa de mais)
 const TETO = (+op.tempo || 150) * 1000;
 const limite = setTimeout(() => { console.error(`Tempo esgotado (${TETO / 1000} s).`); fim(1); }, TETO);
 
 const wsUrl = await new Promise((ok, falha) => {
   let buf = '';
-  proc.stderr.on('data', (d) => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) ok(m[1]); });
-  proc.on('exit', () => falha(new Error('o Chrome fechou antes de abrir')));
+  // (--debug: o que o Chrome diz na saída de erro, para quando ele não abre)
+  proc.stderr.on('data', (d) => { buf += d; if (op.debug) process.stderr.write(`chrome: ${d}`); const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) ok(m[1]); });
+  proc.on('exit', (c, s) => { if (op.debug) process.stderr.write(`chrome saiu: ${c ?? s}\n`); falha(new Error(`o Chrome fechou antes de abrir (${c ?? s})`)); });
+  proc.on('error', (e) => falha(new Error(`o Chrome não abriu: ${e.code || e.message}`)));
 }).catch((e) => { console.error(e.message); fim(1); });
 
 const ws = new WebSocket(wsUrl);
+const passo = (txt) => { if (op.debug) process.stderr.write(`passo: ${txt}\n`); };
+ws.on('error', (e) => { console.error(`CDP: ${e.message}`); });
 await new Promise((ok) => ws.once('open', ok));
+passo('conectou');
 let seq = 0;
 const espera = new Map(), erros = [];
 ws.on('message', (raw) => {
@@ -95,12 +111,14 @@ const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 try {
   const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' });
+  passo('aba criada');
   const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
   const s = (method, params) => cdp(method, params, sessionId);
   await s('Page.enable'); await s('Runtime.enable'); await s('Network.enable');
   await s('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: W < 700 });
   const t0 = Date.now();
   await s('Page.navigate', { url });
+  passo('navegou');
   let pronto = false;
   while (Date.now() - t0 < 110_000) {
     const r = await s('Runtime.evaluate', { expression: 'JSON.stringify({ p: !!window.__arena?.pronto, e: window.__arena?.erro || null })', returnByValue: true });

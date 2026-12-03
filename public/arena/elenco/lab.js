@@ -104,6 +104,122 @@ export async function instalar(arena, pecas) {
     fams.forEach((fam, i) => rotulo(pecas.efeitos.FAMILIA[fam].nome, ex(i, 2), 0.5, cz + 44));
     esc.forEach((e, j) => rotulo(e === 'media' ? 'média' : e === 'epica' ? 'épica' : e, cx - 100, 0.5, ez(j)));
   }
+  if (lab === 'acoes' && pecas.acoes) {
+    // (rodada 1 das ações) cada ação do núcleo sozinha, para as fotos e para o júri: ?lab=acoes&acao=balcao|voz|
+    // veredito|quadro|chamado|obra|retorno|nota|pessoas (com ?fonte=nossa e ?t= de um instante em que o dono e a
+    // direção estão na arena). A partida fica congelada (main.js: ?lab=acoes congela); as cenas são lances de
+    // laboratório, marcados no canto, que repetem a cada ciclo. Os números são de exemplo, como os da gravação.
+    const A = pecas.acoes, L = A.LUGAR, qs = new URLSearchParams(location.search), qual = qs.get('acao') || 'pessoas';
+    const marca = document.createElement('div'); marca.className = 'acao-marca vivo'; marca.style.top = '108px'; marca.textContent = `laboratório · ${qual}`; document.body.appendChild(marca);
+    const H = pecas.herois, lider = H?.lider?.(), dir = [...(H?.herois.keys() || [])].find((id) => H.direcaoE(id));
+    const por = (id, x, z) => { const h = H?.herois.get(id); if (h) { h.on = null; h.x = x; h.z = z; } };
+    const topo = { x: L.mirante.x + 0.6, z: L.mirante.z + 0.9 };
+    // o dono no Mirante e a direção na Praça desde o primeiro quadro (sem a caminhada de quem pula para o meio)
+    const posicionar = () => { por(lider, topo.x, topo.z); por(dir, L.direcao.x, L.direcao.z); };
+    posicionar();
+    // (com ?cam= na foto das pessoas, quem fotografa escolhe o enquadramento: o laboratório não mexe)
+    const cam = (x, z, zoom, folga = 0) => { if (!(qual === 'pessoas' && qs.has('cam'))) arena.camera.irPara(x, z, zoom, true, folga); };
+    const acao = (o) => A.encenar({ tipo: 'acao', em: 0, ...o });
+    const ofB = A.OF.baixo;
+    const cenas = {
+      // as três pessoas de perto: o dono no Mirante, a direção ao lado dele; a convocadora no Círculo; a estrategista na mesa
+      pessoas: { ciclo: 99, passos: [[0, () => { por(dir, topo.x + 1.8, topo.z - 0.4); H?.mandar(dir, { x: topo.x + 1.8, z: topo.z - 0.4, seg: 999, rumo: -0.4 }); cam(topo.x - 2.2, topo.z + 3.6, 11); }]] },
+      balcao: { ciclo: 6, passos: [[0, () => cam(L.balcao.x + 0.2, L.balcao.z - 1.2, 15)], [0.3, () => A.encenarBalcao()]] },
+      voz: { ciclo: 9, passos: [[0, () => cam(topo.x + 1.5, topo.z - 0.6, 9)], [0.4, () => acao({ acao: 'ordem', quem: lider, forca: 0.8, tamanho: 'longa', intencao: 'lancar' })], [1.6, () => cam(L.direcao.x + 0.2, L.direcao.z - 4.2, 6)]] },
+      veredito: { ciclo: 10, passos: [[0, () => { cam(topo.x + 1.2, topo.z - 0.8, 9.5); A.lab.ROLO.oficina = 'baixo'; acao({ acao: 'entrega', id: 'lab', formato: 'video' }); }], [2.0, () => acao({ acao: 'reacao', quem: lider, veredito: 'pede_mais', forca: 0.3 })], [3.4, () => cam(L.escada.x + 1.5, L.escada.z1 - 1.2, 8)]] },
+      quadro: { ciclo: 9, passos: [[0, () => cam(L.quadro.x - 1.1, L.quadro.z - 0.9, 9.5)], [0.3, () => acao({ acao: 'plano', quem: dir, fase: 'abre', passos: 7 })], [2.2, () => acao({ acao: 'plano', quem: dir, fase: 'passo', passos: 7, passo: 2 })], [3.4, () => acao({ acao: 'plano', quem: dir, fase: 'passo', passos: 7, passo: 4 })], [5.5, () => acao({ acao: 'plano', quem: dir, fase: 'abre', passos: 10 })]] },
+      chamado: { ciclo: 14, passos: [[0, () => { por(dir, L.circulo.x + 4, L.circulo.z - 3); cam(L.circulo.x + 0.8, L.circulo.z - 1.2, 8.5); }], [0.2, () => { acao({ acao: 'convocacao', quem: dir, equipe: 'mapa-38', frente: 'cima', rota: 'cima', papeis: 5, modelo: 'opus', oficio: 'codigo' }); acao({ acao: 'convocacao', quem: dir, equipe: 'medicao-39', frente: 'cima', rota: 'cima', papeis: 1, modelo: 'opus', oficio: 'medida' }); }]] },
+      obra: { ciclo: 30, passos: [[0, () => { cam(ofB.x, ofB.z - 0.8, 8); for (const [eq, of, n] of [['elenco-46', 'codigo', 4], ['elenco-47', 'fotos', 3]]) { const E = A.lab.esquadroes; acao({ acao: 'convocacao', quem: dir, equipe: eq, frente: 'baixo', rota: 'baixo', papeis: n, oficio: of }); const e = E.at(-1); if (e) { e.estado = 'trabalha'; e.espera = 1; e.alfa = 1; e.s = e.total; } } A.lab.LINHAS.length = 0; A.lab.explicadas.add('convocacao'); A.lab.explicar('obra', A.lab.LINHA.obra()); }]] },
+      retorno: { ciclo: 14, passos: [[0, () => { cam(L.direcao.x + 1.8, L.direcao.z + 0.4, 11); const N = A.lab.novoEsquadrao; A.lab.explicadas.add('convocacao'); A.lab.explicadas.add('obra');
+          // uma equipe que entregou chega com o baú lacrado; outra, que caiu, vira pedra onde está
+          const e1 = N({ equipe: 'mapa-41', frente: 'cima', rota: 'cima', papeis: 5, oficio: 'codigo' }, { estado: 'trabalha' }); e1.espera = 1; e1.alfa = 1; e1.dest = 'lab'; e1.caminho = [{ x: L.direcao.x + 8, z: L.direcao.z + 3.2 }]; e1.total = 0;
+          const e2 = N({ equipe: 'partida-44', frente: 'meio', rota: 'meio', papeis: 3, oficio: 'codigo' }, { estado: 'trabalha' }); e2.espera = 1; e2.alfa = 1; e2.dest = 'lab'; e2.caminho = [{ x: L.direcao.x + 4.2, z: L.direcao.z - 1.2 }]; e2.total = 0; }],
+        [0.2, () => { acao({ acao: 'equipe_volta', equipe: 'mapa-41', frente: 'cima', rota: 'cima', resultado: 'entregou', nota: 9, oficio: 'codigo' }); const e = A.lab.esquadroes.find((x) => x.equipe === 'mapa-41' && x.estado === 'volta'); if (e) { e.caminho = [{ x: L.direcao.x + 8, z: L.direcao.z + 3.2 }, { x: L.direcao.x + 0.9, z: L.direcao.z + 3.6 }]; e.total = 7.1; } }],
+        [3.4, () => acao({ acao: 'equipe_volta', equipe: 'partida-44', frente: 'meio', rota: 'meio', resultado: 'caiu', oficio: 'codigo' })]] },
+      // o baú da equipe do Mapa com o giz dela (9,15, como na gravação) vai ao Tribunal com o júri
+      nota: { ciclo: 13, passos: [[0, () => { cam(-33.5, -42.0, 9); const b = A.lab.novoBau(); A.lab.escreverGiz(b, 9.15); b.pousado = 0; b.obj.position.set(0, -50, 0); }], [0.3, () => acao({ acao: 'juri', fase: 'fecha', equipe: 'juri-mapa-r3', frente: 'cima', rota: 'cima', mediana: 8.5, resultado: 'refaz' })]] },
+    };
+    // (segunda entrada das ações) de 1.8 a 1.20: acoes2.js. Os números são de exemplo, do tamanho dos da gravação.
+    const A2 = pecas.acoes2;
+    if (A2) {
+      const a2 = (o) => A2.encenar({ tipo: 'acao', em: 0, ...o });
+      const T = A2.lab.TRIPE, C = A2.lab.CAMPO, ofC = A.OF.cima, ofM = A.OF.meio;
+      const naoFica = (id, x, z, rumo = 0, anim = 'Idle_A', seg = 999) => H?.mandar(id, { x, z, anim, seg, rumo });
+      Object.assign(cenas, {
+        // 1.8 um drone sobe do Tripé, para, dispara e volta; os outros esperam no ar, de luz apagada, até a vez
+        // (a direção ao lado do Tripé, na rota: o cartão da foto chega a ela, e ela olha)
+        drone: { fixo: () => [T.cima.x - 1.6, T.cima.z - 2.6, 6.2], ciclo: 13, passos: [[0, () => cam(T.cima.x - 1.6, T.cima.z - 2.6, 6.2)], [0.25, () => { const [x, z] = ofC.L(2.6, 4.4); por(dir, x, z); naoFica(dir, x, z, Math.atan2(T.cima.x - x, T.cima.z - z)); }], [0.3, () => a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 1 })], [0.6, () => a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 2 })], [0.9, () => a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 3 })], [1.2, () => a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 4 })]] },
+        // 1.8 drones demais: cinco capturas no mesmo instante saem juntas e piscam fora de compasso (o antes da fila: a
+        // placa curta, não a linha "Uma por vez")
+        drones: { fixo: () => [T.cima.x - 1.6, T.cima.z - 2.8, 5.6], ciclo: 8, passos: [[0, () => { A2.lab.FILA.antes = true; cam(T.cima.x - 1.6, T.cima.z - 2.8, 5.6); }], [0.3, () => { for (let k = 0; k < 5; k++) a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 7 }); }]] },
+        // 1.13 o Conserto, como consequência (a máquina só voltou; o conserto veio depois): antes, quatro fotos saem juntas;
+        // depois do conserto, a fila nasce no ar, uma por vez
+        fila: { fixo: () => [T.cima.x - 1.6, T.cima.z - 2.6, 6.0], ciclo: 15, passos: [[0, () => { A2.lab.FILA.antes = true; A2.lab.FILA.pendente = false; cam(T.cima.x - 1.6, T.cima.z - 2.6, 6.0); }], [0.3, () => { for (let k = 0; k < 4; k++) a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 30 + k }); }], [4.6, () => { A2.lab.FILA.antes = false; A2.lab.FILA.pendente = true; }], [4.8, () => { for (let k = 0; k < 4; k++) a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 40 + k }); }]] },
+        // 1.9 a Régua: 0,86 contra 1 (14% abaixo); a direção diante do instrumento, lendo
+        regua: { fixo: () => [ofC.L(4.6, 2.0)[0] + 0.4, ofC.L(4.6, 2.0)[1] - 2.0, 10.5], ciclo: 12, passos: [[0.25, () => { const [x, z] = ofC.L(3.4, 3.9), [rx, rz] = ofC.L(4.6, 2.0); por(dir, x, z); naoFica(dir, x, z, Math.atan2(rx - x, rz - z)); }], [0.3, () => a2({ acao: 'medida', metrica: 'detalhe', valor: 0.86, referencia: 1, unidade: 'n', frente: 'cima', rota: 'cima' })]] },
+        // 1.10 o Campo de Provas: dez testes, um falha; depois, 51 de 51
+        provas: { fixo: () => [C.meio.px, C.meio.pz + 0.8, 9.5], ciclo: 12, passos: [[0, () => cam(C.meio.px, C.meio.pz + 0.8, 9.5)], [0.3, () => a2({ acao: 'teste', bateria: 'regras', passou: 9, falhou: 1, frente: 'meio', rota: 'meio' })], [5.0, () => { cam(C.meio.px, C.meio.pz + 0.8, 9.5); a2({ acao: 'teste', bateria: 'regras', passou: 51, falhou: 0, frente: 'meio', rota: 'meio' }); }]] },
+        // 1.11 os Dois Faróis: a direção ergue as mãos; a luz vai a cada farol, um depois do outro
+        // (dois planos: de perto, a direção de mãos no alto e a luz saindo dela; de longe, os dois faróis acendendo, um
+        // depois do outro; num plano só, de longe, o gesto dela não se via e o farol do sul ficava sob a legenda)
+        // (rodada 2, depois das fotos: o primeiro plano é médio, com a direção à direita e o farol do oeste à esquerda, para a
+        // luz que sai dela atravessar o quadro até ele; de perto, a direção de mãos no alto era um clarão sem gesto. O plano
+        // aberto desce um pouco para o farol do sul não ficar sob a legenda; os dois com folga, porque a base fica na beira do
+        // mapa e o limite da câmera puxava o alvo para o meio)
+        farois: { fixo: [[0, -81, 66.5, 3.6, 16], [1.45, -76, 94, 2.0, 16]], ciclo: 9, passos: [[0, () => cam(-81, 66.5, 3.6, 16)], [0.4, () => a2({ acao: 'envio_git', remotos: 2, commits: 3, ok: true })]] },
+        // 1.12 a Ampulheta e os Cristais: a areia sobe, a cinta fecha, a conta troca (só o dono troca) e a ampulheta gira
+        ampulheta: { fixo: [L.mirante.x + 0.8, L.mirante.z - 1.8, 12], ciclo: 16, passos: [[0, () => { cam(L.mirante.x - 0.6, L.mirante.z - 0.4, 10); A2.contaVista('conta-a', false); A2.contaVista('conta-b', true); a2({ acao: 'energia', janela: 0.15, ritmo: 'solta', conta: 'conta-b' }); }], [1.5, () => a2({ acao: 'energia', janela: 0.41, ritmo: 'segura' })], [5.0, () => a2({ acao: 'energia', janela: 0.65, ritmo: 'segura' })], [8.0, () => a2({ acao: 'troca_de_conta', de: 'conta-b', para: 'conta-c', motivo: 'janela' })], [11.0, () => a2({ acao: 'energia', janela: 0.05, ritmo: 'solta', conta: 'conta-c' })]] },
+        // 1.13 o Apagão: o aviso (as lâmpadas piscam), a Fonte seca, a onda apaga, os agentes viram pedra; a volta
+        // (uma equipe sai do Círculo na badalada e marcha pela base quando a luz cai: vira pedra no quadro, onde está)
+        apagao: { fixo: [-77, 78, 3.8], ciclo: 22, passos: [[0, () => { for (const c of ['captura', 'convocacao', 'obra']) A.lab.explicadas.add(c); acao({ acao: 'convocacao', quem: dir, equipe: 'mapa-41', frente: 'meio', rota: 'meio', papeis: 4, oficio: 'codigo' }); for (const [eq, fr, of, n] of [['elenco-46', 'baixo', 'codigo', 4], ['mapa-40', 'cima', 'fotos', 3]]) { acao({ acao: 'convocacao', quem: dir, equipe: eq, frente: fr, rota: fr, papeis: n, oficio: of }); const e = A.lab.esquadroes.at(-1); if (e) { e.estado = 'trabalha'; e.espera = 1; e.alfa = 1; e.s = e.total; } } for (let k = 0; k < 3; k++) a2({ acao: 'captura', fase: 'tira', frente: 'cima', rota: 'cima', em: 20 + k }); }],
+          [1.0, () => A2.avisoApagao()], [4.0, () => { A2.encenar({ tipo: 'guardiao_surge', motivo: 'incidente', em: 0, causa: -1 }); A2.lab.apagao.direcao = true; A2.lab.apagao.placaDirecao = 'caiu'; }], [4.6, () => acao({ acao: 'equipe_volta', equipe: 'elenco-46', frente: 'baixo', rota: 'baixo', resultado: 'caiu', oficio: 'codigo' })],
+          [13.0, () => A2.encenar({ tipo: 'guardiao_vencido', motivo: 'incidente', em: 85 * 60000, causa: -2 })]] },
+        // 1.14 o Estafeta: da oficina de baixo ao Mirante com o rolo; na segunda corrida, deixa o novo e desce com o anterior
+        estafeta: { ciclo: 30, passos: [[0, () => { A.lab.ROLO.oficina = 'baixo'; cam(A.OF.baixo.porta.x - 4, A.OF.baixo.porta.z - 2, 4.2); }], [0.3, () => acao({ acao: 'entrega', id: 'lab-1', formato: 'video' })], [14.0, () => acao({ acao: 'entrega', id: 'lab-2', formato: 'video' })]] },
+        // 1.15 o Pombo: chega da borda do mapa, pousa no Quadro; a direção o recebe; ele volta
+        pombo: { fixo: [L.quadro.x - 0.2, L.quadro.z - 2.0, 11], ciclo: 10, passos: [[0, () => cam(L.quadro.x - 1.2, L.quadro.z - 0.6, 8)], [0.3, () => a2({ acao: 'recado', natureza: 'aviso' })]] },
+        // 1.16 o Portão: aberto (dedução), fechado pela regra (a barra, a fechadura do dono), a do júri com os encaixes; um júri passa
+        portao: { fixo: [L.portao.x + 0.3, L.portao.z + 1.6, 10], ciclo: 17, passos: [[0, () => { cam(L.portao.x + 0.3, L.portao.z + 0.6, 9); A2.portao({ estado: 'aberto' }, true); }], [0.4, () => a2({ acao: 'portao', estado: 'aberto', deduzido: true })], [3.5, () => a2({ acao: 'portao', estado: 'fechado' })], [9.0, () => a2({ acao: 'juri', fase: 'fecha', frente: 'cima', rota: 'cima', mediana: 9.5, resultado: 'aprovado', causa: -5 })], [14.0, () => a2({ acao: 'portao', estado: 'aberto' })]] },
+        // 1.17 a Carta Selada: cena desenhada, sem dado (o selo diz o estado do repasse)
+        carta: { ciclo: 15, passos: [[0.3, () => A2.encenarCarta('cliente')]] },
+        // 1.18 o Marco fincado: a pedra com o número ao pé da torre deles; a torre fica de pé
+        // (o alvo entre a pedra e a torre: a torre inteira de pé e a pedra com o número no mesmo quadro)
+        marco: { fixo: () => { const t2 = arena.planta.TORRES.find((x) => x.id === 'eles-meio-1'); return [t2.pos[0] + 0.7, t2.pos[1] + 2.6, 9.5]; }, ciclo: 8, passos: [[0, () => { const t2 = arena.planta.TORRES.find((x) => x.id === 'eles-meio-1'); cam(t2.pos[0] + 0.7, t2.pos[1] + 2.6, 9.5); for (const m of A2.lab.marcos.splice(0)) m.pedra.parent?.remove(m.pedra); }], [0.4, () => { const env = arena.gravacao?.()?.envelopes?.find((e) => e.ev?.tipo === 'objetivo' && e.ev.cumpridos === 3); A2.fincar({ tipo: 'torre_cai', torre: 'eles-meio-1', causa: env?.seq ?? -3 }); }]] },
+        // 1.19 o Rumo (da estrategista, sem hora): as bandeirolas na mesa e os fios de luz nas rotas
+        rumo: { ciclo: 16, passos: [[0.3, () => A2.encenarRumo([{ fr: 'cima', f: 0.16 }, { fr: 'meio', f: 0.2 }, { fr: 'baixo', f: 0.13 }])]] },
+        // 1.19 a pilha do documento (o roteiro de trabalho da obra, escrito pela direção; não é o Rumo): a direção leva a
+        // folha à Mesa e a pousa; a pilha cresce a cada versão, com o número de itens e quem escreveu (a câmera vai com ela)
+        pilha: { ciclo: 22, passos: [[0, () => { Object.assign(A2.lab.PILHA, { n: 0, alvo: 0, leva: null }); cam(L.direcao.x, L.direcao.z + 2, 8); }], [0.3, () => A2.lab.pilhaDoc({ itens: 622, escrito_por: 'a direção' })], [12.0, () => A2.lab.pilhaDoc({ itens: 633, escrito_por: 'a direção' })]] },
+        // 1.20 o Estudo (da estrategista, sem hora): a lanterna apagada até as ruínas; volta acesa à direção; a oficina acende
+        estudo: { ciclo: 34, passos: [[0.3, () => A2.encenarEstudo(true)]] },
+        // a direção entra no jogo: passa ao lado do Portão fechado e desce a rota do meio até a travessia
+        descida: { ciclo: 40, passos: [[0, () => { A2.portao({ estado: 'fechado' }, true); A2.lab.PORTAO.regraDono = true; A2.lab.ENTRADA.fase = 'antes'; }], [0.5, () => A2.entrarNoJogo()]] },
+      });
+      void ofM;
+    }
+    const C0 = cenas[qual] || cenas.pessoas;
+    let inicio = arena.relogio.tela + 0.4, feitos = 0;
+    arena.aoQuadro(() => {
+      const t = arena.relogio.tela - inicio;
+      if (t < 0.2 && qual !== 'pessoas') posicionar();
+      if (qual === 'pessoas') por(lider, topo.x, topo.z);
+      while (feitos < C0.passos.length && t >= C0.passos[feitos][0]) { try { C0.passos[feitos][1](); } catch (e) { console.error(`lab acoes: ${e.stack || e.message}`); } feitos++; }
+      if (t > C0.ciclo) { inicio = arena.relogio.tela; feitos = 0; }
+      // (segunda entrada) o enquadramento fixo da cena: o laboratório segura a câmera acima de qualquer lance dela
+      // (o diretor reavalia a cada 2 s; a cena que acompanha alguém não tem `fixo` e deixa o diretor seguir)
+      // (`fixo` também aceita a lista de planos [[t, x, z, zoom], ...]: cada plano novo corta, com prioridade maior)
+      let F = typeof C0.fixo === 'function' ? C0.fixo() : C0.fixo, ip = 0;
+      if (Array.isArray(F?.[0])) { for (let i = 0; i < F.length; i++) if (t >= F[i][0]) ip = i; F = F[ip].slice(1); }
+      if (F && (arena.relogio.tela - (C0.fixoEm ?? -9) > 2 || C0.planoAtual !== ip)) { const corte = C0.planoAtual != null && C0.planoAtual !== ip; C0.fixoEm = arena.relogio.tela; if (C0.planoAtual !== ip) C0.prio = (C0.prio || 9) + 0.01; C0.planoAtual = ip; arena.elencoEvento?.({ x: F[0], z: F[1], zoom: F[2], prioridade: C0.prio || 9, dur: 6, corte, folga: F[3] ?? 0 }); }
+      if (qual === 'pessoas') for (const N of A.npcs) { A.lab.mostrarNpc(N); N.olhar = true; }
+    });
+  }
+  if (lab === 'grade') {
+    // a grade da nossa base (de 5 em 5), para pousar os lugares das nossas ações sem trombar no que já existe
+    const [x0, x1, z0, z1, pa] = (new URLSearchParams(location.search).get('grade') || '-95,-45,45,95,5').split(',').map(Number);
+    for (let x = x0; x <= x1; x += pa) for (let z = z0; z <= z1; z += pa) rotulo(`${x},${z}`, x, 0.2, z);
+    arena.camera.irPara(cx, cz, zoomLab || 2.4, true);
+  }
   void ROTAS;
   const cam = arena.camera.cam;
   const off = arena.aoQuadro(() => {

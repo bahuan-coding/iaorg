@@ -80,10 +80,12 @@ export function criarCamera(canvas) {
     cam.updateProjectionMatrix(); ajustarEnquadramento(); limitar();
   }
 
-  function limitar() {
+  function limitar(folga = 0) {
     dist = Math.max(distMin, Math.min(distMax, dist));
     // de longe o alvo volta ao centro; de perto pode ir até a borda
-    const z = (dist - distMin) / (distMax - distMin), lim = R * (1 - z) + 0.001;
+    // (folga: só o pedido explícito do diretor, para um lugar da base que fica na beira do mapa, como a Mesa de Mapas;
+    // o arrasto, a roda e as setas de quem assiste continuam no limite de sempre)
+    const z = (dist - distMin) / (distMax - distMin), lim = R * (1 - z) + 0.001 + Math.max(0, folga) * (1 - z);
     const [rx, rz] = recuo(), cx = rx * centro * z, cz = rz * centro * z;
     alvo.x = Math.max(-lim + cx, Math.min(lim + cx, alvo.x));
     alvo.z = Math.max(-lim + cz, Math.min(lim + cz, alvo.z));
@@ -146,13 +148,14 @@ export function criarCamera(canvas) {
     /** Rapidez com que a câmera chega ao alvo (9: quase na hora; o diretor usa ~2 para um movimento de transmissão). */
     set suavidade(v) { suavidade = v; },
     get suavidade() { return suavidade; },
-    /** Vai para um ponto (minimapa, foto). zoom opcional: 1 = mapa inteiro. */
-    irPara(x, z, zoom, imediato = false) {
+    /** Vai para um ponto (minimapa, foto). zoom opcional: 1 = mapa inteiro. folga: unidades a mais além do limite (o
+     * diretor, para um lugar da beira do mapa). */
+    irPara(x, z, zoom, imediato = false, folga = 0) {
       alvo.set(x, 0, z);
       if (zoom) dist = distMax / zoom;
       // limitar() puxa o alvo para o centro quando a câmera se afasta; para um pedido explícito,
       // primeiro a distância, depois o alvo pedido de novo
-      limitar(); alvo.set(x, 0, z); limitar();
+      limitar(folga); alvo.set(x, 0, z); limitar(folga);
       if (imediato) { alvoSuave.copy(alvo); distSuave = dist; }
     },
     atualizar(dt, altura) {

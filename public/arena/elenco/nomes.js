@@ -53,6 +53,9 @@ export function fraseSeca(arena, l) {
     return `${q.nome}${q.epiteto ? `, ${q.epiteto},` : ''} entra na arena na ${ROTA[l.rota] || 'rota'} · nível ${l.nivel ?? q.nivel ?? 1}${q.tipo === 'agente' || l.agente ? ' · agente de IA' : ''}`;
   }
   if (l.tipo === 'classe' && l.heroi != null && quemE(arena, l.heroi).pessoaReal) return null;
+  // (rodada 1 das ações) a linha que explica a ação na primeira vez é a da tela (acoes.js, com as palavras do roteiro):
+  // o registro não a repete com outras palavras (duas camadas, no máximo: ROTEIRO.md, regra 23)
+  if (l.tipo === 'acao' && l.primeira && arena.acoesNaTela) l = { ...l, primeira: false };
   const txt = arena.frase?.(l) || '';
   return txt.replace(/ \[([^\]]+)\]$/, ' · $1');
 }

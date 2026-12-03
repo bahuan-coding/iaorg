@@ -97,6 +97,16 @@ export async function instalar(arena, pecas) {
   }
   const fTorreFora = (r) => { const T = arena.planta.TORRES.find((t) => t.id === `nos-${ROTAS[r].id}-1`); return T ? T.s / ROTAS[r].comp : 0.3; };
   function alvoDe(H) {
+    // (rodada 1 das ações) uma cena das nossas ações manda o herói a um lugar e um gesto (acoes.js), por um tempo
+    if (H.cena && arena.relogio.tela < H.cena.ate && H.estado !== 'fora') return { tipo: 'ponto', x: H.cena.x, z: H.cena.z, cena: H.cena };
+    H.cena = null;
+    // na nossa partida (o episódio), cada personagem tem o seu lugar fixo: o líder no Mirante, a direção na Praça
+    // (ROTEIRO.md, regra 20); o caminho até lá é de acoes.js (a escada do Mirante)
+    const A = pecas.acoes;
+    if (A?.episodio && H.estado !== 'fora') {
+      if (H.id === lider()) return A.caminhoDoLider(H);
+      if (direcaoE(H.id)) return { tipo: 'ponto', ...A.lugarDaDirecao(), lugar: true };
+    }
     const ret = arena.retrato();
     const gu = ret?.guardiao?.find((x) => x && x.herois.includes(H.id));
     // a direção não sai da arena nem senta na rota: sem ação, fica ao lado do líder na base
@@ -214,7 +224,7 @@ export async function instalar(arena, pecas) {
       if (H.carregando) continue;
       const alvo = alvoDe(H);
       const chegou = andar(H, alvo, dt);
-      const y = alturaEm(H.x, H.z);
+      const y = alturaEm(H.x, H.z) + (pecas.acoes?.alturaPalco?.(H.x, H.z) || 0);
       // luta: adversárias vivas a menos de 7, com o herói trabalhando (o lance as pôs ali)
       const perto = H.estado === 'trabalha' && tropas ? tropas.perto(H.x, H.z, 7.5, 'eles') : [];
       const brigando = perto.length > 0 && chegou;
@@ -226,6 +236,8 @@ export async function instalar(arena, pecas) {
       const mago = classeDe(H.classe).personagem === 'mage';
       let anim = 'Idle_A';
       if (!chegou) anim = 'Running_A';
+      else if (alvo.cena) { anim = alvo.cena.anim || 'Idle_A'; if (alvo.cena.rumo != null) H.rumo = alvo.cena.rumo; }
+      else if (alvo.lugar || alvo.mirante) { anim = 'Idle_A'; if (alvo.rumo != null) H.rumo = alvo.rumo; }
       else if (direcaoE(H.id) && (H.estado === 'descansa' || H.estado === 'fora')) { anim = 'Idle_A'; if (alvo.perto && Math.hypot(alvo.perto.x - H.x, alvo.perto.z - H.z) < 6) { const a = Math.atan2(alvo.perto.x - H.x, alvo.perto.z - H.z); H.rumo = Math.atan2(Math.sin(a) * 0.45, 0.55 + Math.cos(a) * 0.45); } else H.rumo = 0; /* de frente para quem assiste, virada para o líder */ }
       else if (H.estado === 'descansa') anim = H.onde === 'fonte' ? 'Sit_Floor_Idle' : 'Sit_Floor_Idle';
       else if (brigando || tGuard) anim = mago ? 'Throw' : 'Chop';
@@ -243,6 +255,8 @@ export async function instalar(arena, pecas) {
       if (H.corpo) {
         const c = H.corpo;
         if (H.forcado && arena.relogio.tela < H.forcado.ate) anim = H.forcado.anim;
+        // o celular aparece no gesto de mandar a ordem (Use_Item) e some depois
+        if (c.celular) c.celular.visible = anim === 'Use_Item' || anim === 'Holding_B';
         if (anim !== H.anim) { c.play(anim, { fade: 0.18 }); H.anim = anim; }
         c.root.position.set(H.x, y - (1 - H.alfa) * 1.2, H.z);
         if (c.aros) { const faixa = H.nivel >= 10 ? 2 : H.nivel >= 5 ? 1 : 0; c.aros.forEach((m, i) => { m.visible = i < faixa; m.material.color.set(faixa === 2 ? '#ffd76a' : '#e8e4dc'); }); }
@@ -283,6 +297,11 @@ export async function instalar(arena, pecas) {
     /** O golpe do Guardião empurra o herói (vx, vz por segundo) durante `seg`. */
     empurrar(H, vx, vz, seg = 0.5) { H.emp = { vx, vz, seg, ate: arena.relogio.tela + seg }; H.vida = Math.max(0.3, H.vida - 0.08); },
     criar(r) { if (!herois.has(r.id)) return novoHeroi(r, false); },
+    /** (rodada 1 das ações) Uma cena manda o herói a (x, z) e ao gesto `anim` por `seg` segundos de tela. */
+    mandar(id, { x, z, anim = 'Idle_A', seg = 4, rumo = null }) { const H = herois.get(id); if (!H) return false; H.cena = { x, z, anim, rumo, ate: arena.relogio.tela + seg }; return true; },
+    /** Um gesto curto, onde o herói está (o celular, o aceno). */
+    gesto(id, anim, seg = 1.5) { const H = herois.get(id); if (!H) return false; forcar(H, anim, seg); return true; },
+    lider, direcaoE,
     descartar() { for (const d of desliga) d(); cena.remove(g); camada.remove(); },
   };
 }

@@ -139,10 +139,13 @@ export async function instalar(arena, pecas) {
 
   const desliga = [];
   desliga.push(arena.aoLance((l) => {
+    // (rodada 1 das ações) no episódio, a auditoria é a Lente no Tribunal (acoes.js), e o colosso do lado deles não sobe
+    // (segunda entrada) e o incidente é o Apagão, na Fonte (acoes2.js): no episódio, o colosso não sobe em cova nenhuma
+    if (l.tipo === 'guardiao_surge' && pecas.acoes?.episodio) return;
     if (l.tipo === 'guardiao_surge') { if (!vivos.has(l.cova)) criar(l.cova, false); }
     if (l.tipo === 'guardiao_vencido') { const G = vivos.get(l.cova); if (G) vencer(G); }
   }));
-  const sincronizar = (ret) => { for (const gu of ret?.guardiao || []) if (gu && !vivos.has(gu.cova)) criar(gu.cova, true); };
+  const sincronizar = (ret) => { for (const gu of ret?.guardiao || []) if (gu && !vivos.has(gu.cova) && !pecas.acoes?.episodio) criar(gu.cova, true); };
   desliga.push(arena.aoReinicio((ret) => { for (const G of [...vivos.values()]) remover(G); sincronizar(ret); }));
   sincronizar(arena.retrato());
 

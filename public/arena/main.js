@@ -34,6 +34,9 @@ const pesado = q.get('modo') === 'pesado';
 const foto = q.has('foto');
 const fonte = q.get('fonte') === 'demo' ? 'demo' : q.get('fonte') === 'nossa' ? 'nossa' : 'simulada';
 const manual = q.get('manual') === '1';
+// ?congelar=1 (o laboratório das ações, ?lab=acoes): a partida para no instante de ?t=; o relógio da tela anda (as
+// cenas de prova se mexem sem que lance nenhum da gravação dispare por trás)
+const congelar = q.get('congelar') === '1' || q.get('lab') === 'acoes';
 const reduzido = q.get('movimento') === 'reduzido' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const arena = (window.__arena = { pronto: false, erro: null, info: {}, pesado, qualidade: pesado ? 'pesado' : 'leve', fonte, reduzido, planta });
 lod.sempre = pesado;
@@ -82,9 +85,15 @@ function novoPalco() {
 }
 let palco = novoPalco();
 const ESPACO_QUEDA = 3.2;
+// (rodada 1 das ações) Na nossa partida (o episódio), torre só cai com aprovação (ROTEIRO.md, regra 11): o júri que
+// fecha aprovado. O marco sem aprovação finca a pedra ao pé da torre e ela fica de pé, sem fogo.
+const juriAprovado = new Set();
 function palcoLance(l, silencioso) {
   const est = palco.estado;
-  if (l.tipo === 'torre_dano') { const t = est.torres.find((x) => x.id === l.torre); if (t) { t.vidaAlvo = Math.min(t.vidaAlvo, l.vida); if (silencioso) t.vida = t.vidaAlvo; } }
+  const episodio = fonte === 'nossa' && !!arena.nossa;
+  if (l.tipo === 'acao' && l.acao === 'juri' && l.resultado === 'aprovado') juriAprovado.add(l.causa);
+  if (l.tipo === 'torre_dano') { const t = est.torres.find((x) => x.id === l.torre); if (t) { t.vidaAlvo = Math.min(t.vidaAlvo, episodio ? Math.max(0.62, l.vida) : l.vida); if (silencioso) t.vida = t.vidaAlvo; } }
+  if (l.tipo === 'torre_cai' && episodio && !juriAprovado.has(l.causa)) { const t = est.torres.find((x) => x.id === l.torre); if (t) t.marcos = (t.marcos || 0) + 1; return; }
   if (l.tipo === 'torre_cai') {
     const t = est.torres.find((x) => x.id === l.torre);
     if (t && silencioso) { t.caida = true; t.caidaT = est.tempo - 999; t.vida = t.vidaAlvo = 0; } else if (t) palco.fila.push({ tipo: 'torre', id: t.id, lado: t.lado });
@@ -409,6 +418,8 @@ async function montar() {
   arena.quando = (tipo, n) => partida?.quando(tipo, n) ?? null;
   /** Todos os lances da partida que está tocando, e o segundo de tela de um instante dela (ms). */
   arena.lances = () => partida?.lances || [];
+  /** A gravação que está tocando (o elenco procura o envelope da causa de um lance: o código de uma auditoria). */
+  arena.gravacao = () => partida?.gravacao || null;
   arena.telaDe = (em) => partida?.telaDe(em) ?? null;
   /** O fuso da partida (minutos) e o salto para um instante da tela (a ficha e as provas usam). */
   arena.fuso = () => partida?.fuso ?? -180;
@@ -417,7 +428,7 @@ async function montar() {
     const dt = dtReal * (tTelaVisual < lentoAte ? lento : 1);
     tTelaVisual += dt;
     if (partida) {
-      if (partida.passo(dt) === 'reinicio') {
+      if (partida.passo(congelar ? 0 : dt) === 'reinicio') {
         palco = novoPalco(); construcoes.reiniciar?.(); reacender(); partida.reiniciar();
         avisar('reinicio', partida.retrato);
       }

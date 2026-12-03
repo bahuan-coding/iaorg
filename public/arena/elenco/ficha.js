@@ -78,7 +78,17 @@ export async function instalar(arena, pecas) {
     return out.length ? `<dl class="perfil">${out.join('')}</dl>` : '';
   }
 
+  // (rodada 1 das ações) a ficha de uma pessoa do time que o dono apresentou (a convocadora, a estrategista): o retrato
+  // (a foto só da pasta local; sem foto, a inicial), o nome, "do time" e o papel em substantivos. Sem fato com hora.
+  let npcAberta = null;
+  function desenharNpc(N) {
+    const ret = N.foto ? `<img src="${esc(N.foto)}" alt="Foto de ${esc(N.nome)}">` : inicial(N.nome, N.cor);
+    const html = `<div class="cabeca"><i class="retrato">${ret}</i><div class="quem"><b class="nome">${esc(N.nome)}</b><span class="papel-curto">${esc(N.linha)}</span>${N.papel ? `<span class="epiteto">${esc(N.papel)}</span>` : ''}</div><button type="button" class="fechar" aria-label="Fechar a ficha">×</button></div><p class="papel">${esc(N.semFato)}</p>`;
+    const chave = `npc|${html}`; if (chave === desenhada) return; desenhada = chave;
+    caixa.className = 'ficha pessoa'; caixa.style.setProperty('--cor', N.cor); caixa.innerHTML = html; caixa.hidden = false;
+  }
   function desenhar() {
+    if (npcAberta && aberta == null) { desenharNpc(npcAberta); return; }
     const id = aberta ?? curta; if (id == null) { if (!caixa.hidden) { caixa.hidden = true; desenhada = ''; } return; }
     const q = quemE(arena, id), inteira = aberta != null, F = feitos(id);
     const classe = q.pessoaReal ? '' : `<span class="classe">classe ${esc(q.classe.titulo)}</span>`;
@@ -97,8 +107,9 @@ export async function instalar(arena, pecas) {
     caixa.style.setProperty('--cor', q.cor);
     caixa.innerHTML = html; caixa.hidden = false;
   }
-  function abrir(id) { if (id == null || !arena.retrato?.()?.herois?.some((h) => h.id === id)) return false; aberta = id; desenhar(); return true; }
-  function fechar() { if (pecas.diretor?.fixo === aberta) pecas.diretor.seguir?.(null); aberta = null; desenhar(); }
+  function abrir(id) { if (id == null || !arena.retrato?.()?.herois?.some((h) => h.id === id)) return false; aberta = id; npcAberta = null; desenhar(); return true; }
+  function fechar() { if (pecas.diretor?.fixo === aberta) pecas.diretor.seguir?.(null); aberta = null; npcAberta = null; desenhar(); }
+  function abrirNpc(N) { if (!N) return false; aberta = null; npcAberta = N; desenhada = ''; desenhar(); return true; }
   /** Abre a ficha pelo nome de exibição (as fotos de prova e quem digita no console). */
   const abrirPorNome = (nome) => { const n = String(nome).toLowerCase(); const h = arena.retrato?.()?.herois?.find((x) => (arena.nomeDe?.(x.id) || '').toLowerCase() === n); return h ? abrir(h.id) : false; };
 
@@ -136,7 +147,7 @@ export async function instalar(arena, pecas) {
   desliga.push(arena.aoQuadro((dt) => {
     acum += dt || 1 / 30; if (acum < 0.25) return; acum = 0;
     // a ficha curta: quem a câmera acompanha (sem ficha aberta); some quando a câmera vai a outro lance
-    curta = aberta == null ? (pecas.diretor?.seguindo ?? null) : null;
+    curta = aberta == null && !npcAberta ? (pecas.diretor?.seguindo ?? null) : null;
     desenhar();
   }));
   desliga.push(arena.aoReinicio(() => { aberta = null; curta = null; desenhar(); }));
@@ -144,7 +155,7 @@ export async function instalar(arena, pecas) {
   const pedida = new URLSearchParams(location.search).get('ficha');
   if (pedida) abrirPorNome(pedida);
   return {
-    abrir, fechar, abrirPorNome, feitos,
+    abrir, fechar, abrirPorNome, abrirNpc, feitos,
     get aberta() { return aberta; },
     descartar() { for (const d of desliga) d(); removeEventListener('keydown', tecla); canvas?.removeEventListener('pointerdown', baixou); canvas?.removeEventListener('pointerup', soltou); caixa.remove(); },
   };

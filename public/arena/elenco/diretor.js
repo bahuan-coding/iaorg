@@ -33,7 +33,7 @@ export async function instalar(arena, pecas) {
     // rodada 2: um lance grande longe da câmera é um corte seco (como a transmissão faz), não uma viagem de 2 s
     // pelo mapa que chega depois do lance
     const longe = Math.hypot(e.x - cam.alvo.x, e.z - cam.alvo.z) > 30;
-    foco = { x: e.x, z: e.z, zoom: e.zoom ?? (p >= 5 ? 2.3 : p >= 4 ? 2.9 : p >= 3 ? 2.7 : ZOOM_LUTA), prio: p, desde: t, ate: t + Math.min(8, Math.max(4, e.dur ?? 5)), corte: p >= 3 && longe && !arena.reduzido, heroi: e.heroi ?? null };
+    foco = { x: e.x, z: e.z, zoom: e.zoom ?? (p >= 5 ? 2.3 : p >= 4 ? 2.9 : p >= 3 ? 2.7 : ZOOM_LUTA), prio: p, desde: t, ate: t + Math.min(8, Math.max(4, e.dur ?? 5)), corte: (!!e.corte || (p >= 3 && longe)) && !arena.reduzido, heroi: e.heroi ?? null, folga: e.folga ?? 0 }; // (e.corte: o plano novo de uma cena do laboratório corta seco; e.folga: o lugar da beira do mapa, camera.js)
   }
   arena.elencoEvento = propor;
   const desliga = [];
@@ -43,6 +43,9 @@ export async function instalar(arena, pecas) {
     if (q.tipo === 'torre') { const T = TORRES.find((x) => x.id === q.id); if (T) propor({ x: T.pos[0], z: T.pos[1] + 1, prioridade: 4, dur: 6.5, zoom: 5.6 }); }
   }));
   desliga.push(arena.aoLance((l) => {
+    // (ações, rodada 2: no episódio o colosso não sobe e o incidente é o Apagão na Fonte, que pede a câmera dele em
+    // acoes2.js; com o pedido da cova, de prioridade maior, a câmera ia ao rio vazio enquanto a base apagava)
+    if ((l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido') && pecas.acoes?.episodio) return;
     if (l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido') { const C = COVAS.find((k) => k.lado === l.cova); if (C) propor({ x: C.pos[0] + 1.6, z: C.pos[1] - 0.8, prioridade: 4.5, dur: l.tipo === 'guardiao_surge' ? 6 : 5, zoom: 5.8 }); } // (rodada 3: o Guardião no centro do quadro, os heróis em leque abaixo à direita; o pavilhão rebaixado)
   }));
   // a pessoa do elenco real: a entrada e as habilidades dela chamam a câmera para perto (o rosto e o nome se leem)
@@ -82,7 +85,7 @@ export async function instalar(arena, pecas) {
       const Hf = foco.heroi != null ? pecas.herois?.herois.get(foco.heroi) : null;
       if (Hf && Hf.y != null) { foco.x = Hf.x; foco.z = Hf.z + 2; }
       acompanha = Hf ? Hf.id : null;
-      cam.irPara(foco.x, foco.z, foco.zoom, !!foco.corte); foco.corte = false; return;
+      cam.irPara(foco.x, foco.z, foco.zoom, !!foco.corte, foco.folga); foco.corte = false; return;
     }
     foco = null;
     // acompanhar: o herói que luta (ou o que está na frente da rota), trocando no máximo a cada 8 s

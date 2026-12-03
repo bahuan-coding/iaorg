@@ -185,3 +185,113 @@ O roteiro (cinco linhas, escritas antes de mexer; conferidas no fim desta seçã
 - Os heróis somem sob a copa das árvores quando a câmera os segue pela mata (a vista fica no chão da floresta).
 - De noite, a pessoa de camiseta escura lê pelo anel e pelo rastro, pouco pelo corpo.
 - A imagem Docker (`Dockerfile` copia `public/`) levaria a pasta local se fosse montada nesta máquina; o Netlify não a leva (só copia arquivos listados). Falta `public/arena/local` no `.dockerignore`, que não é arquivo desta equipe.
+
+## Rodada 1 das ações: as nossas ações na tela (primeira de duas entradas)
+
+Pedido da direção (01/12/2026, depois da direção nova do dono, no topo de [`DIRECAO.md`](DIRECAO.md)): o que se joga é o nosso trabalho. Esta entrada faz as pessoas e o núcleo do catálogo de [`ROTEIRO.md`](ROTEIRO.md), de 1.0 a 1.7, com o nome, a cena e a linha que explica de lá. Código em `public/arena/elenco/acoes.js` (novo), com encaixes em `herois.js`, `pessoas.js`, `ficha.js`, `nomes.js`, `efeitos.js`, `guardiao.js`, `lab.js`, `index.js`, `main.js` e `arena.css`. Provas (fora do repositório) em `/hd/home/obra/iaorg-apoio/fotos/arena/acoes/`.
+
+O roteiro desta entrada (cinco linhas, conferidas no fim):
+
+1. Quem assiste vê o dono no alto do Mirante, a direção na Praça ao lado do Quadro, a convocadora no Círculo e a estrategista na Mesa de Mapas, cada um no lugar fixo dele.
+2. A ordem do dono desce do Mirante como um anel de luz e ergue o Estandarte na Praça; a força, a escala e a intenção estão na bandeira, e a linha diz que o texto nunca aparece.
+3. A direção abre o plano no Quadro, leva a ficha ao Círculo, a convocadora toca o sino e o esquadrão sai com os emblemas, marchando até a oficina da frente.
+4. A oficina acende enquanto a equipe trabalha; a equipe volta com o baú lacrado e a nota a giz, ou vira pedra e areia.
+5. O júri julga no Tribunal: os juízes sobem com as máscaras, a pedra da nota aparece sobre a água e fica vermelha abaixo de 9,5.
+
+### As pessoas
+
+| Quem | Arquivo | O que mudou |
+|---|---|---|
+| O líder | `pessoas.js` | a sobrancelha brava do Bárbaro sai do modelo (os triângulos dela somem) e entram duas linhas finas, quase retas, com o meio um pouco mais alto (expressão neutra e simpática); a cabeça encolhe 14% em volta do pescoço, com o brinco, o sorriso e a sobrancelha no mesmo grupo; o cabelo raspado mais escuro; um celular na mão direita, que só aparece no gesto da ordem |
+| As pessoas do time que o dono apresentou | `pessoas.js`, `acoes.js` | o corpo sai da aparência em palavras (`elenco-npcs.json`, na pasta local): o Ladino do KayKit, que já tem cabelo, com a pele, a blusa de alça (ombros à mostra, as alças, lisa ou listrada e colorida), a calça, o brinco nas duas orelhas (com brilho), a boca (o sorriso de canto ou o leve, de boca fechada), as sardas, e o cabelo feito aqui (o coque e os cachos soltos que emolduram o rosto; a cortina comprida e a mecha que cai sobre metade do rosto). Nenhuma peça de obra de terceiros. Sem a pasta local, cada uma é uma figura de capuz baixo, sem rosto, na cor do papel |
+| Placa e ficha | `acoes.js`, `ficha.js` | a placa diz o nome (na versão pública, o papel); na apresentação e no laboratório, "do time" e o gesto ("o sino"; "rumo, pesquisa e código"). O clique abre a ficha curta: retrato (a foto, só da pasta local, quando existir; sem foto, a inicial), nome, "do time · o gesto" e "sem fato com hora nesta partida" |
+| O jeito | `acoes.js` | a convocadora fica no Círculo e toca o sino a cada equipe; a estrategista lê na mesa e ergue os olhos quando o dono passa. A personalidade de cada uma na Arena é do roteirista, com o OK do dono: até lá, só o gesto do papel |
+| Os lugares fixos | `herois.js`, `acoes.js` | no episódio (a nossa partida), o dono sobe ao Mirante pela escada e não sai de lá; a direção fica na Praça, ao lado do Quadro, e só sai para o gesto de uma ação (levar a ficha, abrir o plano) |
+
+### As ações do núcleo (`acoes.js`)
+
+| Ação | Lugar | O que se vê | O fato |
+|---|---|---|---|
+| 1.0 o Balcão | do lado de fora do Portão, na quina da base | balcão em traço de desenho (branco com contorno de tinta): quem vende, quem compra, a moeda que vai de um ao outro e o pictograma da loja que passa de contorno a cheio; "ilustração" no canto; o escudo da empresa no Portão só na versão interna | nenhum (ilustração). Abre o episódio, 4,8 s depois da cartela |
+| 1.1 a Voz | Mirante, escada, Praça | o dono ergue o celular; o anel de luz rola escada abaixo até o mastro; o Estandarte sobe até a altura da força, com a borda da escala (fina, dupla, coroada) e o emblema da intenção; o rosto do dono no alto do quadro (só a versão interna); Voz Forte (0,75 ou mais): 3 s antes o dono já ergue o celular e a câmera vai a ele, meio segundo de escuro, a onda corre o mapa | `ordem` |
+| 1.2 o Veredito | Mirante | a peça entregue espera ao lado do dono (Silêncio); "De novo": a bandeirola sobe baixo sobre a peça e ela desce a escada até a oficina que a fez; "Sol": o cone de luz sobre a oficina e a peça no pedestal da Praça; "Tremor": o chão racha do Mirante à oficina e treme | `entrega`, `reacao` |
+| 1.3 o Quadro | Praça | lousa de pedra escura, inclinada para a câmera; um sulco por passo, claros; o passo em curso pulsa; o feito acende em ouro; plano novo: os sulcos deslizam para o lugar novo; placa "plano · N passos" | `plano` |
+| 1.4 o Chamado | Praça, Círculo | a direção leva a ficha (o emblema e o número) até a convocadora; um toque de sino por equipe; o anel acende; o esquadrão sobe do chão, um por papel, com o emblema no peito (martelo, pena, lente, régua, olho); placa "equipe do Mapa · cinco especialistas" (sem nome no código da equipe, só quantos são); a fila marcha até a oficina, a Mesa de Mapas ou a rota do Tribunal | `convocacao` |
+| 1.5 a Obra | oficina de cada frente, na beira da rota, antes do rio | alpendre com a placa da frente; na frente, a forja (bigorna, brasa, martelo, fagulhas), o tripé (o flash) e o instrumento (a agulha no arco); a lâmpada acende enquanto há equipe; a estação do ofício trabalha | `convocacao` até `equipe_volta` |
+| 1.6 o Retorno | rota, Praça | entregou: o primeiro da fila carrega o baú lacrado até os pés da direção, e a nota a giz aparece na tampa; parcial: volta de mãos vazias; caiu: os especialistas viram pedra e se desfazem em areia onde estão | `equipe_volta` |
+| 1.7 a nota | Tribunal (a cova do lado deles) | giz na tampa; Lente: o auditor com a lente no assento (no episódio, a auditoria é a Lente, e o colosso do lado deles não sobe); Pedra: os quatro juízes sobem dos assentos com a máscara do olho, o baú se abre com o giz, as placas sobem (sem número: o envelope não traz a nota de cada um), a pedra lavrada com a nota sobe da água e fica vermelha abaixo de 9,5; o júri repetido com o mesmo resultado só acende a pedra | `juri`, auditoria |
+
+- **A linha que explica**, na primeira vez, embaixo e sozinha, com as palavras do roteiro; na versão interna, o nome no lugar de "o dono" e "a direção". O registro não repete a explicação da partida (`nomes.js`).
+- **No episódio**, a habilidade, a suprema e as luzes em órbita do gênero ficam fora da tela (o pedido é a Voz; as equipes saem do Círculo), e torre só cai com júri aprovado: o marco sem aprovação fica no estado da torre (`main.js`), e o dano não passa das rachaduras.
+- **Os degraus da Casa** são peças, não relevo: o que pousa na Praça mede a altura do degrau por um raio de cima, guardado por quadradinho.
+- **Câmera:** as cenas chamam o diretor pela ordem do roteiro (regra 6): Voz Forte 4,8; Veredito 4,6; júri 4,2; auditoria 3,8; Voz 3,2; Chamado 3; Retorno 2,9; Quadro 2,7; o Balcão 2,4.
+
+### O laboratório
+
+`?lab=acoes&acao=pessoas|balcao|voz|veredito|quadro|chamado|obra|retorno|nota` (com `?fonte=nossa`, `?t=01/12-09h58` e `?manual=1`): a partida fica congelada no instante de `?t=` (`main.js`), cada cena repete sozinha num ciclo, com números de exemplo iguais aos da gravação, e o canto diz "laboratório". `?lab=grade` mostra a grade da base de 5 em 5 (onde cada lugar foi pousado).
+
+### Provas (fora do repositório)
+
+`/hd/home/obra/iaorg-apoio/fotos/arena/acoes/`: `pessoas-1-lider-e-direcao.png`, `pessoas-2-estrategista.png`, `pessoas-3-convocadora.png`, `pessoas-lider-com-foto.png` (só local); três quadros por ação, `1.0-balcao-1..3.png` a `1.7-nota-1..3.png`, e a tira de cada uma (`*-tira.png`); em `trabalho/`, as rodadas de conferência (a partida real das 09h56 às 10h04, a demonstração sem a pasta local e o laboratório na versão pública). Console sem erro nem aviso em todas.
+
+### O roteiro conferido
+
+1, 3 e 5 batem com as fotos. O 2 bate, mas o Estandarte lê pequeno no plano da Praça. O 4 bate; o giz da tampa e os emblemas no peito leem só de perto.
+
+### O que falta (segunda entrada)
+
+- As ações de 1.8 a 1.20: o Drone e a fila no ar, a Régua, o Campo de Provas, os dois Faróis, a Ampulheta e os Cristais, o Apagão (no episódio, o incidente ainda é o colosso da cova nossa), o Estafeta (a peça hoje aparece ao lado do dono, sem a corrida), o Pombo, o Portão com as fechaduras, a Carta Selada, o marco fincado (a pedra ao pé da torre), o Rumo e o Estudo.
+- A direção descendo à rota (3.1): no episódio ela ainda não sai do alto da base.
+- A personalidade da convocadora na Arena (do roteirista, com o OK do dono) e a conferência dos emblemas antes de soltar a equipe.
+- A copa das árvores sobre quem a câmera segue (da rodada 4).
+
+## Rodada 2 das ações: segunda entrada (de 1.8 a 1.20)
+
+Pedido da direção (02/12/2026): no mesmo padrão da primeira entrada, as ações de 1.8 a 1.20 do catálogo de [`ROTEIRO.md`](ROTEIRO.md), a direção fazendo as ações dela em cena, o laboratório completo e três quadros por ação. Código em `public/arena/elenco/acoes2.js` (novo; usa o que `acoes.js` passa em `util`), com encaixes em `acoes.js` (a linha que explica diz se entrou; `util` passa as oficinas, os juízes e o auditor), `direcao.js` (a luz e a pedra da direção), `lab.js` (as cenas novas), `index.js` (`acoes2` logo depois de `acoes`), `arena.css` e `scripts/foto-arena.mjs` (a captura que perde o Chrome no meio agora termina na hora e diz por quê).
+
+O roteiro desta entrada (cinco linhas, escritas antes de mexer):
+
+1. As máquinas do trabalho aparecem pelas peças delas: o drone sobe do Tripé e volta, os outros esperam no ar; a régua varre o quadro e a agulha para entre o nosso número e o da referência; os alvos acendem atrás da Forja; os dois faróis acendem quando a direção ergue as mãos.
+2. A cota é uma ampulheta no Mirante, ao alcance do dono, e no canto da tela; quando segura, a cinta fecha e a luz da direção baixa.
+3. No Apagão, a Fonte seca, as lâmpadas apagam em onda e os agentes viram pedra; o dono e a convocadora ficam em cor.
+4. O Estafeta corre da oficina ao Mirante com o rolo; o pombo pousa no Quadro; o Portão fecha com a barra e as fechaduras; o marco é uma pedra numerada ao pé da torre deles, que fica de pé.
+5. A Carta Selada é desenho, com o selo do estado no canto; o Rumo e o Estudo são da estrategista, só no laboratório, sem hora.
+
+### As ações (`acoes2.js`)
+
+| Ação | Lugar | O que se vê | O fato |
+|---|---|---|---|
+| 1.8 o Drone | o Tripé de cada oficina, o céu sobre a rota | o drone sobe do Tripé, voa até o ponto da rota, dispara o flash e volta; o Tripé pisca junto. Enquanto um está fora, os outros esperam enfileirados sobre o telhado da oficina, de luz apagada, e andam para a frente quando a vez chega. Capturas do mesmo instante saem juntas e piscam fora de compasso (o "drones demais"). A foto voa até a direção, que olha. Placa "drone: uma foto da tela" na primeira vez, quando o episódio não gasta a linha com ele | `captura` (a frente; sem frente, o Tripé de cima, onde está a frente das fotos) |
+| 1.9 a Régua | ao lado do Instrumento da oficina | o quadro medido num cavalete; uma barra de luz varre o quadro de ponta a ponta; o mostrador com a marca de ouro da referência, a agulha que para no nosso número, a distância acesa entre as duas, em por cento ("abaixo" ou "acima"); o número sobe até a direção. Sem valor, não há agulha nem câmera | `medida` (`valor`, `referencia`, `unidade`); sem envelope com valor, a medida que só um documento traz vem da pasta local, com "do documento" |
+| 1.10 o Campo de Provas | ao lado da Forja, na beira da rota | dezesseis alvos em duas fileiras; acendem da esquerda para a direita (aceso passa, apagado falha); a placa diz a conta exata ("passaram de total"); com mais testes que alvos, cada alvo vale a mesma parte. A câmera vai na primeira vez e quando algum falha | `teste` (`passou`, `falhou`) |
+| 1.11 os Dois Faróis | nas duas bordas do mapa do nosso lado (oeste e sul) | a direção ergue as duas mãos; uma luz sai dela até cada farol e, atrás da luz, um arco cheio na cor dela se desenha até o farol e some depois que ele acende (vermelho, se o envio falhou); a lanterna acende e o facho gira, um farol depois do outro; envio que falhou pisca vermelho. Um plano aberto de 2 s na primeira vez | `envio_git` (`remotos`, `ok`) |
+| 1.12 a Ampulheta e os Cristais | no Mirante, atrás do dono; e no canto da tela | a areia é a cota gasta; a cinta de ferro fecha no gargalo quando o ritmo segura (o fio de areia afina) e abre quando solta; a leitura baixa depois de uma alta gira a ampulheta, com "dedução: a cota renovou"; quando solta, "esperou" e o tempo entre as duas leituras. Os Cristais (as contas) ficam no parapeito do Mirante; na troca, o da vez apaga e desce e o dono pega outro, que acende. Na versão pública, sem porcentagem e sem Cristais. Quando segura, a luz da direção baixa; com equipes paradas, ela pousa no degrau da Praça até soltar | `energia`, `troca_de_conta` |
+| 1.13 o Apagão | a Fonte, as lâmpadas da base e das oficinas, as tochas do nosso lado | o aviso: as lâmpadas piscam três vezes em 3 s. A Fonte seca (o leito rachado, o jato some); as lâmpadas e as canaletas de luz apagam em onda, da Fonte às rotas; a luz do dia baixa. Os esquadrões, os drones, os juízes, o auditor e o Estafeta viram pedra onde estão (quem o incidente derrubou racha e vira areia, pela primeira entrada); a direção vira pedra só se o documento disser que caiu, com a placa "do documento". O dono e a convocadora ficam em cor, com a luz quente no chão. A volta: a água sobe, as lâmpadas acendem em onda, a cor volta; a placa diz a duração, que é o intervalo entre o lance que abre e o que fecha | o lance do incidente (`guardiao_surge`/`guardiao_vencido` com motivo `incidente`); no episódio, o colosso não sobe |
+| 1.14 o Estafeta | da oficina ao Mirante, pela rota e pela escada | figura de capuz em tamanho de herói, com o rolo lacrado (vídeo, áudio) ou a folha (o resto); corre a rota, sobe a escada, entrega; o dono recebe; versão nova: deixa o rolo novo e desce com o anterior (fica sempre um). Corridas seguidas esperam a anterior. A direção despacha com um gesto | `entrega` (`formato`) |
+| 1.15 o Pombo | da borda oeste do mapa ao alto do Quadro | o pombo com o recado na pata pousa na borda do Quadro; a direção vira para ele; ele volta | `recado` |
+| 1.16 o Portão | o portão da base | duas folhas com ferragem; fechado, a barra de ferro atravessa as folhas; aberto, as folhas giram para dentro e a luz sai pelo vão; o postigo na folha da direita; a fechadura do dono (o anel na cor dele) aparece a partir do primeiro fechamento pela regra; a do júri, com um encaixe por júri que o objetivo pede, aparece a partir da hora em que a regra dela foi escrita e acende o encaixe do júri que passa. Estado deduzido: muda sem animação, com "dedução" na placa | `portao` (`estado`, `deduzido`); a hora da fechadura do júri, da pasta local |
+| 1.17 a Carta Selada | o Balcão, o postigo, o Círculo, a oficina, o Mirante | cena desenhada: o mapa escurece; o selo "desenho, sem dado real" no canto do começo ao fim; a carta sai do Balcão e chega ao postigo; a convocadora vai ao postigo, lê o selo ("selo: cliente"), leva o caso ao Círculo e toca o sino uma vez; a carta vai à oficina, que acende; o rascunho sem selo sobe ao Mirante; o dono põe o selo (na cor dele) e solta a resposta, que desce num fio da cor dele até o postigo e sai; a convocadora abre a portinhola e não toca na carta. 12 s, o traço em giz por cima do mapa | nenhum (o repasse existe e ainda não há dado); `interacao_negocio` encena a mesma cena |
+| 1.18 o Marco fincado | ao pé da torre deles da rota daquele marco | a pedra cai e se finca, com o número gravado ("N de M", os marcos do objetivo) e a placa curta; a torre fica de pé; a câmera vai toda vez, 1,6 s. No pulo, as pedras já fincadas aparecem sem câmera | `torre_cai` sem júri aprovado (a contagem vem do `objetivo` da causa) |
+| 1.19 o Rumo | a Mesa de Mapas e as três rotas | a mesa ganha o mapa das três rotas; a estrategista se levanta e finca as bandeirolas numeradas; a cada uma, um fio de luz pontilhada acende na rota de verdade até onde o trabalho vai chegar, com o número na ponta | sem envelope (`roadmap` não existe): só no laboratório, sem hora |
+| 1.20 o Estudo | da Mesa de Mapas à Biblioteca das Ruínas (a ruína nossa mais perto da base, com estantes de pedra) | a estrategista sai com a lanterna apagada, anda até as ruínas, estuda (as folhas abertas na pedra, a lanterna acendendo aos poucos) e volta com ela acesa até a direção; só então a oficina acende. Sem resposta, a lanterna volta apagada | sem envelope (`pesquisa` não existe): só no laboratório, sem hora |
+
+### A direção em cena
+
+Além de receber a Voz, abrir o Quadro e levar a ficha (primeira entrada): olha as fotos (a foto voa do drone até ela, que ergue as mãos), lê a medida (o número sobe até ela; no laboratório, ela fica diante do Instrumento), acende os Faróis (as duas mãos no alto e a luz que sai dela), despacha o Estafeta, recebe o pombo, baixa a luz quando a cota segura e pousa no degrau com equipes paradas, vira pedra no Apagão quando o documento diz que caiu. Na versão interna, a partir da hora em que a pasta local diz que ela entrou no jogo, o aviso (vira o capuz para o Portão, a luz sobe) e, no Chamado seguinte, a descida: passa ao lado do Portão fechado com as fechaduras, volta pela frente da Casa, entra na rota do meio entre as torres e para antes da travessia (`ENTRADA` em `acoes2.js`; `lugarDaDirecao` passa a dar o caminho dela).
+
+### Os fatos que só um documento dá (pasta local, `acoes-elenco.json`)
+
+`medidas_do_documento` (a medida cujo envelope veio sem valor), `apagao[<id do incidente>].direcao` (a queda da direção), `portao.fechadura_do_juri_desde` (a hora da regra do júri), `entrada_no_jogo` (a hora e a rota) e `linhas_do_episodio` (as oito linhas que o roteiro do episódio põe na tela; as outras ações se mostram sem linha). Cada um com a fonte ao lado. Sem a pasta, nada disso aparece.
+
+### O laboratório
+
+`?lab=acoes&acao=drone|drones|fila|regua|provas|farois|ampulheta|apagao|estafeta|pombo|portao|carta|marco|rumo|pilha|estudo|descida` (com `?fonte=nossa`, o `?t=` de um instante em que o dono e a direção estão na arena, e `?manual=1`), além das cenas da primeira entrada. Cada cena repete num ciclo, com números de exemplo do tamanho dos da gravação, e o canto diz "laboratório".
+
+### Os tipos que não chegam como lance na nossa gravação
+
+`medida` (o envelope da medida veio sem valor e a porta da partida o recusa: a Régua do episódio vem da pasta local, "do documento"), `troca_de_conta` (nenhuma troca na gravação; os Cristais só aparecem no laboratório), `interacao_negocio` (nenhuma: a Carta é desenho), `roadmap` e `pesquisa` (não existem no contrato). O incidente chega como o lance do Guardião, com o motivo.
+
+### Depois das fotos (03/12/2026, madrugada)
+
+As fotos de 1.8 a 1.20 estão na pasta das provas, três quadros por ação, e a tabela ação → cena → prova, com a resposta do roteirista a cada uma, está no pré-voto [`votos/acoes-rodada-2.md`](votos/acoes-rodada-2.md). Consertos que as fotos pediram: no episódio, o diretor (`diretor.js`) não pede mais a cova do Guardião no incidente (a câmera ia ao rio vazio enquanto a base apagava; agora fica na Fonte); o arco do envio nos Faróis; a câmera do Marco mira entre a pedra e a torre; o laboratório ganhou `fila` (o antes e o depois da fila de capturas) e `pilha` (a pilha do documento na Mesa, que não é o Rumo), e o plano médio dos Faróis.
+

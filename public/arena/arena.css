@@ -195,3 +195,39 @@ body.com-marca .topo .lado { min-width: 232px; }
 /* o anúncio desce um pouco: não encosta nos discos dos heróis */
 .anuncio { top: 78px; }
 @media (max-width: 640px) { .anuncio { top: 72px; } }
+/* ===== rodada 1 das ações: as nossas ações na tela (elenco/acoes.js) ===== */
+/* a linha que explica a ação, na primeira vez: embaixo, no meio, sozinha (ROTEIRO.md, regras 15 e 23) */
+.acao-linha { position: fixed; left: 50%; bottom: 13%; transform: translate(-50%, 6px); z-index: 5; max-width: min(720px, calc(100vw - 32px)); padding: 9px 20px 10px; background: rgba(10, 12, 18, 0.84); border-left: 3px solid var(--ouro); border-radius: 4px; font-size: 21px; font-weight: 600; line-height: 1.25; letter-spacing: 0.01em; color: #f6f1e4; text-align: center; opacity: 0; transition: opacity 0.35s, transform 0.35s; pointer-events: none; }
+.acao-linha.vivo { opacity: 1; transform: translate(-50%, 0); }
+/* a marca de cena desenhada ("ilustração"), no canto, no lugar do cartão de hora */
+.acao-marca { position: fixed; right: 16px; top: 64px; z-index: 5; padding: 3px 10px; border: 1px solid #efe6cf; border-radius: 3px; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; color: #efe6cf; background: rgba(10, 12, 18, 0.6); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.acao-marca.vivo { opacity: 1; }
+/* o rosto do dono no alto do quadro, quando a Voz desce (só a versão interna tem a foto) */
+.acao-rosto { position: fixed; left: 50%; top: 92px; width: 68px; height: 68px; margin-left: -34px; z-index: 4; border-radius: 50%; overflow: hidden; border: 3px solid var(--cor, var(--ouro)); box-shadow: 0 0 18px var(--cor, var(--ouro)); opacity: 0; transform: scale(0.8); transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+.acao-rosto.vivo { opacity: 1; transform: scale(1); }
+.acao-rosto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a Voz Forte: meio segundo de escuro */
+.acao-veu { position: fixed; inset: 0; z-index: 3; background: #000; opacity: 0; transition: opacity 0.18s; pointer-events: none; }
+.acao-veu.vivo { opacity: 0.5; }
+/* as placas das ações (o Círculo, o Quadro, o júri) e as das pessoas do time */
+.rotulo.acao-placa { pointer-events: none; cursor: default; padding: 2px 9px; font-size: 14px; }
+.rotulo.npc { padding: 2px 9px; border-width: 2px; }
+.rotulos.acoes { z-index: 3; }
+@media (max-width: 600px) { .acao-linha { font-size: 16px; bottom: 22%; } .acao-rosto { top: 84px; width: 52px; height: 52px; margin-left: -26px; } }
+/* ===== segunda entrada das ações (elenco/acoes2.js) ===== */
+/* a Ampulheta pequena, no canto, como o relógio (1.12): a areia, a cinta e o estado; a porcentagem só na versão interna */
+.acao-ampulheta { position: fixed; left: 16px; top: 142px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border-radius: 4px; background: rgba(10, 12, 18, 0.66); color: #efe6cf; font-size: 14px; letter-spacing: 0.04em; pointer-events: none; }
+.acao-ampulheta[hidden] { display: none; }
+.acao-ampulheta svg { width: 22px; height: 34px; display: block; }
+.acao-ampulheta .vidro { fill: rgba(214, 238, 245, 0.16); stroke: #d6eef5; stroke-width: 1.6; }
+.acao-ampulheta .areia { fill: #e6c27a; }
+.acao-ampulheta .cinta { fill: #6f7680; opacity: 0; transition: opacity 0.3s; }
+.acao-ampulheta.segura .cinta { opacity: 1; }
+.acao-ampulheta.segura .txt { color: #ffb48a; }
+/* a cena desenhada (1.17): o mapa escurece, o giz por cima, e o selo do estado no canto, do começo ao fim */
+.acao-escuro { position: fixed; inset: 0; z-index: 2; background: rgba(8, 9, 12, 0.5); opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+.acao-escuro.vivo { opacity: 1; }
+.acao-giz { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.acao-selo { position: fixed; right: 16px; top: 64px; z-index: 6; padding: 8px 16px; border: 2px dashed #f6f3ea; border-radius: 4px; font-size: 22px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #f6f3ea; background: rgba(10, 12, 18, 0.72); opacity: 0; transform: rotate(-2deg); transition: opacity 0.4s; pointer-events: none; }
+.acao-selo.vivo { opacity: 1; }
+@media (max-width: 600px) { .acao-ampulheta { top: 150px; font-size: 12px; } .acao-selo { font-size: 15px; padding: 6px 10px; } }

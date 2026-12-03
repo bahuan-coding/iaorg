@@ -190,8 +190,11 @@ export async function instalar(arena, pecas) {
 
   const desliga = [];
   desliga.push(arena.aoLance((l) => {
-    if (l.tipo === 'habilidade' || l.tipo === 'trabalho_longo') habilidade({ ...l, escala: l.escala || 'pequena', energia: l.energia ?? 0.4 }, false);
-    if (l.tipo === 'suprema') habilidade(l, true);
+    // (rodada 1 das ações) no episódio, o pedido do dono é a Voz e as equipes saem do Círculo (acoes.js): a
+    // habilidade, a suprema e as luzes em órbita do gênero ficam fora da tela (ROTEIRO.md, 1.1 e 1.4)
+    const ep = !!pecas.acoes?.episodio;
+    if (!ep && (l.tipo === 'habilidade' || l.tipo === 'trabalho_longo')) habilidade({ ...l, escala: l.escala || 'pequena', energia: l.energia ?? 0.4 }, false);
+    if (!ep && l.tipo === 'suprema') habilidade(l, true);
     if (l.tipo === 'mensageiro') mensageiro(l);
     if (l.tipo === 'nivel') nivel(l);
     if (l.tipo === 'item') for (const id of Array.isArray(l.herois) && l.herois.length ? l.herois : [l.heroi]) item(l, id);
@@ -218,7 +221,7 @@ export async function instalar(arena, pecas) {
     let nw = 0, na = 0;
     for (const H of pecas.herois?.herois.values() || []) {
       if (H.y == null) continue;
-      const C = classeDe(H.classe), n = Math.min(12, H.invocacoes || 0);
+      const C = classeDe(H.classe), n = pecas.acoes?.episodio ? 0 : Math.min(12, H.invocacoes || 0);
       // a escala de cada figura anda até 1 (chamada) ou 0 (desfeita) em 0,4 s: elas surgem e se desfazem, não piscam
       let esc = escalaAliado.get(H.id); if (!esc) { esc = new Float32Array(12); escalaAliado.set(H.id, esc); }
       const frentes = n > 0 ? frentesDe(H, t) : [];

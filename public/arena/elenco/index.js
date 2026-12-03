@@ -3,7 +3,10 @@
 // { descartar() }. Uma peça que falha não derruba as outras nem o motor.
 import { tique } from './anuncio.js';
 // (rodada 4: os rastros de luz, a marca da empresa e a ficha do herói; a marca vem antes da tela, que usa os ícones dela)
-const PECAS = ['tropas', 'torres', 'herois', 'guardiao', 'efeitos', 'rastros', 'marca', 'ficha', 'tela', 'diretor', 'lab'];
+// (rodada 1 das ações: as nossas ações, logo depois dos heróis; o Guardião e os efeitos do gênero perguntam a elas se
+// a partida é o episódio)
+// (segunda entrada das ações: acoes2, de 1.8 a 1.20, logo depois das do núcleo, que ela usa)
+const PECAS = ['tropas', 'torres', 'herois', 'acoes', 'acoes2', 'guardiao', 'efeitos', 'rastros', 'marca', 'ficha', 'tela', 'diretor', 'lab'];
 
 export async function instalar(arena) {
   const vivas = [], pecas = {};

@@ -82,8 +82,13 @@ export async function montarDirecao(id, cores = LUZ_DIRECAO) {
   const s = { incl: 0, alt: 0.2, brilho: 1, escala: 1 };
   const alvoMao = new THREE.Vector3();
   const aproxima = (a, b, k) => a + (b - a) * k;
+  // (segunda entrada das ações) `luz`: o fator da luz dela (ROTEIRO.md, 3.1: baixa quando a cota aperta; zero de pedra)
+  // e `pedra` (0 a 1): no Apagão, se ela caiu junto, o manto vira pedra e a luz apaga (1.13)
+  let luzAgora = 1, pedraAgora = 0;
+  const PEDRA = new THREE.Color('#9a958c'), BRANCO = new THREE.Color('#ffffff'), corLuz0 = luzMat.color.clone(), corMiolo0 = mioloMat.color.clone(), corCapuz0 = capuz.material.color.clone();
+  const emiManto0 = manto.material.emissiveIntensity, emiCapuz0 = capuz.material.emissiveIntensity;
   return {
-    root, direcao: true, agenteIA: true, identidade: null,
+    root, direcao: true, agenteIA: true, identidade: null, luz: 1, pedra: 0,
     play(nome) { const e = ESTADO(String(nome || '')); if (e !== est) { est = e; desde = 0; } },
     update(dt) {
       t += dt; desde += dt;
@@ -93,7 +98,18 @@ export async function montarDirecao(id, cores = LUZ_DIRECAO) {
       corpo.position.y = s.alt + Math.sin(t * 1.7) * 0.05;
       corpo.rotation.x = s.incl + (est === 'anda' ? Math.sin(t * 7) * 0.02 : 0);
       corpo.scale.setScalar(s.escala * ESC);
-      const pulso = 1 + Math.sin(t * 2.2) * 0.08;
+      luzAgora += ((this.luz ?? 1) - luzAgora) * Math.min(1, dt * 3);
+      const pAlvo = Math.max(0, Math.min(1, this.pedra || 0));
+      if (Math.abs(pAlvo - pedraAgora) > 1e-3 || (pAlvo > 0 && pedraAgora === 0)) {
+        pedraAgora += (pAlvo - pedraAgora) * Math.min(1, dt * 2.5); if (Math.abs(pAlvo - pedraAgora) < 0.004) pedraAgora = pAlvo;
+        // o manto e o capuz tomam a cor da pedra; o brilho de dentro e as luzes apagam (a luz é o rosto dela)
+        manto.material.color.copy(BRANCO).lerp(PEDRA, pedraAgora); manto.material.emissiveIntensity = emiManto0 * (1 - pedraAgora);
+        capuz.material.color.copy(corCapuz0).lerp(PEDRA, pedraAgora); capuz.material.emissiveIntensity = emiCapuz0 * (1 - pedraAgora);
+        luzMat.color.copy(corLuz0).lerp(PEDRA, pedraAgora); mioloMat.color.copy(corMiolo0).lerp(PEDRA, pedraAgora);
+        aura.visible = haloS.visible = chao.visible = pedraAgora < 0.5; for (const p of pontos) p.visible = pedraAgora < 0.5;
+      }
+      if (pedraAgora > 0.5) { corpo.position.y = 0.05; corpo.rotation.x = 0; corpo.scale.setScalar(ESC); return; } // de pedra: parado, pousado
+      const pulso = (1 + Math.sin(t * 2.2) * 0.08) * Math.max(0.05, luzAgora);
       miolo.scale.setScalar(s.brilho * pulso); haloS.scale.setScalar(1.9 * s.brilho * pulso); auraM.opacity = 0.16 + 0.08 * s.brilho; haloM.opacity = Math.min(0.95, 0.55 * s.brilho);
       peito.scale.setScalar(0.8 + 0.4 * (0.5 + 0.5 * Math.sin(t * 2.6)));
       for (const m of maos) {
