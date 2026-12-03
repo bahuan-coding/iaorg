@@ -1,0 +1,448 @@
+# Versão interna do IAORG: com login, presa em 127.0.0.1, fora da internet e da rede local.
+# Vai por cima do docker-compose.yml da cópia limpa do ramo. Não suba à mão: use scripts/interna.sh
+# (como usar: docs/arena/INTERNA.md). O script exporta as variáveis IAORG_INTERNA_* que este arquivo exige.
+#
+# Por que cada coisa:
+# - projeto próprio (iaorg-interna): volumes, rede e contêineres com prefixo próprio, sem encostar nos de
+#   outros projetos desta máquina (que usam 3000, 8080 e 8081). Uma instância de ensaio usa outro nome e
+#   outras portas (IAORG_INTERNA_PROJETO e o .env dela).
+# - portas com "!override": sem ele o Compose SOMA as portas do arquivo base e o app abriria também 0.0.0.0:3000.
+# - a porta de DENTRO do app é sempre 3000, nos três lugares (PORT, a porta publicada e a checagem de saúde).
+#   PORT e KEYCLOAK_PORT do .env são as portas do lado de FORA (no host). Em 01/12/2026 o PORT=3900 do .env
+#   chegava ao app pelo env_file do arquivo base: o app escutava na 3900, a publicação e a checagem apontavam
+#   para a 3000 e ninguém respondia. Por isso o app não recebe o .env inteiro (env_file: !reset): recebe só
+#   o que usa. De quebra, a senha do console do Keycloak e a do banco não entram no contêiner do app.
+# - o código (server/ e public/) vem da cópia limpa, montado só para leitura: a imagem guarda o Node e as
+#   dependências. Atualizar é andar a cópia limpa por Git e recriar o contêiner, sem imagem nova e sem disco a
+#   mais. A imagem só é refeita quando mudam Dockerfile, .dockerignore, package.json, package-lock.json,
+#   keycloak/Dockerfile ou keycloak/themes (scripts/interna.sh confere). É o mesmo conteúdo que o Dockerfile
+#   copiaria (COPY server e COPY public), do mesmo commit.
+# - create_host_path: false: se o disco da cópia limpa não estiver montado, o app não sobe (em vez de o Docker
+#   criar pastas vazias no lugar e subir um app sem código).
+# - o rótulo iaorg.interna.commit diz que commit está no ar; mudar o commit recria o contêiner do app.
+# - init: true põe o init do Docker como processo 1, para o "parar" chegar ao Node (sem ele: SIGKILL depois de 10 s).
+# - imagens com nome próprio: "iaorg:latest" e "iaorg-keycloak" podem ser de uma instalação de desenvolvimento.
+# - sem runner e sem workbench por enquanto: a oficina pede o socket do Docker e cerca de 3 GB de imagem.
+# - a portaria (serviço "portaria", 03/12/2026) fica na frente do app em 127.0.0.1:<PORT>; o app não publica porta.
+#   Ela passa tudo para o app e guarda só a campanha interna da Arena (/arena/local/: a nossa partida, com os nomes
+#   reais), que mora no volume de dados da interna (pasta interna/arena) e sai só com sessão de quem é da empresa dona
+#   dela (dono e administrador; membro, se a empresa liberar). A sessão é conferida pelo próprio app (/api/me): a
+#   portaria não recebe segredo nenhum. Também serve a moldura /arena (a Arena na tela inteira, com a volta ao
+#   escritório e a mana do time), os ajustes da Arena por empresa (/interna/arena: a tela do time e os membros) e leva
+#   ao login a raiz sem sessão e as páginas de apresentação (que carregam a etiqueta de anúncios de fora). O código
+#   dela é o PORTARIA_CODIGO, no fim do serviço. Ela usa a mesma imagem do app (sem imagem nova), roda com o disco
+#   só para leitura e vê só a pasta interna/ do volume; o /app/data da imagem vira um tmpfs vazio e só de leitura.
+#   scripts/interna.sh restaurar a para durante a volta (ela ficaria presa à pasta interna/ de antes).
+name: iaorg-interna
+
+services:
+  postgres:
+    # Banco do Keycloak: sem porta no host, só a rede interna do projeto.
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?gere o .env com scripts/interna.sh}
+
+  keycloak:
+    image: iaorg-interna-keycloak:26.4.7
+    pull_policy: never
+    environment:
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?gere o .env com scripts/interna.sh}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://127.0.0.1:8981}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?gere o .env com scripts/interna.sh}
+      IAORG_APP_URL: ${APP_URL:-http://127.0.0.1:3900}
+      IAORG_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?gere o .env com scripts/interna.sh}
+      IAORG_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?gere o .env com scripts/interna.sh}
+    ports: !override
+      - "127.0.0.1:${KEYCLOAK_PORT:-8981}:8080"
+
+  iaorg:
+    image: iaorg-interna:latest
+    pull_policy: never
+    container_name: ${IAORG_INTERNA_PROJETO:-iaorg-interna}
+    init: true
+    labels:
+      iaorg.interna.commit: ${IAORG_INTERNA_COMMIT:-desconhecido}
+    # Sem porta no host: quem atende em 127.0.0.1:<PORT> é a portaria, que fala com o app pela rede do projeto.
+    ports: !reset []
+    env_file: !reset []
+    environment:
+      PORT: "3000"
+      LANDING: "0"
+      APP_URL: ${APP_URL:-http://127.0.0.1:3900}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-http://127.0.0.1:8981}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?gere o .env com scripts/interna.sh}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?gere o .env com scripts/interna.sh}
+      APP_SECRET: ${APP_SECRET:?gere o .env com scripts/interna.sh}
+      DEFAULT_CLAUDE_MODEL: ${DEFAULT_CLAUDE_MODEL:-claude-haiku-5-5}
+      COMPANY_TZ: ${COMPANY_TZ:-America/Sao_Paulo}
+      # Oficina desligada: sem runner, o app esconde a oficina em vez de tentar um endereço que não existe.
+      RUNNER_URL: ""
+      RUNNER_TOKEN: ""
+    volumes:
+      - type: bind
+        source: ${IAORG_INTERNA_PASTA:?use scripts/interna.sh}/server
+        target: /app/server
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${IAORG_INTERNA_PASTA:?use scripts/interna.sh}/public
+        target: /app/public
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  portaria:
+    image: iaorg-interna:latest
+    pull_policy: never
+    container_name: ${IAORG_INTERNA_PROJETO:-iaorg-interna}-portaria
+    restart: unless-stopped
+    init: true
+    # O código é o PORTARIA_CODIGO, logo abaixo. O Compose não monta "configs" com conteúdo num contêiner de disco
+    # só leitura ("file is the sole supported option", medido em 03/12/2026): o sh escreve o código no /tmp (memória,
+    # tmpfs) e o node roda de lá, sem a variável no ambiente dele.
+    entrypoint: ["sh", "-c", "umask 077 && printf '%s' \"$$PORTARIA_CODIGO\" > /tmp/portaria.mjs && unset PORTARIA_CODIGO && exec node /tmp/portaria.mjs"]
+    ports:
+      - "127.0.0.1:${PORT:-3900}:3000"
+    # Só a pasta interna/ do volume de dados (a campanha, os ajustes da Arena e a mana): nada das empresas nem das
+    # sessões. scripts/interna.sh cria a pasta antes de subir.
+    volumes:
+      - type: volume
+        source: iaorg-data
+        target: /dados
+        volume:
+          subpath: interna
+      # O VOLUME /app/data da imagem do app daria à portaria um volume anônimo gravável, que ela não usa. No lugar, um
+      # tmpfs vazio e só de leitura: fora do /dados, nada nela grava em disco.
+      - type: tmpfs
+        target: /app/data
+        read_only: true
+        tmpfs:
+          size: 4096
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      iaorg:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/portaria/saude"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    environment:
+      PORTARIA_APP: http://iaorg:3000
+      PORTARIA_PORTA: "3000"
+      # Neste bloco, $$ é um $ só: o Compose troca na hora de montar.
+      PORTARIA_CODIGO: |
+        // A portaria da versão interna. Fica na frente do app, em 127.0.0.1, e não guarda segredo nenhum:
+        // - tudo passa direto para o app (páginas, API, o tempo real por WebSocket e por SSE), sem ler o conteúdo;
+        // - /arena/local/... é a campanha interna (a nossa partida, com os nomes reais). Ela mora só no volume de dados da
+        //   interna (pasta interna/arena), não no código que o app serve. Sai só para quem tem sessão no app e é da empresa
+        //   dona da campanha: dono e administrador; membro, se a empresa liberar. A sessão é conferida pelo próprio app
+        //   (GET /api/me com o cookie de quem pediu). Sem sessão: 401. Outra empresa, ou nenhuma: 403. Token de API não vale;
+        // - /arena: a moldura da Arena na tela inteira, com a volta para o escritório e a mana do time;
+        // - /interna/arena: por empresa, a tela do time (escritório ou Arena), se membros veem a campanha e a mana. Ler:
+        //   qualquer pessoa da empresa (a mana, só quem vê a campanha). Mudar: dono ou administrador. A mana só muda por
+        //   scripts/interna.sh mana (docker exec, nesta máquina): não há rota que escreva nela;
+        // - sem sessão, a raiz leva ao login; as páginas de apresentação (carregam a etiqueta de anúncios de um serviço de
+        //   fora) levam ao login sempre; com a Arena como tela do time, a raiz leva a /arena (?escritorio=1 abre o escritório);
+        // - o "next" do login só aceita caminho desta casa (//outro.site levaria a pessoa para fora depois de entrar);
+        // - /portaria/saude: a checagem do Docker.
+        // O registro (docker logs) tem uma linha por pedido da campanha ou dos ajustes: hora, arquivo, papel e resposta.
+        // Nunca cookie, nome, e-mail, empresa ou corpo.
+        import http from 'node:http';
+        import fs from 'node:fs';
+        import path from 'node:path';
+        import crypto from 'node:crypto';
+
+        const APP = new URL(process.env.PORTARIA_APP || 'http://iaorg:3000');
+        const PORTA = Number(process.env.PORTARIA_PORTA || 3000);
+        const DADOS = process.env.PORTARIA_DADOS || '/dados';
+        const CAMPANHA = path.join(DADOS, 'arena');
+        const DONA = path.join(DADOS, 'arena-dona.json');
+        const AJUSTES = path.join(DADOS, 'arena-ajustes.json');
+        const MANA = path.join(DADOS, 'mana.json');
+        const TIPOS = { '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+        const SALTO = new Set(['connection', 'keep-alive', 'proxy-connection', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
+        const NOME = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}$$/;
+        // Páginas de apresentação do produto, com a etiqueta de anúncios de fora. O app aceita as rotas sem diferença de
+        // maiúsculas e com barra no fim; aqui o caminho chega já normalizado e em minúsculas.
+        const VITRINE_DO_PRODUTO = new Set(['/site', '/landing.html', '/curso', '/curso.html', '/termos', '/terms', '/termos.html', '/privacidade', '/privacy', '/privacidade.html']);
+        const agente = new http.Agent({ keepAlive: true, maxSockets: 64 });
+
+        const registrar = (...partes) => console.log(new Date().toISOString() + ' ' + partes.join(' '));
+        function lerJson(arquivo, padrao) { try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return padrao; } }
+        function gravarJson(arquivo, valor) {
+          const tmp = arquivo + '.' + process.pid + '.tmp';
+          fs.writeFileSync(tmp, JSON.stringify(valor, null, 1) + '\n', { mode: 0o600 });
+          fs.renameSync(tmp, arquivo);
+        }
+        const objeto = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+        function dona() { const d = objeto(lerJson(DONA, null)); return typeof d.empresa === 'string' && d.empresa ? d.empresa : null; }
+        function ajustesDe(empresa) {
+          const a = objeto(objeto(lerJson(AJUSTES, {}))[empresa]);
+          return { tela: a.tela === 'arena' ? 'arena' : 'escritorio', membros: a.membros === true };
+        }
+        // Só a fração (0 a 1) e a hora da leitura; qualquer outra coisa no arquivo não sai.
+        function mana() {
+          const m = objeto(lerJson(MANA, null));
+          const f = Number(m.fracao), em = Number(m.em);
+          return Number.isFinite(f) && f >= 0 && f <= 1 && Number.isFinite(em) && em > 0 ? { fracao: Math.round(f * 1000) / 1000, em } : null;
+        }
+        function responder(res, status, corpo, extra) {
+          const txt = JSON.stringify(corpo);
+          res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(txt), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }, extra || {}));
+          res.end(txt);
+        }
+        const levar = (res, para) => { res.writeHead(302, { Location: para, 'Cache-Control': 'no-store', 'Content-Length': 0 }); res.end(); };
+
+        // O caminho como o app o entende: decodificado, sem // nem /./ nem /../, sem barra no fim. null se não for um caminho.
+        function caminhoDe(url) {
+          const i = url.indexOf('?');
+          let p = i < 0 ? url : url.slice(0, i);
+          try { p = decodeURIComponent(p); } catch { return null; }
+          if (!p.startsWith('/') || p.includes('\0') || p.includes('\\')) return null;
+          p = path.posix.normalize(p);
+          return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
+        }
+        // "next" que leva para fora desta casa: //outro.site, /\outro.site e as variações com tab ou quebra de linha
+        // (o navegador as apaga antes de seguir).
+        const nextDeFora = (n) => { const v = String(n).replace(/[\t\n\r]/g, ''); return !v.startsWith('/') || /^\/[\/\\]/.test(v); };
+
+        // Quem pediu, pelo próprio app: { status: 200, empresa, papel } | { status: 401 } | { status: 502 }.
+        // Lembra a resposta por 5 s, só na memória (a Arena pede vários arquivos de uma vez). Toda escrita que passa
+        // pela portaria (mudar o papel de alguém, trocar de empresa, convite, ajustes) e a saída (/auth/logout) apagam a
+        // lembrança, na chegada e de novo no fim da resposta; a geração impede que uma resposta do app pedida antes disso
+        // volte para a lembrança. Assim sair ou perder o papel vale no pedido seguinte, sem a janela de 5 s.
+        const lembrados = new Map();
+        let geracao = 0;
+        const esquecer = () => { geracao++; lembrados.clear(); };
+        function quem(req) {
+          const cookie = String(req.headers.cookie || '');
+          if (!/(^|;\s*)iaorg_sid=/.test(cookie)) return Promise.resolve({ status: 401 });
+          const ja = lembrados.get(cookie);
+          if (ja && Date.now() - ja.em < 5000) return Promise.resolve(ja.r);
+          const g = geracao;
+          return new Promise((ok) => {
+            const pedido = http.request({ hostname: APP.hostname, port: APP.port, method: 'GET', path: '/api/me', agent: agente, timeout: 5000,
+              headers: { cookie, accept: 'application/json', host: req.headers.host || APP.host } }, (r) => {
+              let corpo = '';
+              r.setEncoding('utf8');
+              r.on('data', (d) => { if (corpo.length < 65536) corpo += d; });
+              r.on('error', () => ok({ status: 502 }));
+              r.on('end', () => {
+                let res = { status: 502 };
+                if (r.statusCode === 401) res = { status: 401 };
+                else if (r.statusCode === 200) {
+                  try { const d = JSON.parse(corpo); res = { status: 200, empresa: (d.company && d.company.id) || null, papel: (d.member && d.member.appRole) || null }; } catch { res = { status: 502 }; }
+                }
+                if (res.status !== 502 && g === geracao) { if (lembrados.size > 500) lembrados.clear(); lembrados.set(cookie, { em: Date.now(), r: res }); }
+                ok(res);
+              });
+            });
+            pedido.on('timeout', () => pedido.destroy(new Error('tempo')));
+            pedido.on('error', () => ok({ status: 502 }));
+            pedido.end();
+          });
+        }
+        const veCampanha = (q, d) => !!d && q.empresa === d && (q.papel === 'owner' || q.papel === 'admin' || (q.papel === 'member' && ajustesDe(d).membros));
+
+        async function campanha(req, res, resto) {
+          if (req.method !== 'GET' && req.method !== 'HEAD') return responder(res, 405, { erro: 'Só leitura' }, { Allow: 'GET, HEAD' });
+          const partes = resto.split('/');
+          if (partes.length > 3 || !partes.every((p) => NOME.test(p) && !p.includes('..'))) return responder(res, 404, { erro: 'Não encontrado' });
+          const tipo = TIPOS[path.extname(partes[partes.length - 1]).toLowerCase()];
+          if (!tipo) return responder(res, 404, { erro: 'Não encontrado' });
+          const q = await quem(req);
+          if (q.status === 401) { registrar('campanha', resto, 'sem-sessao', 401); return responder(res, 401, { erro: 'Entre para ver a campanha interna', login: '/auth/login?next=%2Farena' }); }
+          if (q.status !== 200) return responder(res, 502, { erro: 'O app não respondeu' });
+          const d = dona();
+          if (!veCampanha(q, d)) {
+            registrar('campanha', resto, q.papel || 'sem-empresa', 403);
+            return responder(res, 403, { erro: d && q.empresa === d ? 'A empresa não liberou a campanha para membros' : 'Esta campanha é de outra empresa' });
+          }
+          let arquivo = null;
+          try { arquivo = fs.realpathSync(path.join(CAMPANHA, ...partes)); } catch { arquivo = null; }
+          const st = arquivo && arquivo.startsWith(CAMPANHA + path.sep) ? fs.statSync(arquivo, { throwIfNoEntry: false }) : null;
+          if (!st || !st.isFile()) { registrar('campanha', resto, q.papel, 404); return responder(res, 404, { erro: 'Não encontrado' }); }
+          const cab = { 'Content-Type': tipo, 'Content-Length': st.size, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie' };
+          if (tipo === 'image/svg+xml') cab['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+          res.writeHead(200, cab);
+          registrar('campanha', resto, q.papel, 200);
+          if (req.method === 'HEAD') return res.end();
+          fs.createReadStream(arquivo).on('error', () => res.destroy()).pipe(res);
+        }
+
+        function lerCorpo(req, limite) {
+          return new Promise((ok, falha) => {
+            let b = '';
+            req.setEncoding('utf8');
+            req.on('data', (d) => { b += d; if (b.length > limite) { falha(new Error('grande')); req.destroy(); } });
+            req.on('end', () => ok(b));
+            req.on('error', falha);
+          });
+        }
+
+        async function ajustes(req, res) {
+          const q = await quem(req);
+          if (q.status === 401) return responder(res, 401, { erro: 'Não autenticado' });
+          if (q.status !== 200) return responder(res, 502, { erro: 'O app não respondeu' });
+          if (!q.empresa) return responder(res, 403, { erro: 'Abra uma empresa primeiro' });
+          const d = dona();
+          const estado = () => {
+            const a = ajustesDe(q.empresa), ve = veCampanha(q, d);
+            return { tela: a.tela, membros: a.membros, campanha: !!d && d === q.empresa, verCampanha: ve, papel: q.papel, mana: ve ? mana() : null };
+          };
+          if (req.method === 'GET' || req.method === 'HEAD') return responder(res, 200, estado());
+          if (req.method !== 'PUT') return responder(res, 405, { erro: 'Use GET ou PUT' }, { Allow: 'GET, PUT' });
+          if (q.papel !== 'owner' && q.papel !== 'admin') { registrar('ajustes', 'PUT', q.papel, 403); return responder(res, 403, { erro: 'Só o dono e os administradores mudam isto' }); }
+          if (!/^application\/json/i.test(String(req.headers['content-type'] || ''))) return responder(res, 415, { erro: 'Mande JSON' });
+          let b = null;
+          try { b = JSON.parse(await lerCorpo(req, 1024)); } catch { return responder(res, 400, { erro: 'Corpo inválido' }); }
+          if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => k !== 'tela' && k !== 'membros')) return responder(res, 400, { erro: 'Só tela e membros' });
+          if (b.tela !== undefined && b.tela !== 'arena' && b.tela !== 'escritorio') return responder(res, 400, { erro: 'tela: arena ou escritorio' });
+          if (b.membros !== undefined && typeof b.membros !== 'boolean') return responder(res, 400, { erro: 'membros: verdadeiro ou falso' });
+          const tudo = objeto(lerJson(AJUSTES, {}));
+          const atual = ajustesDe(q.empresa);
+          tudo[q.empresa] = { tela: b.tela !== undefined ? b.tela : atual.tela, membros: b.membros !== undefined ? b.membros : atual.membros, em: Date.now() };
+          gravarJson(AJUSTES, tudo);
+          esquecer();
+          registrar('ajustes', 'PUT', q.papel, 200, 'tela=' + tudo[q.empresa].tela, 'membros=' + tudo[q.empresa].membros);
+          return responder(res, 200, estado());
+        }
+
+        // A moldura da Arena: uma faixa fina no alto, com a volta para o escritório, os Ajustes e a mana do time, e a
+        // página da Arena embaixo dela, num quadro da mesma casa. A faixa fica fora do quadro para não cobrir nada da
+        // tela da Arena (que se arruma no tamanho do quadro). Quem não vê a campanha vê a partida de demonstração.
+        // Regra de 03/12/2026, para toda tela: nenhuma etiqueta em pílula, nenhuma linha em maiúsculas espaçadas, nenhuma
+        // caixinha em volta de rótulo. O nome da faixa é texto simples em caixa de frase; a mana é barra e número, sem caixa;
+        // só os dois links são botões (canto de 6 px).
+        const ESTILO = 'html,body{margin:0;height:100%;background:#0b0f14;overflow:hidden}'
+          + 'header{position:fixed;left:0;right:0;top:0;height:36px;z-index:2;box-sizing:border-box;display:flex;gap:6px;align-items:center;padding:0 8px;background:#0b0f14;border-bottom:1px solid rgba(239,231,210,.18);color:#efe7d2;font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif}'
+          + 'header .nome{margin-right:auto;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+          + 'nav{display:flex;gap:6px;align-items:center}'
+          + 'nav a{color:#efe7d2;background:rgba(239,231,210,.06);border:1px solid rgba(239,231,210,.28);border-radius:6px;padding:6px 10px;text-decoration:none;white-space:nowrap}'
+          + 'nav a:hover,nav a:focus-visible{background:rgba(239,231,210,.16);outline:2px solid #e2b84f;outline-offset:1px}'
+          + 'nav .mana{display:flex;gap:7px;align-items:center;padding:0 6px;white-space:nowrap}nav .mana[hidden]{display:none}'
+          + 'nav .mana span{display:block;width:64px;height:6px;border-radius:3px;background:rgba(239,231,210,.2);overflow:hidden}'
+          + 'nav .mana i{display:block;height:100%;width:0;background:#5fb3ff}nav .mana.velha{opacity:.55}'
+          + 'iframe{position:fixed;left:0;top:36px;width:100%;height:calc(100% - 36px);border:0;display:block}'
+          + '@media (max-width:640px){header .nome{display:none}nav{margin-left:auto}nav .mana span{width:40px}}';
+        const SCRIPT = "const q=document.getElementById('arena');q.addEventListener('load',()=>{try{q.contentWindow.focus()}catch{}});"
+          + "const m=document.getElementById('mana');"
+          + "async function ler(){try{const r=await fetch('/interna/arena',{cache:'no-store'});if(!r.ok)return;const d=await r.json();"
+          + "if(!d.mana){m.hidden=true;return}const p=Math.round(d.mana.fracao*100),h=new Date(d.mana.em);"
+          + "m.hidden=false;m.querySelector('i').style.width=p+'%';m.querySelector('b').textContent=p+'%';"
+          + "m.classList.toggle('velha',Date.now()-d.mana.em>2*3600e3);"
+          + "m.title='Mana do time: '+p+'% do orçamento de Claude da semana, lido às '+h.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}catch{}}"
+          + "ler();setInterval(ler,30000);";
+        const hash = (t) => "'sha256-" + crypto.createHash('sha256').update(t).digest('base64') + "'";
+        const CSP_MOLDURA = "default-src 'self'; script-src " + hash(SCRIPT) + "; style-src " + hash(ESTILO) + "; img-src 'self' data:; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+        const moldura = (comCampanha) => '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+          + '<title>IAORG — Arena</title><link rel="icon" href="data:,"><style>' + ESTILO + '</style></head><body>'
+          + '<header><span class="nome">' + (comCampanha ? 'Arena · a campanha da empresa' : 'Arena · partida de demonstração') + '</span>'
+          + '<nav aria-label="Voltar ao aplicativo"><span class="mana" id="mana" hidden aria-label="Mana do time"><span><i></i></span><b></b></span>'
+          + '<a href="/?escritorio=1">Escritório</a><a href="/?escritorio=1&amp;tab=settings">Ajustes</a></nav></header>'
+          + '<iframe id="arena" src="/arena.html' + (comCampanha ? '?fonte=nossa' : '') + '" title="Arena" allow="fullscreen; autoplay"></iframe>'
+          + '<script>' + SCRIPT + '</script></body></html>';
+        async function paginaArena(req, res) {
+          const q = await quem(req);
+          if (q.status === 401) return levar(res, '/auth/login?next=%2Farena');
+          if (q.status !== 200) return responder(res, 502, { erro: 'O app não respondeu' });
+          const html = moldura(veCampanha(q, dona()));
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP_MOLDURA, 'Referrer-Policy': 'same-origin' });
+          res.end(req.method === 'HEAD' ? undefined : html);
+        }
+
+        const cabecalhos = (h) => { const o = {}; for (const k of Object.keys(h)) if (!SALTO.has(k.toLowerCase())) o[k] = h[k]; return o; };
+        // As páginas que passam pela portaria levam o cookie iaorg_portaria=1 (sem segredo, legível pelo script): é por ele
+        // que o aplicativo sabe que está na versão interna e pergunta /interna/arena. No projeto base, sem portaria, o
+        // aplicativo nem pergunta (um 404 a cada carga sujaria o console de quem roda o base).
+        const MARCA = 'iaorg_portaria=1; Path=/; SameSite=Lax';
+        function passar(req, res) {
+          const up = http.request({ hostname: APP.hostname, port: APP.port, method: req.method, path: req.url, headers: cabecalhos(req.headers), agent: agente }, (r) => {
+            const h = cabecalhos(r.headers);
+            if (/^text\/html/i.test(String(r.headers['content-type'] || ''))) h['set-cookie'] = [].concat(r.headers['set-cookie'] || [], MARCA);
+            res.writeHead(r.statusCode || 502, r.statusMessage, h);
+            if (String(r.headers['content-type'] || '').startsWith('text/event-stream')) res.flushHeaders();
+            r.on('error', () => res.destroy());
+            r.pipe(res);
+          });
+          up.on('error', () => { if (!res.headersSent) responder(res, 502, { erro: 'O app não respondeu' }); else res.destroy(); });
+          res.on('close', () => { if (!res.writableFinished) up.destroy(); });
+          req.pipe(up);
+        }
+
+        // O tempo real do escritório (/ws): o pedido de troca de protocolo vai ao app como veio, e os dois lados se ligam.
+        const linhas = (inicio, bruto) => { const l = [inicio]; for (let i = 0; i < bruto.length; i += 2) l.push(bruto[i] + ': ' + bruto[i + 1]); return l.join('\r\n') + '\r\n\r\n'; };
+        function trocarProtocolo(req, sock, cabeca) {
+          const up = http.request({ hostname: APP.hostname, port: APP.port, method: req.method, path: req.url, headers: req.headers });
+          up.on('upgrade', (r, upSock, upCabeca) => {
+            sock.write(linhas('HTTP/1.1 101 ' + (r.statusMessage || 'Switching Protocols'), r.rawHeaders));
+            if (upCabeca && upCabeca.length) sock.write(upCabeca);
+            if (cabeca && cabeca.length) upSock.write(cabeca);
+            upSock.on('error', () => sock.destroy()); sock.on('error', () => upSock.destroy());
+            upSock.on('close', () => sock.destroy()); sock.on('close', () => upSock.destroy());
+            upSock.pipe(sock); sock.pipe(upSock);
+          });
+          up.on('response', (r) => { sock.write(linhas('HTTP/1.1 ' + r.statusCode + ' ' + (r.statusMessage || ''), r.rawHeaders)); r.pipe(sock); });
+          up.on('error', () => sock.destroy());
+          sock.on('error', () => up.destroy());
+          up.end();
+        }
+
+        const servidor = http.createServer((req, res) => {
+          const caminho = caminhoDe(req.url);
+          if (caminho === null) return responder(res, 400, { erro: 'Endereço inválido' });
+          const busca = new URLSearchParams(req.url.includes('?') ? req.url.slice(req.url.indexOf('?') + 1) : '');
+          const minusculo = caminho.toLowerCase();
+          const leitura = req.method === 'GET' || req.method === 'HEAD';
+          const falhou = () => { if (!res.headersSent) responder(res, 500, { erro: 'A portaria falhou' }); else res.destroy(); };
+          // Escrita ou saída: o papel, a empresa ou a própria sessão de alguém pode ter mudado.
+          if (!leitura || minusculo === '/auth/logout') { esquecer(); res.on('close', esquecer); }
+          if (caminho === '/portaria/saude') return responder(res, 200, { ok: true });
+          if (caminho === '/arena/local' || caminho.startsWith('/arena/local/')) return campanha(req, res, caminho.slice('/arena/local/'.length)).catch(falhou);
+          if (caminho === '/interna/arena') return ajustes(req, res).catch(falhou);
+          if (caminho.startsWith('/interna/') || caminho.startsWith('/portaria/')) return responder(res, 404, { erro: 'Não encontrado' });
+          if (VITRINE_DO_PRODUTO.has(minusculo)) return levar(res, '/login.html');
+          if (minusculo === '/arena' && leitura) return paginaArena(req, res).catch(falhou);
+          if (minusculo === '/auth/login' && busca.has('next') && nextDeFora(busca.get('next'))) return levar(res, '/auth/login?next=%2F');
+          // A raiz: sem sessão, o login; com a Arena como tela do time (e a campanha à vista), a moldura da Arena.
+          // A Arena com a campanha, sem sessão: o login, voltando para ela.
+          if ((caminho === '/' || minusculo === '/index.html' || (minusculo === '/arena.html' && busca.get('fonte') === 'nossa')) && leitura) {
+            return quem(req).then((q) => {
+              if (q.status === 401) return levar(res, minusculo === '/arena.html' ? '/auth/login?next=' + encodeURIComponent(req.url) : '/login.html');
+              if (q.status === 200 && minusculo !== '/arena.html' && !busca.has('escritorio') && q.empresa && ajustesDe(q.empresa).tela === 'arena' && veCampanha(q, dona())) return levar(res, '/arena');
+              passar(req, res);
+            }).catch(falhou);
+          }
+          passar(req, res);
+        });
+        servidor.on('upgrade', trocarProtocolo);
+        servidor.on('clientError', (e, sock) => { try { sock.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); } catch { /* já fechou */ } });
+        servidor.keepAliveTimeout = 65_000;
+        servidor.headersTimeout = 66_000;
+        servidor.listen(PORTA, () => registrar('portaria no ar: porta', PORTA, '-> app', APP.host));
+        const parar = () => { servidor.close(); servidor.closeAllConnections(); setTimeout(() => process.exit(0), 1000).unref(); };
+        process.on('SIGTERM', parar);
+        process.on('SIGINT', parar);
+
+  # O runner pede o socket do Docker (controle da máquina inteira). Fica fora até a oficina entrar.
+  runner:
+    profiles: ["oficina"]
+    container_name: iaorg-interna-runner
+    image: iaorg-interna-runner:latest
+
+  workbench:
+    image: iaorg-interna-workbench:latest
+
