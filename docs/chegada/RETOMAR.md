@@ -1,6 +1,16 @@
 # Retomar daqui
 
-## Estado em 02/12/2026, 18h45 (vale por cima do resto deste arquivo)
+## Estado em 02/12/2026, 22h55 (vale por cima do resto deste arquivo)
+
+- **Regime novo (22h50):** a ordem é usar a conta inteira, com equipes em paralelo em Opus 5.5 no esforço máximo e a mesma qualidade (fazer, uma auditoria independente, consertar). O item 24 tem a vez na fila; os itens 20 e 38 seguem junto.
+- **Gravado:** o repasse consertado depois do ataque (`8246f1e`; 568 de 568 e 348 de 348, 71 defeitos plantados pegos).
+- **Rodando, duas orquestrações:**
+  - `wf_82fa1000-90c` (roteiro `.../workflows/scripts/arena-retomada-18h40.js`), retomada às 22h50: ações na tela 1.8 a 1.20 (a segunda entrada já tem o pré-voto de 21h15 e caiu às 22h26 por limite da conta) → Episódio 1 em vídeo → júri e espectador → conserto do episódio.
+  - `wf_3fb8684c-144` (roteiro `.../workflows/scripts/iaorg-item24-duas-versoes-wf_3fb8684c-144.js`), item 24 com três frentes em paralelo, cada uma com auditoria e conserto: a versão interna (de pé, ponta a ponta com usuário de teste, a Arena com sessão), a pública atrás do portão fechado (montagem com a Arena, ponte, prévia, fechamento de emergência) e as mudanças não gravadas da estação desde 01/12 (`plugins/iaorg/hooks/estacao.mjs`, `server/station.js`, `server/vitrine.js`).
+  - **Se cair:** `Workflow` com o roteiro de cada uma e o `resumeFromRunId` dela.
+- Quem é dono de cada arquivo está no bloco de 22h50 de `/hd/home/obra/iaorg-apoio/avisos-da-direcao.md`.
+
+## Estado em 02/12/2026, 18h45
 
 - As duas frentes caíram por volta de 01h50, na troca de conta. Às 02h15 o dono pausou o IAORG na fila indiana; às 18h34 mandou este chat continuar.
 - **Feito entre 00h45 e 01h50, em disco e sem commit:** a revisão 3 do roteiro (00h43); as nossas ações na tela, primeira entrada (as pessoas e o núcleo 1.0 a 1.7, pré-voto em `docs/arena/votos/acoes-rodada-1.md`), e o começo da segunda, que caiu no meio; o repasse, primeira versão (`server/repasse/`, `scripts/test-repasse.mjs`, `scripts/atacar-repasse.mjs`, `docs/arena/REPASSE-CONSTRUIDO.md`, pré-voto), e o ataque independente, que deu nota 6 (`docs/arena/votos/repasse-ataque-rodada-1.md`).
