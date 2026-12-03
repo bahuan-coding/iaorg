@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 
+const dadosProprios = !process.env.DATA_DIR; // a pasta criada aqui é apagada no fim
 process.env.DATA_DIR ||= fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-vitrine-'));
 process.env.APP_SECRET ||= 'segredo-de-teste-da-vitrine';
 const { default: express } = await import('express');
@@ -70,9 +71,23 @@ const r1 = V.retratoPublico(A, ctx);
 const j1 = JSON.stringify(r1);
 check('retrato sem nenhum trecho sensível', vazou(j1).length === 0 || (console.log('   vazou:', vazou(j1)), false));
 check('retrato sem ids reais', idsVazados(j1).length === 0);
-check('retrato só com as chaves do contrato', JSON.stringify(Object.keys(r1)) === '["empresa","mundo","agentes","objetivo"]' && Object.keys(r1.empresa).join() === 'nome');
-const CHAVES = 'id,nome,humano,online,cor,look,arquetipo,estacao,status';
+check('retrato só com as chaves do contrato', JSON.stringify(Object.keys(r1)) === '["empresa","mundo","agentes","objetivo","aplausos"]' && Object.keys(r1.empresa).join() === 'nome');
+const CHAVES = 'id,nome,humano,online,cor,look,arquetipo,estacao,status,nivel';
 check('cada agente só com as chaves permitidas', r1.agentes.every((a) => Object.keys(a).join() === CHAVES));
+check('sem torcida guardada: aplausos 0; ctx sem nível: nível de todos é null', r1.aplausos === 0 && r1.agentes.every((a) => a.nivel === null));
+{ // nível de RPG: só inteiro de 1 a 60; qualquer outra coisa (ou um gancho que quebra) vira null
+  const ruins = [0, 61, 7.5, '7', -1, NaN, Infinity, null, undefined, {}, [7], true, 1e9, 'Projeto Fênix'];
+  const nivelCom = (v) => V.retratoPublico(A, { ...ctx, nivel: (a) => (a.id === 'mariana' ? v : null) }).agentes[0].nivel;
+  check('nível fora de 1 a 60 ou que não é inteiro vira null', ruins.every((v) => nivelCom(v) === null) || (console.log('   passou:', ruins.filter((v) => nivelCom(v) !== null)), false));
+  check('nível 1, 7 e 60 saem como estão', nivelCom(1) === 1 && nivelCom(7) === 7 && nivelCom(60) === 60);
+  check('gancho de nível que quebra não derruba o retrato', V.retratoPublico(A, { ...ctx, nivel: () => { throw new Error('Projeto Fênix'); } }).agentes.every((a) => a.nivel === null));
+}
+{ // total da torcida guardado na empresa: só inteiro de 0 a 1e9
+  const casos = [[{ total: 'x' }, 0], [{ total: -5 }, 0], [{ total: 12.7 }, 12], [{ total: 5e12 }, 1e9], [{ total: 'Projeto Fênix' }, 0], ['texto', 0], [{ total: 42 }, 42]];
+  const certos = casos.every(([t, esperado]) => { A.state.torcida = t; return V.retratoPublico(A, ctx).aplausos === esperado && V.totalDeAplausos(A) === esperado; });
+  delete A.state.torcida;
+  check('aplausos do retrato saneados (lixo 0, fração cortada, teto 1e9)', certos);
+}
 check('pessoa com vitrine: false some (Roberto)', r1.agentes.length === 3 && !r1.agentes.some((a) => a.id === V.idOpaco(A.id, 'roberto')));
 check('funções automáticas ficam de fora', !r1.agentes.some((a) => a.id === V.idOpaco(A.id, 'executor-noturno')));
 check('ids opacos no formato v + 10 hex', r1.agentes.every((a) => /^v[0-9a-f]{10}$/.test(a.id)));
@@ -130,6 +145,19 @@ const AVISOS = [
   { type: 'notify', to: 'mariana', text: 'Nova tarefa T1: Conferir Fênix' },
   { type: 'files' }, { type: 'usage', usage: { costUsd: 9 } }, { type: 'job', job: { title: 'Projeto Fênix' } }, { type: 'routines' },
   { type: 'function', id: 'executor-noturno' }, { type: 'desconhecido', segredo: 'iaorg_tokenFalso123ABC' }, { type: 'refresh' }, null, 'texto',
+  // da estação nova: gesto, assinatura do pedido, subagentes em paralelo; do RPG, o nível; da torcida, o aplauso
+  { type: 'estacao', id: 'mariana', estacao: { on: true, kind: 'gesto' }, ev: { tipo: 'gesto', gesto: 'comemorar', detalhe: 'segredos-clientes.csv' } },
+  { type: 'estacao', id: 'mariana', estacao: { on: true, kind: 'gesto' }, ev: { tipo: 'gesto', gesto: 'rm -rf /segredo' } },
+  { type: 'estacao', id: 'mariana', estacao: { on: true, kind: 'pedido' }, ev: { tipo: 'pedido', nivel: 'detalhe', assinatura: { energia: 0.8, escala: 'epica', intencao: 'consertar', rajada: 3, foco: ['dados', 'ia'], runas: ['torre', 'castelo'], texto: 'Projeto Fênix' }, detalhe: 'migrar o banco' } },
+  { type: 'estacao', id: 'mariana', estacao: { on: true, kind: 'agente' }, ev: { tipo: 'agente', paralelo: 99, detalhe: 'executor-noturno' } },
+  { type: 'estacao', id: 'mariana', estacao: { on: true, kind: 'agente' }, ev: { tipo: 'agente', paralelo: 'Projeto Fênix' } },
+  { type: 'estacao', id: 'roberto', estacao: { on: true, kind: 'gesto' }, ev: { tipo: 'gesto', gesto: 'acenar' } },
+  { type: 'rpg', id: 'mariana', nivel: 7, titulo: 'balão confidencial' },
+  { type: 'rpg', id: 'roberto', nivel: 9, titulo: 'cliente VIP Zeta' },
+  { type: 'rpg', id: 'lucas-backend', nivel: 61, titulo: 'Backend sênior' },
+  { type: 'rpg', id: 'executor-noturno', nivel: 3 },
+  { type: 'aplauso', total: 5e12, n: 999, de: 'mariana@acme-secreta.com.br' },
+  { type: 'aplauso', total: 3, n: 0 },
 ];
 const evs = AVISOS.map((m) => V.eventoPublico(A, m)).filter(Boolean);
 const je = JSON.stringify(evs);
@@ -137,10 +165,27 @@ check('eventos sem nenhum trecho sensível', vazou(je).length === 0 || (console.
 check('eventos sem ids reais', idsVazados(je).length === 0);
 const FORMAS = new Set(['{"tipo":"agente","id":"*","status":"working"}', '{"tipo":"agente","id":"*","status":"meeting"}', '{"tipo":"estacao","id":"*","ev":{"tipo":"commit","commit":{"tipo":"feat","tamanho":"m"}}}',
   '{"tipo":"estacao","id":"*","ev":{"tipo":"teste","ok":false}}', '{"tipo":"estacao","id":"*","ev":{"tipo":"sessao_fim"}}', '{"tipo":"evento","id":"*","ev":{"tipo":"tarefa_concluida"}}',
-  '{"tipo":"evento","id":"*","ev":{"tipo":"tarefa_bloqueada"}}', '{"tipo":"atualizar"}']);
+  '{"tipo":"evento","id":"*","ev":{"tipo":"tarefa_bloqueada"}}', '{"tipo":"atualizar"}',
+  '{"tipo":"estacao","id":"*","ev":{"tipo":"gesto","gesto":"comemorar"}}',
+  '{"tipo":"estacao","id":"*","ev":{"tipo":"pedido","assinatura":{"energia":0.8,"escala":"epica","intencao":"consertar","rajada":3}}}',
+  '{"tipo":"estacao","id":"*","ev":{"tipo":"agente","paralelo":12}}', '{"tipo":"estacao","id":"*","ev":{"tipo":"agente"}}',
+  '{"tipo":"evento","id":"*","ev":{"tipo":"nivel","nivel":7}}', '{"tipo":"aplauso","total":1000000000,"n":50}']);
 const formas = evs.map((e) => JSON.stringify({ ...e, ...(e.id ? { id: '*' } : {}) }));
 check('só as formas de evento do contrato, exatamente', formas.length === FORMAS.size && formas.every((f) => FORMAS.has(f)) || (console.log('   formas:', formas), false));
 check('avisos de quem pediu para sumir ou de funções são descartados', !evs.some((e) => e.id === V.idOpaco(A.id, 'roberto') || e.id === V.idOpaco(A.id, 'executor-noturno')));
+{ // casos de borda do que é novo, um a um
+  const est = (ev) => V.eventoPublico(A, { type: 'estacao', id: 'mariana', estacao: { on: true, kind: ev.tipo }, ev });
+  check('pedido: foco e runas nunca saem, nem válidos', !('foco' in est({ tipo: 'pedido', assinatura: { energia: 1, foco: ['dados'], runas: ['torre'] } }).ev.assinatura) && !('runas' in est({ tipo: 'pedido', assinatura: { runas: ['fogo'] } }).ev.assinatura));
+  check('pedido sem assinatura ou com assinatura que não é objeto: só o tipo', ['Projeto Fênix', [1, 2], null, 7, undefined].every((x) => JSON.stringify(est({ tipo: 'pedido', assinatura: x }).ev) === '{"tipo":"pedido"}'));
+  check('pedido com campos de lixo: valores padrão da lista', JSON.stringify(est({ tipo: 'pedido', assinatura: { energia: 'rm -rf /segredo', escala: 'Projeto Fênix', intencao: 'migrar o banco', rajada: 1e9 } }).ev.assinatura) === '{"energia":0.15,"escala":"media","intencao":"conversar","rajada":20}');
+  const par = (p) => est({ tipo: 'agente', paralelo: p }).ev.paralelo;
+  check('paralelo: 0, negativo e lixo somem; 2,9 vira 2; 13 vira 12', par(0) === undefined && par(-4) === undefined && par('x') === undefined && par(null) === undefined && par(2.9) === 2 && par(1) === 1 && par(12) === 12 && par(13) === 12);
+  check('gesto: só os quatro da lista', ['comemorar', 'acenar', 'pensar', 'forjar'].every((g) => est({ tipo: 'gesto', gesto: g }).ev.gesto === g) && ['', 'COMEMORAR', 'dançar', null, 7].every((g) => est({ tipo: 'gesto', gesto: g }) === null));
+  check('gesto com estações desligadas na empresa não sai', (() => { A.company.settings.estacoes = false; const r = est({ tipo: 'gesto', gesto: 'acenar' }); A.company.settings.estacoes = true; return r === null; })());
+  check('nível: lixo some; o título nunca sai', ['7', 0, 61, 7.5, null].every((n) => V.eventoPublico(A, { type: 'rpg', id: 'mariana', nivel: n }) === null) && JSON.stringify(V.eventoPublico(A, { type: 'rpg', id: 'mariana', nivel: 60, titulo: 'Plano de demissões' })) === `{"tipo":"evento","id":"${V.idOpaco(A.id, 'mariana')}","ev":{"tipo":"nivel","nivel":60}}`);
+  const apl = (m) => JSON.stringify(V.eventoPublico(A, { type: 'aplauso', ...m }));
+  check('aplauso: n abaixo de 1 some; total de lixo vira 0; teto de n 50 e de total 1e9', apl({ n: 0, total: 3 }) === 'null' && apl({ n: 'x' }) === 'null' && apl({ n: 2, total: 'x' }) === '{"tipo":"aplauso","total":0,"n":2}' && apl({ n: 2.7, total: -9 }) === '{"tipo":"aplauso","total":0,"n":2}' && apl({ n: 1e6, total: 1e20 }) === '{"tipo":"aplauso","total":1000000000,"n":50}');
+}
 
 // ---------------- HTTP: rotas reais com um servidor local ----------------
 V.LIMITES.atualizarMs = 30;
@@ -155,7 +200,7 @@ const requireCompany = (req, res, next) => {
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const need = (role) => (req, res, next) => (hasRole(req.member, role) ? next() : bad(res, 'restrito', 403));
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-V.mountVitrine(app, { requireCompany, need, refresh: (s) => runtimeFor(s).pushSnapshot(), bad, wrap });
+const mapas = V.mountVitrine(app, { requireCompany, need, refresh: (s) => runtimeFor(s).pushSnapshot(), bad, wrap });
 const server = http.createServer(app);
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -239,6 +284,98 @@ const totalAntes = V.LIMITES.conexoesTotal;
 V.LIMITES.conexoesTotal = 0;
 check('teto global de conexões de eventos (todas as empresas): 503', (await fetch(`${base}/api/vitrine/acme-teste/eventos`, { headers: { 'x-forwarded-for': '198.51.100.201' } })).status === 503);
 V.LIMITES.conexoesTotal = totalAntes;
+
+// ---------------- nível de RPG pelo tempo real do servidor (gancho do retrato) ----------------
+// Endereços da rede de documentação (198.51.100.x) pelo X-Forwarded-For: o 127.0.0.1 já gastou as 60 consultas do minuto.
+const xff = (ip) => ({ 'x-forwarded-for': ip });
+snapshotHooks.push((store, a) => (store === A ? { rpg: { nivel: { mariana: 7, beatriz: '9', 'lucas-backend': 61 }[a.id], titulo: 'balão confidencial', xp: 1234 } } : null));
+const gn = await fetch(`${base}/api/vitrine/acme-teste`, { headers: xff('198.51.100.67') });
+const gnt = await gn.text();
+const gnj = JSON.parse(gnt);
+const nivelDe = (r, id) => r.agentes.find((x) => x.id === V.idOpaco(A.id, id))?.nivel;
+check('GET público: nível do RPG só quando é inteiro de 1 a 60, sem título nem pontos', gn.status === 200 && nivelDe(gnj, 'mariana') === 7 && nivelDe(gnj, 'beatriz') === null && nivelDe(gnj, 'lucas-backend') === null && !gnt.includes('1234') && vazou(gnt).length === 0 || (console.log('   retrato:', gnt.slice(0, 300)), false));
+check('retrato sem ctx (como a ponte chama) usa o tempo real do servidor', nivelDe(V.retratoPublico(A), 'mariana') === 7);
+
+// ---------------- torcida: aplauso anônimo pela rota pública ----------------
+V.LIMITES.aplausoLoteMs = 300;
+const aplaudirHttp = (ip, slug = 'acme-teste', corpo) => fetch(`${base}/api/vitrine/${slug}/aplauso`, { method: 'POST', headers: { ...xff(ip), 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+const torcida = [];
+let brutoTorcida = '';
+const reqT = http.get(`${base}/api/vitrine/acme-teste/eventos`, { headers: xff('198.51.100.50') }, (res) => {
+  res.setEncoding('utf8');
+  res.on('data', (c) => { brutoTorcida += c; for (const l of c.split('\n')) if (l.startsWith('data: ')) torcida.push(JSON.parse(l.slice(6))); });
+});
+await espera(150);
+const total0 = V.totalDeAplausos(A);
+const a1 = await aplaudirHttp('198.51.100.60', 'acme-teste', { n: 1000, total: 5e8, texto: 'Projeto Fênix' });
+check('aplauso aceito: 204, sem corpo, sem cache', a1.status === 204 && (await a1.text()) === '' && a1.headers.get('cache-control') === 'no-store');
+check('o corpo do pedido é ignorado: conta 1', V.totalDeAplausos(A) === total0 + 1);
+const a2 = await aplaudirHttp('198.51.100.60');
+const ra = Number(a2.headers.get('retry-after'));
+check('segundo aplauso do mesmo endereço antes de 5 s: 429 com Retry-After de 1 a 5', a2.status === 429 && ra >= 1 && ra <= 5 && V.totalDeAplausos(A) === total0 + 1);
+check('outro endereço aplaude: 204 e conta', (await aplaudirHttp('198.51.100.61')).status === 204 && V.totalDeAplausos(A) === total0 + 2);
+check('vitrine desligada: 404 e nada conta', (await aplaudirHttp('198.51.100.62', 'outra-teste')).status === 404 && V.totalDeAplausos(B) === 0);
+check('endereço de vitrine inválido: 404', (await aplaudirHttp('198.51.100.63', 'AB')).status === 404);
+await espera(500);
+const lotes = torcida.filter((e) => e.tipo === 'aplauso');
+check('os aplausos de um segundo saem num aviso só ({ tipo, total, n })', lotes.length === 1 && JSON.stringify(lotes[0]) === `{"tipo":"aplauso","total":${total0 + 2},"n":2}` || (console.log('   lotes:', lotes), false));
+check('o total fica guardado na empresa e sai no retrato', A.state.torcida?.total === total0 + 2 && (await (await fetch(`${base}/api/vitrine/acme-teste`, { headers: xff('198.51.100.64') })).json()).aplausos === total0 + 2);
+// teto por empresa, que vale para o servidor e para a ponte somados
+const tetoAntes = V.LIMITES.aplausosPorMinutoEmpresa;
+V.LIMITES.aplausosPorMinutoEmpresa = 3;
+const a3 = await aplaudirHttp('198.51.100.65');
+const a4 = await aplaudirHttp('198.51.100.66');
+check('teto da empresa no minuto: o terceiro entra, o quarto recebe 429 com Retry-After 60', a3.status === 204 && a4.status === 429 && a4.headers.get('retry-after') === '60' && V.totalDeAplausos(A) === total0 + 3);
+check('ponte com a empresa no teto: receberAplausos devolve 0', V.receberAplausos(A, 10) === 0 && V.totalDeAplausos(A) === total0 + 3);
+V.LIMITES.aplausosPorMinutoEmpresa = tetoAntes;
+check('ponte: receberAplausos soma e devolve quantos entraram', V.receberAplausos(A, 10) === 10 && V.totalDeAplausos(A) === total0 + 13);
+check('ponte: pedido acima do teto entra só até o teto do minuto', V.receberAplausos(A, 500) === tetoAntes - 13 && V.totalDeAplausos(A) === total0 + tetoAntes);
+check('ponte: lixo, zero, negativo, vitrine desligada ou sem empresa dão 0', [V.receberAplausos(A, 'x'), V.receberAplausos(A, 0), V.receberAplausos(A, -3), V.receberAplausos(B, 5), V.receberAplausos(null, 5), V.receberAplausos({}, 5)].every((n) => n === 0));
+{ // torcida estragada no estado (texto, número, lista): a soma não derruba a ponte nem a rota, e o total sobrevive à gravação
+  const C = createCompany('empresa-torcida-teste', 'Torcida Teste');
+  C.company.settings.vitrine = { ligada: true, slug: 'torcida-teste' };
+  const ponteOk = ['Projeto Fênix', 7, true, [], [5]].every((ruim) => {
+    C.state.torcida = ruim;
+    let n; try { n = V.receberAplausos(C, 2); } catch { return false; }
+    return n === 2 && V.totalDeAplausos(C) === 2 && JSON.parse(JSON.stringify(C.state)).torcida?.total === 2;
+  });
+  check('ponte com a torcida estragada (texto, número, lista): soma sem erro e o total sobrevive à gravação', ponteOk);
+  C.state.torcida = 'Projeto Fênix';
+  let pediuGravar = 0;
+  C.save = function () { pediuGravar++; return Object.getPrototypeOf(this).save.call(this); };
+  const rc = await aplaudirHttp('198.51.100.70', 'torcida-teste');
+  const corpoRc = await rc.text();
+  check('rota com a torcida estragada: 204, corpo vazio (sem eco do estado) e o total recomeça em 1', rc.status === 204 && corpoRc === '' && V.totalDeAplausos(C) === 1);
+  await espera(400); // a gravação da empresa é adiada em 250 ms
+  delete C.save;
+  const noDisco = JSON.parse(fs.readFileSync(C.file, 'utf8')).torcida;
+  check('o aplauso pede para gravar e o total chega ao disco', pediuGravar >= 1 && noDisco?.total === 1);
+}
+const ipsAntesAplauso = V.LIMITES.ipsNaJanela;
+V.LIMITES.ipsNaJanela = 1;
+const cheio = await aplaudirHttp('198.51.100.50');
+check('mapa de quem aplaudiu cheio: endereço novo recebe 429 (a memória não cresce sem limite)', cheio.status === 429 && cheio.headers.get('retry-after') === '5');
+V.LIMITES.ipsNaJanela = ipsAntesAplauso;
+await espera(500);
+const ultimo = torcida.filter((e) => e.tipo === 'aplauso').at(-1);
+check('segundo lote: n com teto de 50 e o total certo', JSON.stringify(ultimo) === `{"tipo":"aplauso","total":${total0 + tetoAntes},"n":50}` || (console.log('   último:', ultimo), false));
+check('fluxo da torcida: só aplauso e atualizar, nada sensível', torcida.every((e) => (e.tipo === 'aplauso' && Object.keys(e).join() === 'tipo,total,n') || JSON.stringify(e) === '{"tipo":"atualizar"}') && vazou(brutoTorcida).length === 0 && idsVazados(brutoTorcida).length === 0);
+reqT.destroy();
+// A limpeza dos mapas do limite (auditoria de 03/12, mutante R9 vivo): com o relógio adiantado, quem aplaudiu sai do mapa
+// passados 5 s e quem consultou, passado o minuto da janela. Sem a limpeza, os dois mapas só cresceriam até o teto, e
+// depois disso todo endereço novo receberia 429. A empresa acme-teste está no teto do minuto: o aplauso vai à outra.
+{
+  const fresco = '198.51.100.90';
+  const consulta = await fetch(`${base}/api/vitrine/acme-teste`, { headers: xff(fresco) });
+  const aplauso = await aplaudirHttp(fresco, 'torcida-teste');
+  const agoraL = Date.now();
+  const m0 = mapas.limparMapas(agoraL);
+  const m1 = mapas.limparMapas(agoraL + V.LIMITES.aplausoPorIpMs + 1000);
+  const m2 = mapas.limparMapas(agoraL + 61_000);
+  check(`limpeza dos mapas: agora ${m0.aplausos} aplauso(s) e ${m0.consultas} consulta(s); 6 s depois, ${m1.aplausos} e ${m1.consultas}; passado o minuto, ${m2.aplausos} e ${m2.consultas}`,
+    consulta.status === 200 && aplauso.status === 204 && m0.aplausos >= 1 && m0.consultas >= 1 && m1.aplausos === 0 && m1.consultas >= 1 && m2.aplausos === 0 && m2.consultas === 0);
+}
+
 const lento = { writableLength: 10 * 1024 * 1024, destruido: false, destroy() { this.destruido = true; }, write() { throw new Error('não devia escrever'); } };
 check('quem não lê o fluxo (buffer acima do teto) é desligado', V.escreverFluxo(lento, 'data: x\n\n') === false && lento.destruido);
 const normal = { writableLength: 0, escrito: '', destroy() {}, write(l) { this.escrito += l; return true; } };
@@ -247,5 +384,6 @@ check('fluxo normal recebe a linha', V.escreverFluxo(normal, 'data: y\n\n') === 
 for (const x of extras) x.r.destroy();
 req.destroy();
 server.close();
+if (dadosProprios) fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 console.log(fail ? `\n${fail} conferência(s) falharam` : '\nTudo certo');
 process.exit(fail ? 1 : 0);

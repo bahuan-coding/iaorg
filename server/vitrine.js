@@ -1,8 +1,18 @@
-// Vitrine pública e escolha do mundo: uma página sem login que mostra a empresa trabalhando, só com
-// classe, status e tipo de evento. Contrato: docs/estacao/CONTRATO.md, seção 3.
+// Vitrine pública e escolha do mundo: uma página sem login que mostra a empresa trabalhando. Contrato:
+// docs/estacao/CONTRATO.md, seção 3 (atrasado: ainda diz "só com classe, status e tipo de evento").
 //
 // Regra de ouro: tudo o que sai daqui para fora é montado campo a campo, por lista do que pode.
-// Nenhum objeto interno é copiado (nada de `...`); aviso que a vitrine não conhece é descartado.
+// Nenhum objeto interno é copiado (nada de `...`); aviso que a vitrine não conhece é descartado. O que sai:
+//  - retrato: nome da empresa, mundo, objetivo (só o texto público e o progresso), total de aplausos e, de cada pessoa
+//    ou agente, código opaco, nome (a classe, ou o primeiro nome se a empresa escolher), ligado, cor, aparência do
+//    catálogo, classe com o significado, estação (tipo e rótulo fixo), estado e nível (inteiro de 1 a 60);
+//  - eventos: agente (estado); estacao (o tipo; ok no teste; o gesto; do pedido, energia, escala, intenção e rajada;
+//    paralelo no subagente; tipo e tamanho no commit); evento (tarefa concluída, tarefa bloqueada, nível); aplauso
+//    (total e n); atualizar. Foco, runas, texto, nome de arquivo, de repositório ou de tarefa: nunca.
+// Sem decisão do dono (docs/arena/INTERFACES.md §6, AR-PRIV-001 e AR-PRIV-031): o nome da empresa, o nível, o total de
+// aplausos e a energia e a rajada de cada pessoa (dizem o tom e o ritmo dos pedidos dela). O primeiro nome ainda sai
+// sem o aceite da própria pessoa que §6 pede. A ponte pública (server/ponte.js) corta o nome da empresa e o primeiro
+// nome; o portão do site público (mundos/portao.json) segue fechado.
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { APP_SECRET } from './secrets.js';
@@ -10,6 +20,7 @@ import { allCompanies, getCompany } from './companies.js';
 import { hub, runtimeFor, snapshotHooks } from './engine.js';
 import { MUNDOS } from '../public/worlds/index.js';
 import { TIPOS, arquetipoDe, arquetipoPublico } from '../public/arquetipos.js';
+import { assinaturaValida } from '../public/assinatura.js';
 
 // ---------------- listas do que pode ----------------
 export const SLUG_RE = /^[a-z0-9-]{3,40}$/;
@@ -22,7 +33,12 @@ const ROTULO_ESTACAO = {
   sessao_inicio: 'ligou a estação', pedido: 'recebeu um pedido', lendo: 'lendo o código', buscando: 'procurando no código',
   editando: 'escrevendo código', web: 'pesquisando', agente: 'chamou um ajudante', commit: 'fez um commit', push: 'enviou o código',
   pr: 'abriu um PR', teste: 'rodando testes', terminal: 'rodando comandos', ocioso: 'em pausa', sessao_fim: 'desligou a estação', ativo: 'trabalhando',
+  gesto: 'trabalhando',
 };
+const GESTOS = new Set(['comemorar', 'acenar', 'pensar', 'forjar']);
+const NIVEL_MAX = 60;
+/** Nível de RPG público: inteiro de 1 a 60, ou nada (server/rpg.js pode ainda não existir ou não ter a pessoa). */
+const nivelPublico = (n) => (Number.isInteger(n) && n >= 1 && n <= NIVEL_MAX ? n : null);
 const TIPOS_ESTACAO = new Set(Object.keys(ROTULO_ESTACAO));
 const COR_RE = /^#[0-9a-f]{6}$/i;
 const COR_PADRAO = '#3b3c39';
@@ -106,9 +122,10 @@ function progressoDoObjetivo(state) {
 
 /**
  * Retrato público de uma empresa. Função pura: tudo o que vem do tempo real chega por `ctx`.
- * ctx = { status(id) → string, online(agente) → bool, estacao(agente) → { on, kind } | null }
+ * ctx = { status(id) → string, online(agente) → bool, estacao(agente) → { on, kind } | null, nivel(agente) → número | null }
+ * Sem ctx (a ponte chama assim), usa o tempo real do servidor.
  */
-export function retratoPublico(store, ctx = {}) {
+export function retratoPublico(store, ctx = ctxDe(store)) {
   const c = store.company || {};
   const cfg = configVitrine(c);
   const est = store.state.estacoes || {};
@@ -124,6 +141,8 @@ export function retratoPublico(store, ctx = {}) {
     if (humano) { try { online = !!ctx.online?.(a) || !!estacao; } catch { online = !!estacao; } }
     let status = 'idle';
     try { status = statusPublico(ctx.status?.(a.id)); } catch { /* fica idle */ }
+    let nivel = null;
+    try { nivel = nivelPublico(ctx.nivel?.(a)); } catch { /* sem regras de RPG: sem nível */ }
     return {
       id: idOpaco(store.id, a.id),
       nome,
@@ -134,6 +153,7 @@ export function retratoPublico(store, ctx = {}) {
       arquetipo: arq ? { id: arq.id, titulo: arq.titulo, personagem: arq.personagem, cor: arq.cor, significado: arq.significado } : null,
       estacao,
       status,
+      nivel,
     };
   });
   const progresso = progressoDoObjetivo(store.state);
@@ -142,12 +162,13 @@ export function retratoPublico(store, ctx = {}) {
     mundo: cfg.mundo || (MUNDO_IDS.has(c.settings?.mundo) ? c.settings.mundo : 'escritorio'),
     agentes,
     objetivo: progresso == null && !cfg.objetivoPublico ? null : { titulo: cfg.objetivoPublico, progresso: progresso || 0 },
+    aplausos: totalDeAplausos(store),
   };
 }
 
 /**
  * Traduz um aviso interno do escritório em evento público, ou devolve null (descarta).
- * Só quatro formas saem: agente, estacao, evento (tarefa concluída/bloqueada) e atualizar.
+ * Só cinco formas saem: agente, estacao, evento (tarefa concluída/bloqueada e nível), aplauso e atualizar.
  */
 export function eventoPublico(store, msg) {
   if (!store || !msg || typeof msg !== 'object') return null;
@@ -166,11 +187,26 @@ export function eventoPublico(store, msg) {
     if (!TIPOS_ESTACAO.has(tipo)) return null;
     const ev = { tipo };
     if (tipo === 'teste') ev.ok = bruto?.ok !== false;
+    if (tipo === 'gesto') { if (!GESTOS.has(bruto?.gesto)) return null; ev.gesto = bruto.gesto; }
+    // Do pedido, só energia, escala, intenção e rajada. Foco e runas nunca: podem sugerir o assunto do trabalho.
+    if (tipo === 'pedido') { const a = assinaturaValida(bruto?.assinatura, { completa: false }); if (a) ev.assinatura = a; }
+    if (tipo === 'agente') { const n = Math.floor(Number(bruto?.paralelo)); if (n >= 1) ev.paralelo = Math.min(12, n); }
     if (tipo === 'commit') {
       const ct = bruto?.commit?.tipo, tam = bruto?.commit?.tamanho;
       ev.commit = { tipo: TIPOS.includes(ct) ? ct : 'chore', tamanho: TAMANHOS.has(tam) ? tam : 'p' };
     }
     return { tipo: 'estacao', id: idOpaco(store.id, a.id), ev };
+  }
+  if (msg.type === 'rpg') {
+    // Subiu de nível (server/rpg.js). Só o número: o título fica dentro da empresa.
+    const a = visivel(store, msg.id);
+    const nivel = nivelPublico(msg.nivel);
+    return a && nivel ? { tipo: 'evento', id: idOpaco(store.id, a.id), ev: { tipo: 'nivel', nivel } } : null;
+  }
+  if (msg.type === 'aplauso') {
+    const n = Math.floor(Number(msg.n));
+    if (!(n >= 1)) return null;
+    return { tipo: 'aplauso', total: Math.min(1e9, Math.max(0, Math.floor(Number(msg.total)) || 0)), n: Math.min(50, n) };
   }
   if (msg.type === 'event' && msg.event?.type === 'task') {
     // O texto do diário nunca sai: serve só para achar a tarefa, cujo estado decide o evento.
@@ -199,7 +235,56 @@ function ctxDe(store) {
       }
       return null;
     },
+    // O nível vem de server/rpg.js (campo `rpg` do retrato). Se o módulo ainda não devolve nada, fica sem nível.
+    nivel: (a) => {
+      for (const fn of snapshotHooks) {
+        let r; try { r = fn(store, a); } catch { r = null; }
+        if (r && r.rpg && typeof r.rpg === 'object') return r.rpg.nivel;
+      }
+      return null;
+    },
   };
+}
+
+// ---------------- torcida ----------------
+// Aplausos anônimos de quem assiste. O total fica guardado na empresa; os aplausos de um segundo saem juntos num
+// aviso só ({ type: 'aplauso', total, n }), que o escritório e a vitrine recebem. O teto por empresa vale para
+// o servidor e para o que a ponte pública entrega (receberAplausos).
+const torcidas = new Map(); // companyId -> { ate, n, pendente, timer }
+export function totalDeAplausos(store) {
+  const t = Math.floor(Number(store?.state?.torcida?.total));
+  return Number.isFinite(t) && t > 0 ? Math.min(t, 1e9) : 0;
+}
+/** Soma até `n` aplausos, dentro do teto por minuto da empresa. Devolve quantos entraram. */
+function aplaudir(store, n, agora = Date.now()) {
+  let t = torcidas.get(store.id);
+  if (!t) { t = { ate: 0, n: 0, pendente: 0, timer: null }; torcidas.set(store.id, t); }
+  if (t.ate < agora) { t.ate = agora + 60_000; t.n = 0; }
+  const entram = Math.max(0, Math.min(Math.floor(Number(n)) || 0, LIMITES.aplausosPorMinutoEmpresa - t.n));
+  if (!entram) return 0;
+  t.n += entram;
+  // Estado estragado (texto, número, lista) não derruba a rota pública nem some na gravação: vira um objeto novo.
+  const antes = totalDeAplausos(store);
+  const s = store.state;
+  if (!s.torcida || typeof s.torcida !== 'object' || Array.isArray(s.torcida)) s.torcida = {};
+  s.torcida.total = Math.min(1e9, antes + entram);
+  store.save();
+  t.pendente += entram;
+  if (!t.timer) {
+    t.timer = setTimeout(() => {
+      t.timer = null;
+      const lote = t.pendente; t.pendente = 0;
+      if (lote > 0) runtimeFor(store).emit({ type: 'aplauso', total: totalDeAplausos(store), n: Math.min(50, lote) });
+    }, LIMITES.aplausoLoteMs);
+    t.timer.unref?.();
+  }
+  return entram;
+}
+/** Aplausos que a ponte pública recebeu e entrega aqui (docs/rpg/INTERFACES.md, seção 9). Devolve quantos entraram. */
+export function receberAplausos(store, n) {
+  if (!store?.state || !configVitrine(store.company).ligada) return 0;
+  const k = Math.floor(Number(n));
+  return k >= 1 ? aplaudir(store, Math.min(k, LIMITES.aplausosPorMinutoEmpresa)) : 0;
 }
 
 // IP de quem chama: atrás de um proxy local (rede privada), vale o último salto do X-Forwarded-For, e só se for um IP
@@ -226,7 +311,12 @@ export function ipDe(req) {
 // ipsNaJanela: teto de endereços diferentes no mapa do limite por minuto (cheio, endereço novo espera a janela virar).
 // conexoesTotal: teto de fluxos abertos somando todas as empresas (cada um é um socket). bufferMaximo: quem não lê o
 // fluxo e acumula mais que isto em memória é desligado.
-export const LIMITES = { porMinuto: 60, conexoesPorIp: 5, conexoesPorEmpresa: 200, conexoesTotal: 1000, ipsNaJanela: 20_000, bufferMaximo: 256 * 1024, batimentoMs: 25_000, atualizarMs: 10_000 };
+// aplausoPorIpMs: um aplauso a cada 5 s por endereço; aplausosPorMinutoEmpresa: teto de cada empresa (servidor e ponte
+// somados); aplausoLoteMs: os aplausos de um segundo viram um aviso só.
+export const LIMITES = {
+  porMinuto: 60, conexoesPorIp: 5, conexoesPorEmpresa: 200, conexoesTotal: 1000, ipsNaJanela: 20_000, bufferMaximo: 256 * 1024, batimentoMs: 25_000, atualizarMs: 10_000,
+  aplausoPorIpMs: 5000, aplausosPorMinutoEmpresa: 120, aplausoLoteMs: 1000,
+};
 
 /** Escreve uma linha no fluxo; se o cliente não está lendo (buffer acima do teto), desliga em vez de acumular. */
 export function escreverFluxo(res, linha) {
@@ -242,7 +332,15 @@ export function mountVitrine(app, deps) {
   const ultimoStatus = new Map(); // companyId -> Map(agentId -> status)
   const atualizar = new Map(); // companyId -> { timer, ultimo, retrato }
 
-  const limpar = setInterval(() => { const agora = Date.now(); for (const [ip, c] of consultas) if (c.ate < agora) consultas.delete(ip); }, 60_000);
+  const ultimoAplauso = new Map(); // ip -> quando aplaudiu
+  // Limpeza dos dois mapas por endereço, a cada minuto. Sem ela, cheios os 20 mil lugares, todo endereço novo levaria
+  // 429 para sempre. Recebe o relógio para o teste poder adiantá-lo; devolve quantos endereços ficaram em cada mapa.
+  const limparMapas = (agora = Date.now()) => {
+    for (const [ip, c] of consultas) if (c.ate < agora) consultas.delete(ip);
+    for (const [ip, t] of ultimoAplauso) if (agora - t >= LIMITES.aplausoPorIpMs) ultimoAplauso.delete(ip);
+    return { consultas: consultas.size, aplausos: ultimoAplauso.size };
+  };
+  const limpar = setInterval(() => limparMapas(), 60_000);
   limpar.unref?.();
 
   const publico = (req, res, next) => {
@@ -355,6 +453,23 @@ export function mountVitrine(app, deps) {
     res.json(retratoPublico(store, ctxDe(store)));
   }));
 
+  // Torcida: anônimo e sem corpo (o que vier no corpo é ignorado). 204 aceito; 429 cedo demais ou empresa no teto.
+  app.post('/api/vitrine/:slug/aplauso', publico, (req, res) => {
+    const store = empresaDaVitrine(req.params.slug);
+    if (!store) return bad(res, 'Vitrine não encontrada', 404);
+    const ip = req.ipVitrine;
+    const agora = Date.now();
+    const antes = ultimoAplauso.get(ip);
+    if (antes != null && agora - antes < LIMITES.aplausoPorIpMs) {
+      res.set('Retry-After', String(Math.ceil((LIMITES.aplausoPorIpMs - (agora - antes)) / 1000)));
+      return bad(res, 'Um aplauso a cada 5 segundos', 429);
+    }
+    if (antes == null && ultimoAplauso.size >= LIMITES.ipsNaJanela) { res.set('Retry-After', '5'); return bad(res, 'Muitos aplausos agora: tente de novo em instantes', 429); }
+    if (!aplaudir(store, 1, agora)) { res.set('Retry-After', '60'); return bad(res, 'A torcida desta vitrine está no máximo: tente de novo em um minuto', 429); }
+    ultimoAplauso.set(ip, agora);
+    res.status(204).end();
+  });
+
   app.get('/api/vitrine/:slug/eventos', publico, (req, res) => {
     const store = empresaDaVitrine(req.params.slug);
     if (!store) return bad(res, 'Vitrine não encontrada', 404);
@@ -379,4 +494,6 @@ export function mountVitrine(app, deps) {
     req.on('close', sair);
     res.on('close', sair);
   });
+
+  return { limparMapas }; // server/index.js ignora; o teste usa para adiantar o relógio da limpeza
 }

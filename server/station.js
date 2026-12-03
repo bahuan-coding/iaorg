@@ -8,15 +8,20 @@
 import { authenticate } from './tokens.js';
 import { runtimeFor, snapshotHooks } from './engine.js';
 import { TIPOS, arquetipoDe } from '../public/arquetipos.js';
+import { assinaturaValida } from '../public/assinatura.js';
 
 // ---------------- regras fixas ----------------
 export const NIVEIS = ['presenca', 'atividade', 'detalhe'];
 // Tipos que uma estação pode mandar: os do contrato dos mundos que vêm de quem trabalha, mais `ativo`.
 // `tarefa_concluida`, `tarefa_bloqueada` e `reuniao` ficam de fora de propósito: quem gera esses é o
 // servidor, e aceitar do token deixaria qualquer pessoa forjar uma entrega no escritório.
-export const TIPOS_EVENTO = ['sessao_inicio', 'sessao_fim', 'pedido', 'pensando', 'lendo', 'buscando', 'editando', 'terminal', 'web', 'agente', 'teste', 'commit', 'push', 'pr', 'ocioso', 'ativo'];
-// No nível `presenca` só se sabe se a estação está ligada e se está ativa ou parada.
-const TIPOS_PRESENCA = ['sessao_inicio', 'sessao_fim', 'ocioso', 'ativo'];
+// `nivel` também fica de fora: quem sobe de nível é o servidor (server/rpg.js), a partir do trabalho.
+export const TIPOS_EVENTO = ['sessao_inicio', 'sessao_fim', 'pedido', 'pensando', 'lendo', 'buscando', 'editando', 'terminal', 'web', 'agente', 'teste', 'commit', 'push', 'pr', 'ocioso', 'ativo', 'gesto'];
+// No nível `presenca` só se sabe se a estação está ligada e se está ativa ou parada. O gesto também passa: é a
+// pessoa escolhendo aparecer, e não diz nada do trabalho.
+const TIPOS_PRESENCA = ['sessao_inicio', 'sessao_fim', 'ocioso', 'ativo', 'gesto'];
+export const GESTOS = ['comemorar', 'acenar', 'pensar', 'forjar'];
+const MAX_PARALELO = 12;
 const TAMANHOS = ['p', 'm', 'g'];
 export const MAX_TEXTO = 120;
 
@@ -25,13 +30,16 @@ export const ROTULOS = {
   sessao_inicio: 'estação ligada', pedido: 'conversando com o Claude', pensando: 'planejando',
   lendo: 'lendo código', buscando: 'procurando no código', editando: 'escrevendo código', terminal: 'no terminal',
   web: 'pesquisando na web', agente: 'chamou um ajudante', commit: 'fez um commit', push: 'enviou o código',
-  pr: 'abriu um Pull Request', ocioso: 'parado', ativo: 'trabalhando',
+  pr: 'abriu um Pull Request', ocioso: 'parado', ativo: 'trabalhando', gesto: 'trabalhando',
 };
 const rotuloDe = (ev) => (ev.tipo === 'teste' ? (ev.ok === true ? 'testes passando' : ev.ok === false ? 'testes falhando' : 'rodando testes') : ROTULOS[ev.tipo] || 'trabalhando');
 
 const OCIOSO_MS = 3 * 60_000;
 const DESLIGA_MS = 15 * 60_000;
 const LIMITE_POR_MINUTO = 90; // por pessoa, além do limite do token (120/min): o hook já espaça os eventos frequentes
+// Diário de obra: no máximo isto de linhas de commit, push e PR por pessoa. Um laço de commits (ou um token
+// roubado) não enterra o diário da empresa; a contagem do arquétipo e a cena no escritório seguem valendo.
+export const LIMITE_DIARIO = { porMinuto: 6, porHora: 60 };
 
 // ---------------- validação (funções puras, testadas em scripts/test-station.mjs) ----------------
 class Recusa extends Error {}
@@ -70,6 +78,20 @@ export function validarEvento(body) {
   const ev = { nivel, tipo };
 
   if (tipo === 'teste' && typeof body.ok === 'boolean') ev.ok = body.ok;
+  if (tipo === 'gesto') {
+    if (!GESTOS.includes(body.gesto)) recusa('Gesto desconhecido');
+    ev.gesto = body.gesto;
+  }
+  // Assinatura do pedido: só números e opções das listas; foco só no nível detalhe. Runas, em nível nenhum:
+  // assinaturaValida as descarta enquanto RUNAS_SAEM (public/assinatura.js) for false, venha o que vier do hook.
+  if (tipo === 'pedido' && body.assinatura != null) {
+    const a = assinaturaValida(body.assinatura, { completa: detalhe });
+    if (a) ev.assinatura = a;
+  }
+  if (tipo === 'agente' && body.paralelo != null) {
+    const n = Math.floor(Number(body.paralelo));
+    ev.paralelo = Number.isFinite(n) ? Math.min(MAX_PARALELO, Math.max(1, n)) : 1;
+  }
   if (tipo === 'commit') {
     const c = body.commit && typeof body.commit === 'object' ? body.commit : {};
     const assunto = textoValido(c.assunto, 'assunto');
@@ -100,6 +122,11 @@ export function validarEvento(body) {
 export function eventoPublico(ev) {
   const out = { tipo: ev.tipo };
   if (typeof ev.ok === 'boolean') out.ok = ev.ok;
+  if (ev.tipo === 'gesto' && GESTOS.includes(ev.gesto)) out.gesto = ev.gesto;
+  if (ev.tipo === 'agente' && ev.paralelo) out.paralelo = ev.paralelo;
+  // A assinatura vai ao escritório refiltrada (foco só se a pessoa escolheu o nível detalhe; runas nunca, por
+  // RUNAS_SAEM); a vitrine pública corta o foco de novo, em server/vitrine.js.
+  if (ev.tipo === 'pedido' && ev.assinatura) { const a = assinaturaValida(ev.assinatura, { completa: ev.nivel === 'detalhe' }); if (a) out.assinatura = a; }
   if (ev.tipo === 'commit' && ev.commit) { const { tipo, tamanho, arquivos, mais, menos } = ev.commit; out.commit = { tipo, tamanho, arquivos, mais, menos }; }
   return out;
 }
@@ -131,8 +158,20 @@ function desligar(store, id, ev) {
 const nomes = { feat: 'funcionalidade', fix: 'correção', refactor: 'refatoração', perf: 'desempenho', test: 'testes', docs: 'documentação', chore: 'manutenção' };
 const tamanhos = { p: 'pequeno', m: 'médio', g: 'grande' };
 
+const linhasNoDiario = new Map(); // `${companyId}:${id}` -> horários das últimas linhas (no máximo uma hora)
+/** Cabe mais uma linha no diário para esta pessoa? (janela de 1 minuto e de 1 hora) */
+export function cabeNoDiario(k, agora = Date.now()) {
+  const arr = (linhasNoDiario.get(k) || []).filter((t) => agora - t < 3_600_000);
+  const noMinuto = arr.filter((t) => agora - t < 60_000).length;
+  if (noMinuto >= LIMITE_DIARIO.porMinuto || arr.length >= LIMITE_DIARIO.porHora) { linhasNoDiario.set(k, arr); return false; }
+  arr.push(agora);
+  linhasNoDiario.set(k, arr);
+  return true;
+}
+
 /** Diário de obra: commit, push e PR. Texto livre só no nível detalhe. */
-function anotarNoDiario(store, pessoa, ev) {
+function anotarNoDiario(store, pessoa, ev, agora) {
+  if (!cabeNoDiario(chave(store, pessoa.id), agora)) return;
   const rt = runtimeFor(store);
   const quem = pessoa.name || 'Alguém';
   const repo = ev.commit?.repo ? ` em ${ev.commit.repo}` : '';
@@ -167,12 +206,14 @@ export function aplicarEvento(store, pessoa, ev, deps = {}, agora = Date.now()) 
   const pub = eventoPublico(ev);
   if (ev.tipo === 'sessao_fim') { desligar(store, pessoa.id, pub); }
   else {
-    const v = vivas.get(k) || { store, id: pessoa.id, on: true, desde: agora };
-    Object.assign(v, { on: true, kind: ev.tipo, label: rotuloDe(ev), visto: agora });
+    const v = vivas.get(k) || { store, id: pessoa.id, on: true, desde: agora, kind: 'ativo', label: ROTULOS.ativo };
+    // O gesto é um momento, não uma atividade: o balão continua dizendo o que a pessoa estava fazendo.
+    if (ev.tipo === 'gesto') Object.assign(v, { on: true, visto: agora });
+    else Object.assign(v, { on: true, kind: ev.tipo, label: rotuloDe(ev), visto: agora });
     vivas.set(k, v);
     avisar(store, pessoa.id, pub);
   }
-  if (['commit', 'push', 'pr'].includes(ev.tipo)) anotarNoDiario(store, pessoa, ev);
+  if (['commit', 'push', 'pr'].includes(ev.tipo)) anotarNoDiario(store, pessoa, ev, agora);
   if (arquetipoMudou) deps.refresh?.(store);
 }
 
