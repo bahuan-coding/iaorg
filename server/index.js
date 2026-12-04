@@ -41,6 +41,9 @@ app.use((req, res, next) => (req.path.startsWith('/api/workbench/') ? next() : j
 mountAuth(app);
 
 app.get('/healthz', (req, res) => res.json({ ok: true }));
+const comSite = process.env.LANDING !== '0';
+const paraLogin = (req, res) => res.redirect(302, '/login.html');
+if (!comSite) app.get('/landing.html', paraLogin);
 app.use(express.static(path.join(ROOT, 'public'), { index: false }));
 app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules/three')));
 // Fontes e ícones servidos localmente (nada de CDN): Archivo, Barlow Condensed e o sprite do Lucide.
@@ -52,11 +55,12 @@ app.use('/vendor/lucide', express.static(path.join(ROOT, 'node_modules/lucide-st
 // Páginas: o escritório exige login; o convite manda logar e volta.
 // Quem não está logado vê o site público; /site mostra o site mesmo para quem está logado.
 const page = (file) => (req, res) => res.sendFile(path.join(ROOT, 'public', file));
+const site = comSite ? page('landing.html') : paraLogin;
 app.get('/', (req, res) => {
-  if (!sessionFromRequest(req)) return page('landing.html')(req, res);
+  if (!sessionFromRequest(req)) return site(req, res);
   res.sendFile(path.join(ROOT, 'public/index.html'));
 });
-app.get('/site', page('landing.html'));
+app.get('/site', site);
 app.get('/mundo', page('mundo.html')); // mundos: demonstração, reprise de repositório e vitrine pública
 app.get('/curso', page('curso.html'));
 app.get(['/privacidade', '/privacy'], page('privacidade.html'));

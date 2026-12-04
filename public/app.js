@@ -11,7 +11,7 @@ import { renderTradingPanel } from './trading-ui.js';
 import { renderFunctionPanel, renderFunctionHire } from './functions-ui.js';
 import { renderMyTelegram, telegramOpen, toggleTelegram } from './telegram-ui.js';
 import { renderBrandPanel } from './brand-ui.js';
-import { renderMundosAjustes, renderMinhaEstacao } from './mundos-ui.js';
+import { renderMundosAjustes, renderMinhaEstacao, ligarEntradaArena } from './mundos-ui.js';
 
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const STATUS = { idle: 'livre', thinking: 'pensando', working: 'trabalhando', meeting: 'em reunião', presenting: 'reportando', online: 'online', away: 'ausente' };
@@ -1362,6 +1362,7 @@ function renderCard() {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cardAgent) closeCard(); });
 
+ligarEntradaArena(); // o botão da Arena no palco (na versão interna, a Arena da empresa)
 await refresh();
 connect();
 

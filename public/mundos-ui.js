@@ -9,11 +9,81 @@ const NOME_TIPO = { feat: 'funcionalidade', fix: 'conserto', refactor: 'refatora
 const sugerirSlug = (nome) => String(nome || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const copiar = (texto, aviso) => { navigator.clipboard?.writeText(texto).then(() => toast(aviso), () => toast('Não consegui copiar: selecione e copie à mão', 'err')); };
 
+// ---------------- A Arena: o botão no palco do escritório e, na versão interna, a tela do time ----------------
+// Na versão interna, a portaria responde em /interna/arena, por empresa: a tela do time (escritório ou Arena), se os
+// membros veem a campanha e a mana. No projeto base essa rota não existe: o botão leva à página da Arena e a seção
+// dos Ajustes não aparece. Erros da portaria vêm em `erro`.
+let arena = null; // null: ainda não perguntado; false: sem portaria; objeto: o estado da empresa
+let arenaEm = 0;
+let perguntando = null;
+
+async function pedirArena(metodo = 'GET', corpo) {
+  const r = await fetch('/interna/arena', {
+    method: metodo, credentials: 'same-origin', cache: 'no-store',
+    headers: corpo ? { 'Content-Type': 'application/json' } : {}, body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d || (d.tela !== 'arena' && d.tela !== 'escritorio')) throw Object.assign(new Error(d?.erro || 'A Arena não respondeu'), { status: r.status });
+  return d;
+}
+// A portaria marca as páginas que entrega com o cookie iaorg_portaria=1. Sem ele (o projeto base), nem pergunta: um 404
+// a cada carga sujaria o console.
+const naInterna = () => /(?:^|;\s*)iaorg_portaria=1(?:;|$)/.test(document.cookie);
+function perguntarArena() {
+  if (!naInterna()) { arena = false; arenaEm = Date.now(); return Promise.resolve(); }
+  perguntando ||= pedirArena().then((d) => { arena = d; }, () => { arena = false; })
+    .finally(() => { arenaEm = Date.now(); perguntando = null; marcarEntrada(); });
+  return perguntando;
+}
+function marcarEntrada(botao = document.getElementById('arenaBtn')) {
+  if (!botao || !arena) return;
+  botao.href = '/arena';
+  botao.title = arena.verCampanha ? 'Arena: a campanha da empresa' : 'Arena: a partida de demonstração';
+}
+
+/** O botão da Arena no palco do escritório: na versão interna, a moldura /arena (a Arena na tela inteira, com a volta ao escritório). */
+export function ligarEntradaArena() { perguntarArena(); }
+
+function htmlArena() {
+  if (!arena) return '';
+  const m = arena.mana;
+  const hora = (em) => new Date(em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const mana = m && Number.isFinite(m.fracao)
+    ? `Mana do time: <b class="num">${Math.round(m.fracao * 100)}%</b> do orçamento de Claude da semana, lida às ${esc(hora(m.em))}. Da máquina sai só essa fração.`
+    : 'Mana do time: sem leitura ainda. Da máquina sai só a fração do orçamento, nada mais.';
+  return `
+    <section class="mu-sec" aria-labelledby="muArenaT">
+      <h3 id="muArenaT">${ic('swords', 'sm')}Arena</h3>
+      <p class="hint">O trabalho da empresa como uma partida. ${arena.campanha ? 'A campanha da empresa está carregada nesta instância.' : 'Nenhuma campanha carregada para esta empresa: a Arena mostra a partida de demonstração.'}</p>
+      <fieldset class="mu-nomes"><legend>Tela do time</legend>
+        <label class="check"><input type="radio" name="muTela" value="escritorio" ${arena.tela !== 'arena' ? 'checked' : ''}> Escritório: quem entra vê o escritório, como sempre</label>
+        <label class="check"><input type="radio" name="muTela" value="arena" ${arena.tela === 'arena' ? 'checked' : ''}> Arena: quem vê a campanha entra direto na Arena; o escritório fica na faixa do alto, a um clique</label>
+      </fieldset>
+      ${arena.tela === 'arena' && !arena.campanha ? '<p class="hint">Sem campanha carregada, a entrada continua no escritório.</p>' : ''}
+      <label class="check"><input type="checkbox" id="muMembros" ${arena.membros ? 'checked' : ''}> Membros também veem a campanha. Desmarcado, só o dono e os administradores; quem é de fora da empresa nunca vê.</label>
+      <p class="hint">${mana}</p>
+      <div class="row"><a class="btn small" href="/arena">${ic('swords', 'sm')}Abrir a Arena</a></div>
+    </section>`;
+}
+
+function ligarArena(S, root, ajudantes) {
+  const salvar = async (corpo, aviso) => {
+    try { arena = await pedirArena('PUT', corpo); arenaEm = Date.now(); toast(aviso); marcarEntrada(); } catch (e) { toast(e.message, 'err'); }
+    if (root.isConnected) renderMundosAjustes(S, ajudantes);
+  };
+  $$('input[name="muTela"]', root).forEach((r) => r.onchange = () => {
+    if (r.checked) salvar({ tela: r.value }, r.value === 'arena' ? 'A Arena é a tela do time' : 'O escritório é a tela do time');
+  });
+  const mem = $('#muMembros', root);
+  if (mem) mem.onchange = () => salvar({ membros: mem.checked }, mem.checked ? 'Membros veem a campanha' : 'Só o dono e os administradores veem a campanha');
+}
+
 // ---------------- Ajustes: mundo do escritório e vitrine pública ----------------
 let vit = null; // configuração da vitrine como veio do servidor, mais o rascunho do formulário
 
 /**
- * Duas seções dos Ajustes. ajudantes = { root, refresh }. Devolve o HTML e, se `root` vier, desenha nele e liga os eventos.
+ * Seções dos Ajustes (a Arena, só na versão interna). ajudantes = { root, refresh }. Devolve o HTML e, se `root` vier,
+ * desenha nele e liga os eventos.
  */
 export function renderMundosAjustes(S, ajudantes = {}) {
   const html = htmlAjustes(S);
@@ -21,10 +91,12 @@ export function renderMundosAjustes(S, ajudantes = {}) {
   if (!root) return html;
   root.innerHTML = html;
   ligarAjustes(S, root, ajudantes);
+  ligarArena(S, root, ajudantes);
   if (!vit) {
     api('GET', '/api/vitrine').then((d) => { vit = d; if (root.isConnected) renderMundosAjustes(S, ajudantes); })
       .catch((e) => { const box = $('#muVit', root); if (box) box.innerHTML = `<p class="error">${esc(e.message)}</p>`; });
   }
+  if (arena === null || Date.now() - arenaEm > 15_000) perguntarArena().then(() => { if (root.isConnected) renderMundosAjustes(S, ajudantes); });
   return html;
 }
 
@@ -39,7 +111,7 @@ function htmlAjustes(S) {
       </button>
       <a class="mu-ver" href="/mundo.html?mundo=${encodeURIComponent(m.id)}" target="_blank" rel="noopener">${ic('eye', 'sm')}Ver antes</a>
     </div>`).join('');
-  return `
+  return `${htmlArena()}
     <section class="mu-sec" aria-labelledby="muMundoT">
       <h3 id="muMundoT">${ic('map', 'sm')}Mundo do escritório</h3>
       <p class="hint">O cenário 3D onde a equipe trabalha. Muda para todo mundo da empresa na hora; tarefas, pessoas e agentes continuam iguais.</p>
