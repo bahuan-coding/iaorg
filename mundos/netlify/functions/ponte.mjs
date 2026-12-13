@@ -168,7 +168,7 @@ export function eventoValido(m) {
       // do pedido, só energia, escala, intenção e rajada; foco e runas nunca (podem sugerir o assunto)
       const a = e.assinatura;
       if (e.tipo !== 'pedido' || !chavesExatas(a, ['energia', 'escala', 'intencao', 'rajada'])) return false;
-      if (!numero(a.energia, 0, 1) || !ESCALAS.has(a.escala) || !INTENCOES.has(a.intencao) || !inteiro(a.rajada, 1, 50)) return false;
+      if (!numero(a.energia, 0, 1) || !ESCALAS.has(a.escala) || !INTENCOES.has(a.intencao) || !inteiro(a.rajada, 1, 20)) return false;
     }
     return true;
   }

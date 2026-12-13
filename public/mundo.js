@@ -1,7 +1,9 @@
 // Visualizador dos mundos: roda sem login e nunca mostra nada além do que recebe. Três fontes de eventos:
 //   /mundo.html                  time simulado (demonstração)
 //   /mundo.html?repo=dono/nome   reprise dos commits públicos de um repositório do GitHub
-//   /mundo.html?v=slug           vitrine pública de uma empresa (server/vitrine.js): só classe, status e tipo de evento
+//   /mundo.html?v=slug           vitrine pública de uma empresa (server/vitrine.js): só a lista do que pode (classe ou
+//                                primeiro nome, nível, status, tipo de evento, gesto, assinatura sem o foco, paralelo,
+//                                tipo e tamanho do commit; da empresa, nome, objetivo público e progresso, aplausos)
 // Parâmetros de apoio: mundo=<id>, n=<pessoas>, zoom=<n>, alvo=<x,z>, cena=<calmo|commit|eventos>, foto=1.
 import { Office } from './office.js';
 import { MUNDOS } from './worlds/index.js';
@@ -68,7 +70,7 @@ function aplicar(id, ev) {
   estado.eventos++;
   (estado.vistos ||= {})[ev.tipo] = (estado.vistos[ev.tipo] || 0) + 1; // a câmera (scripts/foto-mundo.mjs --ate=commit) espera por isto
   // Só os eventos da estação mexem na estação: tarefa concluída ou bloqueada não "liga" ninguém.
-  if (a.kind === 'human' && !['tarefa_concluida', 'tarefa_bloqueada', 'reuniao'].includes(ev.tipo)) {
+  if (a.kind === 'human' && !['tarefa_concluida', 'tarefa_bloqueada', 'reuniao', 'gesto', 'nivel'].includes(ev.tipo)) {
     if (ev.tipo === 'sessao_fim') office.setStation(id, null);
     else office.setStation(id, { on: true, kind: ev.tipo, label: rotulo(ev) });
   }

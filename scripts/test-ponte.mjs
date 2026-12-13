@@ -188,6 +188,7 @@ const EV = (i) => ({ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { ti
     'evento de tipo desconhecido': { eventos: [{ em: agora(), msg: { tipo: 'mensagem', texto: 'pedido sigiloso' } }] },
     'evento com texto a mais': { eventos: [{ em: agora(), msg: { tipo: 'agente', id: AG(1).id, status: 'working', balao: 'sigiloso' } }] },
     'pedido com foco e runas': { eventos: [{ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { tipo: 'pedido', assinatura: { energia: 0.5, escala: 'media', intencao: 'criar', rajada: 1, foco: ['negocio'] } } } }] },
+    'rajada acima de 20 (o contrato diz de 1 a 20)': { eventos: [{ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { tipo: 'pedido', assinatura: { energia: 0.5, escala: 'media', intencao: 'criar', rajada: 21 } } } }] },
     'commit com assunto': { eventos: [{ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', assunto: 'feat: cobrança sigilosa' } } } }] },
     'hora de evento absurda': { eventos: [{ em: 1, msg: EV(1).msg }] },
     'mais de 200 eventos num envio': { eventos: Array.from({ length: 201 }, (_, i) => EV(i)) },

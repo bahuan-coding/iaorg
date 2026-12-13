@@ -312,7 +312,8 @@ O IAORG fala MCP (Model Context Protocol) em **duas direções**:
 **Ou instale o plugin.** O repositório também é um marketplace de plugins do Claude Code. O plugin `iaorg` traz:
 - a conexão MCP já configurada;
 - uma skill que ensina o Claude a operar a empresa: por onde começar, o que pede confirmação e como ler o organograma;
-- a skill `/iaorg:conectar`, que diagnostica a conexão.
+- a skill `/iaorg:conectar`, que diagnostica a conexão;
+- a estação ao vivo (`/iaorg:estacao`): sete hooks que, só se você ligar, mandam a sua atividade ao IAORG ([seção 14.3](#143-estação-ao-vivo-claude-code)).
 
 ```bash
 claude plugin marketplace add leandrolima123/iaorg
@@ -929,17 +930,19 @@ Quem trabalha com o Claude Code pode ligar a própria estação. A partir daí, 
 3. No Claude Code, digite `/iaorg:estacao ligar`.
 
 A estação começa desligada, e só a própria pessoa liga, na própria máquina. São três níveis:
-- `presenca`: só que a estação está ligada e ativa;
-- `atividade` (padrão): o tipo de atividade e, no commit, o tipo e o tamanho;
-- `detalhe`: também o assunto do commit, o repositório e o arquivo, que aparecem só dentro da empresa.
+- `presenca`: só que a estação está ligada, se a pessoa está ativa ou parada, e o gesto que ela pedir;
+- `atividade` (padrão): também o tipo de atividade, o commit (tipo, tamanho, arquivos e linhas), a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na máquina; o texto não sai), quantos subagentes começaram no último minuto e, uma vez por dia por repositório, a contagem de commits por tipo dos últimos 90 dias;
+- `detalhe`: também o foco do pedido (até três temas de uma lista fixa), o assunto do commit e o nome do repositório, que só ficam dentro da empresa.
 
-**Nunca sai, em nível nenhum:** o texto dos pedidos ao Claude, o conteúdo dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente. Para parar, use `/iaorg:estacao desligar` ou marque **Pausar a estação** em Minha mesa → Minha estação ao vivo. O contrato completo está em [`docs/estacao/CONTRATO.md`](docs/estacao/CONTRATO.md).
+Quem ligou a estação numa versão anterior do plugin continua ligado, mas a assinatura, o paralelo e o gesto só saem depois de um aceite novo: rodar `/iaorg:estacao ligar` de novo.
+
+**Nunca sai, em nível nenhum:** o texto dos pedidos ao Claude, o conteúdo e o nome dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente. Para parar, use `/iaorg:estacao desligar`. **Pausar a estação**, em Minha mesa → Minha estação ao vivo, faz o IAORG recusar a sua atividade, mas os eventos ainda saem da máquina. O contrato completo está em [`docs/estacao/CONTRATO.md`](docs/estacao/CONTRATO.md).
 
 ### 14.4 Vitrine pública
 
 A vitrine é uma página sem login, em `/v/<endereço>`, que mostra a empresa trabalhando num mundo. Ela serve para mostrar a equipe sem expor estratégia.
 
-- **Mostra:** a classe de cada pessoa (ou o primeiro nome, se o dono escolher), o status, o tipo de cada evento e o progresso do objetivo.
+- **Mostra:** a classe de cada pessoa (ou o primeiro nome, se o dono escolher), o nível, o status, o tipo de cada evento e os gestos (com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits), o progresso do objetivo, o nome da empresa e o total de aplausos.
 - **Nunca mostra:** tarefas, mensagens, nomes de repositório ou de arquivo, assuntos de commit, o objetivo interno e qualquer texto livre. O título do objetivo só aparece se o dono escrever um texto público para ele.
 - **Configurar:** Ajustes → **Vitrine pública** (administradores). Cada pessoa decide, em Minha mesa, se aparece ou não.
 

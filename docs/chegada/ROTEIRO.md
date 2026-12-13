@@ -29,7 +29,7 @@ O IAORG já mostra uma empresa de agentes de IA e pessoas trabalhando num escrit
 | Câmera automática e demonstração ao vivo sem login | **feito e enviado** | `scripts/foto-mundo.mjs`, `scripts/demo-ao-vivo.mjs` |
 | Seis mundos, primeira versão, com estudo escrito | **feito e enviado** | `public/worlds/`, `docs/mundos/estudos/` |
 | Biblioteca Arcana | em construção | `public/worlds/biblioteca-arcana.js` |
-| Estação ao vivo do Claude Code (plugin 0.2.0, API, testes, simulador) | **feito e enviado**; auditoria em curso | `server/station.js`, `plugins/iaorg/` |
+| Estação ao vivo do Claude Code (plugin 0.3.0, API, testes, simulador) | **feito e enviado**; auditoria em curso | `server/station.js`, `plugins/iaorg/` |
 | Vitrine pública e telas de ajuste | **feito e enviado**; auditoria em curso | `server/vitrine.js`, `public/mundos-ui.js` |
 | Ponta a ponta com o simulador e três pessoas ao vivo | **conferido** | |
 | Prova com uma sessão real do Claude Code | depende do login da linha de comando | |

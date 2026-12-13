@@ -1,5 +1,5 @@
 // Vitrine pública e escolha do mundo: uma página sem login que mostra a empresa trabalhando. Contrato:
-// docs/estacao/CONTRATO.md, seção 3 (atrasado: ainda diz "só com classe, status e tipo de evento").
+// docs/estacao/CONTRATO.md, seção 3.
 //
 // Regra de ouro: tudo o que sai daqui para fora é montado campo a campo, por lista do que pode.
 // Nenhum objeto interno é copiado (nada de `...`); aviso que a vitrine não conhece é descartado. O que sai:
@@ -11,8 +11,9 @@
 //    (total e n); atualizar. Foco, runas, texto, nome de arquivo, de repositório ou de tarefa: nunca.
 // Sem decisão do dono (docs/arena/INTERFACES.md §6, AR-PRIV-001 e AR-PRIV-031): o nome da empresa, o nível, o total de
 // aplausos e a energia e a rajada de cada pessoa (dizem o tom e o ritmo dos pedidos dela). O primeiro nome ainda sai
-// sem o aceite da própria pessoa que §6 pede. A ponte pública (server/ponte.js) corta o nome da empresa e o primeiro
-// nome; o portão do site público (mundos/portao.json) segue fechado.
+// sem o aceite da própria pessoa que §6 pede. A ponte pública (server/ponte.js) corta mais cinco campos: o nome da
+// empresa (vazio), o primeiro nome (sempre a classe), o título do objetivo (só os aprovados, hoje nenhum), o nível
+// (null, e o evento de nível não sai) e os aplausos (0); o portão do site público (mundos/portao.json) segue fechado.
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { APP_SECRET } from './secrets.js';

@@ -120,7 +120,7 @@ function htmlAjustes(S) {
     </section>
     <section class="mu-sec" aria-labelledby="muVitT">
       <h3 id="muVitT">${ic('globe', 'sm')}Vitrine pública</h3>
-      <p class="hint">Uma página sem login que mostra a empresa trabalhando no mundo 3D. Aparecem só a classe de cada pessoa, o status e o tipo de atividade (lendo, escrevendo, commit, teste). Nunca aparecem tarefas, mensagens, arquivos, repositórios, clientes ou qualquer texto escrito pela equipe.</p>
+      <p class="hint">Uma página sem login que mostra a empresa trabalhando no mundo 3D. Aparecem o nome da empresa, o progresso do objetivo (com o objetivo público, se você escrever um), o total de aplausos e, de cada pessoa e agente de IA, a classe (ou o primeiro nome, se a empresa escolher), o nível, o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits. Nunca aparecem tarefas, mensagens, arquivos, repositórios, assuntos de commit, clientes ou qualquer outro texto escrito pela equipe.</p>
       <div id="muVit">${vit ? htmlVitrine(S) : '<p class="hint">Carregando…</p>'}</div>
     </section>`;
 }
@@ -220,7 +220,7 @@ function passos(ligada) {
     <li><b>Instale o plugin do IAORG</b> no Claude Code com o comando que aparece junto do token.</li>
     <li><b>No Claude Code, digite</b> <code>/iaorg:estacao ligar</code>. Para desligar: <code>/iaorg:estacao desligar</code>.</li>
   </ol>
-  <p class="hint">${ligada ? 'Está ligada nesta conta.' : 'A estação começa desligada.'} Sai da sua máquina só o tipo de atividade (lendo, escrevendo, testando, commit). Nunca saem o que você pede ao Claude, o conteúdo dos arquivos nem a saída dos comandos.</p>`;
+  <p class="hint">${ligada ? 'Está ligada nesta conta.' : 'A estação começa desligada.'} Sai da sua máquina: que a estação está ligada, se você está ativo ou parado e o gesto que você pedir. No nível atividade (o padrão), também o tipo de atividade (lendo, escrevendo, testando e se o teste passou, commit com tipo, tamanho e número de arquivos e de linhas), a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na sua máquina), quantos subagentes começaram no último minuto e, uma vez por dia em cada repositório, quantos commits seus de cada tipo houve em 90 dias. No nível detalhe, também o foco do pedido (até três temas de uma lista fixa), o assunto do commit (o primeiro parágrafo da mensagem) e o nome do repositório. Nunca saem o texto dos seus pedidos, o conteúdo e o nome dos arquivos, a saída dos comandos nem variáveis de ambiente.</p>`;
 }
 
 function divisao(contagem = {}) {
@@ -247,8 +247,8 @@ function htmlEstacao() {
       </div>
       ${arq.significado ? `<p class="hint">${esc(arq.significado)}</p>` : ''}
       ${divisao(d.contagem)}
-      <label class="check"><input type="checkbox" id="muPausar" ${d.pausada ? 'checked' : ''}> Pausar a estação: o IAORG para de receber a sua atividade até você desmarcar</label>
-      <label class="check"><input type="checkbox" id="muNaVitrine" ${d.vitrine === false ? '' : 'checked'}> Aparecer na vitrine pública da empresa (só a classe, o status e o tipo de atividade)</label>
+      <label class="check"><input type="checkbox" id="muPausar" ${d.pausada ? 'checked' : ''}> Pausar a estação: o IAORG recusa e descarta a sua atividade até você desmarcar. Os eventos ainda saem da sua máquina; para não sair nada, use /iaorg:estacao desligar</label>
+      <label class="check"><input type="checkbox" id="muNaVitrine" ${d.vitrine === false ? '' : 'checked'}> Aparecer na vitrine pública da empresa (a sua classe, ou o primeiro nome se a empresa escolher, o seu nível, o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits)</label>
       ${d.on && !d.pausada ? `<details class="mu-como"><summary>Como ligar em outra máquina</summary>${passos(true)}</details>` : `<h4 class="mu-sub">Para ligar</h4>${passos(false)}`}
     </div>`;
 }

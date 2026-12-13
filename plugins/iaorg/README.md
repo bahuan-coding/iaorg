@@ -33,7 +33,9 @@ Com a estação ligada, o seu personagem no escritório 3D trabalha no mesmo rit
 | `/iaorg:estacao nivel detalhe` | Muda o nível: `presenca`, `atividade` ou `detalhe` |
 | `/iaorg:estacao desligar` | Desliga |
 | `/iaorg:estacao estado` | Mostra se está ligada e em que nível |
+| `/iaorg:estacao gesto <comemorar\|acenar\|pensar\|forjar>` | O personagem faz o gesto (sai em qualquer nível) |
 
-- **O que sai:** o tipo de atividade e, no commit, o tipo e o tamanho. No nível `detalhe`, também o assunto do commit, o nome do repositório e o nome do arquivo, que só aparecem dentro da empresa e nunca na vitrine pública.
-- **O que nunca sai:** o texto dos seus pedidos, o conteúdo dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente.
+- **O que sai:** no nível `presenca`, só que a estação está ligada, se você está ativo ou parado, e o gesto que você pedir. No nível `atividade` (padrão), também o tipo de atividade, o commit (tipo, tamanho, arquivos e linhas), a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na máquina; o texto não sai), quantos subagentes começaram no último minuto e, uma vez por dia por repositório, a contagem de commits por tipo dos últimos 90 dias. No nível `detalhe`, também o foco do pedido (até três temas de uma lista fixa), o assunto do commit e o nome do repositório, que só ficam dentro da empresa e nunca aparecem na vitrine pública.
+- **Quem ligou numa versão anterior:** continua ligado, mas a assinatura, o paralelo e o gesto só saem depois de um aceite novo: rode `/iaorg:estacao ligar` de novo.
+- **O que nunca sai:** o texto dos seus pedidos, o conteúdo e o nome dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente.
 - Os hooks rodam em segundo plano, desistem da rede em 2 segundos e nunca atrasam nem quebram a sua sessão. O contrato completo está em [docs/estacao/CONTRATO.md](../../docs/estacao/CONTRATO.md).

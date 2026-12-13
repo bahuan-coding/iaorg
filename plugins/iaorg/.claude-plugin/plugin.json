@@ -1,7 +1,7 @@
 {
   "name": "iaorg",
   "displayName": "IAORG",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Conecta o Claude Code ao IAORG por MCP (contrate agentes, crie tarefas, leia conversas, aprove envios, acompanhe a obra) e, se você ligar, a estação ao vivo: o seu personagem trabalha junto no escritório 3D.",
   "author": {
     "name": "IAORG",

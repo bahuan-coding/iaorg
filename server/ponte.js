@@ -7,7 +7,9 @@
 //   - o nome da empresa sai vazio (AR-PRIV-001: a marca só na versão interna, até o dono aprovar);
 //   - o nome de cada pessoa é sempre a classe, nunca o primeiro nome (o primeiro nome pede o aceite da própria
 //     pessoa, que a vitrine ainda não registra: docs/arena/INTERFACES.md, seção 6);
-//   - o título do objetivo sai vazio, a não ser que esteja em OBJETIVOS_APROVADOS (vazia até a decisão do dono).
+//   - o título do objetivo sai vazio, a não ser que esteja em OBJETIVOS_APROVADOS (vazia até a decisão do dono);
+//   - o nível de cada pessoa e agente sai null, e o evento de nível não sai;
+//   - os aplausos saem 0, no retrato e no evento de aplauso (o `n`, quantos chegaram naquele segundo, continua).
 // Sinal é gente trabalhando: o retrato vai quando muda e, enquanto alguém está ativo, a cada 60 s. Ninguém ativo e
 // nenhum evento: nada é enviado, a ponte fica 90 s sem notícia e a página pública volta para os melhores momentos.
 // Falha de rede nunca derruba nem atrasa o servidor: o envio não é esperado por ninguém, tem tempo-limite, um por vez
