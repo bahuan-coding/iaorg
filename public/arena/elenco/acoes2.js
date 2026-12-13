@@ -276,7 +276,8 @@ export async function instalar(arena, pecas) {
   function testar(l) {
     const fr = frenteDe(l) || 'meio', C = CAMPO[fr];
     const passou = Math.max(0, +l.passou || 0), falhou = Math.max(0, +l.falhou || 0), total = passou + falhou; if (!total) return;
-    C.fila.push({ passou, falhou, total, doc: !!l.deduzido });
+    // (o episódio pede a varredura mais lenta, um alvo por vez à vista: `espaco`, os segundos da fileira; `dura`, o tempo de pé)
+    C.fila.push({ passou, falhou, total, doc: !!l.deduzido, espaco: +l.espaco || null, dura: +l.dura || null });
     if (primeiroTeste || falhou > 0) { primeiroTeste = false; camera({ x: C.px, z: C.pz + 0.8, prioridade: falhou ? 3.0 : 2.3, dur: 4, zoom: 9.5 }); }
     U.explicar('teste', linha('teste'));
   }
@@ -288,10 +289,11 @@ export async function instalar(arena, pecas) {
         const b = C.fila.shift(); C.ativo = b; C.t0 = t;
         // um alvo por teste; com mais testes que alvos, cada alvo vale a mesma parte (a placa diz a conta exata)
         const n = Math.min(NA, b.total), acesos = b.falhou ? Math.min(n - 1, Math.round(n * b.passou / b.total)) : n;
-        C.alvos.forEach((a, k) => { a.usado = k < n; a.alvo = k < acesos ? 1 : -1; a.em = 0.25 + k * (1.6 / Math.max(1, n)); a.aceso = 0; });
+        const esp = b.espaco || 1.6;
+        C.alvos.forEach((a, k) => { a.usado = k < n; a.alvo = k < acesos ? 1 : -1; a.em = 0.25 + k * (esp / Math.max(1, n)); a.aceso = 0; });
         // (a conta vem depois da varredura: com a placa antes, "51 de 51" aparecia com alvos ainda apagados)
         const txt = `${b.passou} de ${b.total} testes${b.doc ? ' · do documento' : ''}`, cor = b.falhou ? '#ff9a7a' : '#b8f06a';
-        depoisDe(0.25 + 1.6 + 0.35, () => U.placa(txt, C.px, 2.3, C.pz, { seg: 2.8, cor }));
+        depoisDe(0.25 + esp + 0.35, () => U.placa(txt, C.px, 2.3, C.pz, { seg: 2.8, cor }));
       }
       const k = C.ativo ? t - C.t0 : 99;
       C.sobe += ((C.ativo || C.fila.length ? 1 : 0) - C.sobe) * Math.min(1, 0.18);
@@ -307,7 +309,7 @@ export async function instalar(arena, pecas) {
         oD.position.set(a.x, a.y, a.z); oD.rotation.set(0, 0, 0); oD.scale.set(1, hh, 1); oD.updateMatrix(); postesA.setMatrixAt(a.i, oD.matrix);
         oD.position.set(a.x, a.y + hh + 0.2 * sb, a.z + 0.06); oD.rotation.set(-0.95, 0, 0); oD.scale.setScalar(sb); oD.updateMatrix(); facesA.setMatrixAt(a.i, oD.matrix);
       }
-      if (C.ativo && k > 4.2) C.ativo = null;
+      if (C.ativo && k > (C.ativo.dura || 4.2)) C.ativo = null;
     }
     facesA.instanceColor.needsUpdate = true; facesA.instanceMatrix.needsUpdate = true; postesA.instanceMatrix.needsUpdate = true;
     const algum = FRENTES.some((fr) => CAMPO[fr].sobe > 0.02); facesA.visible = postesA.visible = algum;
@@ -354,14 +356,24 @@ export async function instalar(arena, pecas) {
     }
     if (primeiroEnvio) { primeiroEnvio = false; U.explicar('envio_git', linha('envio_git')); camera({ x: -76, z: 75, prioridade: 2.4, dur: 2.6, zoom: 2.4 }); }
   }
+  // (júri da rodada 1 do episódio: no episódio os fachos varriam o primeiro plano no meio das cenas, 0:56, 2:18, 3:50,
+  // 4:16, 5:24, e o arco do envio cruzava o quadro do clímax 3, 5:37; ali o facho é curto e gira em volta do farol, ao
+  // fundo, sem alcançar a Praça, o Mirante nem as oficinas, e só quando o farol fica longe do ponto que o plano olha
+  // (30 m ou mais): no plano da plataforma o farol estava no primeiro plano, 0:56; o arco e a luz que voa até o farol
+  // não aparecem)
+  const semFacho = !!arena.episodio;
+  if (semFacho) for (const F of FAROIS) F.facho.scale.set(0.33, 0.6, 0.6);
   function andarFarois(t) {
+    const olhado = semFacho ? arena.camera?.alvo : null;
     for (const F of FAROIS) {
+      const fundo = !semFacho ? 1 : olhado ? Math.max(0, Math.min(1, (Math.hypot(F.x - olhado.x, F.z - olhado.z) - 30) / 15)) : 0;
       const k = t - F.t0, liga = k >= 0 && k < 6, f = liga ? Math.min(1, k * 4) * (k > 5 ? 6 - k : 1) : 0;
       const pisca = F.ok ? 1 : (Math.sin(k * 20) > 0 ? 1 : 0.2) * (k < 1.4 ? 1 : 0);
       F.lanterna.material.emissiveIntensity = 0.05 + 2.4 * f * pisca; F.lanterna.material.emissive.set(F.ok ? '#ffe6a0' : '#ff6a4a');
-      F.facho.material.opacity = 0.32 * f * pisca * (F.ok ? 1 : 0.6); F.facho.rotation.y = t * 1.6 + F.x * 0.01;
+      F.facho.material.opacity = fundo * (semFacho ? 0.8 : 1) * 0.32 * f * pisca * (F.ok ? 1 : 0.6); F.facho.rotation.y = t * 1.6 + F.x * 0.01;
       F.halo.material.opacity = 0.75 * f * pisca;
     }
+    if (semFacho) { for (const C of cometas) { C.s.material.opacity = 0; for (const r of C.rastro) r.material.opacity = 0; C.arco.material.opacity = 0; } return; }
     for (const C of cometas) {
       const ponto = (kk, o) => { const F = C.alvo; o.position.lerpVectors(C.de, tmpV.set(F.x, F.yl, F.z), kk); o.position.y += Math.sin(Math.PI * kk) * ALTO_ARCO; };
       const k = (t - C.t0) / 0.9; C.s.material.opacity = k >= 0 && k <= 1 ? 0.95 : 0;
@@ -523,8 +535,9 @@ export async function instalar(arena, pecas) {
     depoisDe(2.4, () => camera({ x: -72, z: 76, prioridade: 4.3, dur: 3.2, zoom: 3.2 }));
     // (a queda da direção é conferida na hora do plano: o laboratório a marca logo depois do lance)
     depoisDe(5.2, () => { const H = apagao.ativo && apagao.direcao ? heroi(idDir()) : null; if (H) { camera({ x: H.x, z: H.z + 2, prioridade: 4.3, dur: 2.5, zoom: 7.5 }); U.placa(`${apagao.placaDirecao || 'caiu'} · do documento`, H.x, 3.4, H.z, { seg: 2.6, cor: '#d8cfb8' }); } });
-    for (const d of drones) if (d.estado !== 'pousa') { d.estado = 'cai'; d.vy = 0; d.t0 = agora(); }
-    for (const fr of FRENTES) { TRIPE[fr].fila.length = 0; TRIPE[fr].fora.length = 0; }
+    // (júri da rodada 1 do episódio: os drones caem de pedra 0,8 s depois da queda, quando o plano já está neles)
+    const cair = () => { for (const d of drones) if (d.estado !== 'pousa' && d.estado !== 'cai') { d.estado = 'cai'; d.vy = 0; d.t0 = agora(); } for (const fr of FRENTES) { TRIPE[fr].fila.length = 0; TRIPE[fr].fora.length = 0; } };
+    if (episodio && !lab) depoisDe(0.8, () => { if (apagao.ativo) cair(); }); else cair();
   }
   function voltar(l) {
     if (!apagao.ativo || apagao.volta > 0) return;
@@ -548,10 +561,13 @@ export async function instalar(arena, pecas) {
     if (proximoInc?.tela != null && arena.relogio.partida != null) { const falta = proximoInc.tela - arena.relogio.partida; if (falta > 0 && falta < 3 && !proximoInc.avisado) { proximoInc.avisado = true; avisoApagao(); } }
     const ka = t - apagao.aviso, pisca = ka >= 0 && ka < 3 ? (Math.sin(ka * Math.PI * 2) > 0 ? 1 : 0.15) : 1;
     // a onda: a Fonte seca (1,2 s); a luz apaga pela distância da Fonte (32 por segundo); na volta, acende igual
+    // (júri da rodada 1 do episódio: no episódio o Apagão cabe nos 3 s da abertura e chega antes da linha que o explica:
+    // a Fonte seca em 0,5 s, a onda de lâmpadas sai 0,35 s depois, a 45 por segundo, e a cor escorre em 1,4 s)
+    const EPA = !!arena.episodio && !lab, T_SECA = EPA ? 0.5 : 1.2, ATRASO = EPA ? 0.35 : 1.2, VEL_ONDA = EPA ? 45 : 32, T_COR = EPA ? 1.4 : 2.5;
     const k0 = apagao.ativo ? t - apagao.t0 : -1, kv = apagao.volta > 0 ? t - apagao.volta : -1;
-    const seca = apagao.ativo ? Math.min(1, k0 / 1.2) * (kv >= 0 ? Math.max(0, 1 - kv / 1.2) : 1) : 0;
-    const luzEm = (d) => { if (!apagao.ativo) return pisca; const off = Math.min(1, Math.max(0, (k0 - 1.2 - d / 32) * 3)); const on = kv >= 0 ? Math.min(1, Math.max(0, (kv - 1.0 - d / 32) * 3)) : 0; return Math.max(0.04, 1 - off + on); };
-    apagao.k = apagao.ativo ? Math.min(1, Math.max(0, (k0 - 1.2) / 2.5)) * (kv >= 0 ? Math.max(0, 1 - (kv - 0.8) / 2.5) : 1) : 0;
+    const seca = apagao.ativo ? Math.min(1, k0 / T_SECA) * (kv >= 0 ? Math.max(0, 1 - kv / 1.2) : 1) : 0;
+    const luzEm = (d) => { if (!apagao.ativo) return pisca; const off = Math.min(1, Math.max(0, (k0 - ATRASO - d / VEL_ONDA) * 3)); const on = kv >= 0 ? Math.min(1, Math.max(0, (kv - 1.0 - d / 32) * 3)) : 0; return Math.max(0.04, 1 - off + on); };
+    apagao.k = apagao.ativo ? Math.min(1, Math.max(0, (k0 - ATRASO) / T_COR)) * (kv >= 0 ? Math.max(0, 1 - (kv - 0.8) / 2.5) : 1) : 0;
     LAMP.forEach((L, i) => { const f = luzEm(L.d); globos.setColorAt(i, cD.set('#4a4f52').lerp(cTmp.set('#e9fbff'), f)); if (L.halo) L.halo.material.opacity = 0.5 * f; if (L.oficina && f < 0.9) { L.oficina.halo.material.opacity *= f; L.oficina.lamp.material.color.set(f < 0.5 ? '#3a3226' : L.oficina.lamp.material.color); } });
     globos.instanceColor.needsUpdate = true;
     segs.forEach((s, i) => { const f = luzEm(s.d); canais.setColorAt(i, cD.set('#3b4448').lerp(cTmp.set('#7fe6ff'), f)); });
@@ -563,7 +579,8 @@ export async function instalar(arena, pecas) {
     const L0 = arena.luz; if (L0?.sol && L0?.hemi) {
       if (solPosto == null || Math.abs(L0.sol.intensity - solPosto) > 1e-4) solBase = L0.sol.intensity;
       if (hemiPosto == null || Math.abs(L0.hemi.intensity - hemiPosto) > 1e-4) hemiBase = L0.hemi.intensity;
-      const f = 1 - 0.72 * apagao.k; L0.sol.intensity = solBase * f; L0.hemi.intensity = hemiBase * (1 - 0.58 * apagao.k); solPosto = L0.sol.intensity; hemiPosto = L0.hemi.intensity;
+      // (no episódio a cor escorre, elenco/episodio.js, e a luz baixa menos: as estátuas têm de se ler no escuro)
+      const f = 1 - (EPA ? 0.5 : 0.72) * apagao.k; L0.sol.intensity = solBase * f; L0.hemi.intensity = hemiBase * (1 - (EPA ? 0.3 : 0.58) * apagao.k); solPosto = L0.sol.intensity; hemiPosto = L0.hemi.intensity;
     }
     // os agentes: de pedra onde estão; quem o incidente derrubou racha e vira areia (acoes.js, `equipe_volta` caiu)
     const kp = apagao.k;
@@ -590,6 +607,8 @@ export async function instalar(arena, pecas) {
   const estafeta = { corpo: null, ativo: false, fase: null, s: 0, caminho: null, total: 0, novo: null, velho: null, fr: 'baixo', placa: null };
   try { estafeta.corpo = await montarAgente('estafeta', { luz: '#ffe6a0', tinta: '#c98a45' }); estafeta.corpo.root.scale.setScalar(1.42 * 0.92); estafeta.corpo.root.visible = false; estafeta.corpo.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.add(estafeta.corpo.root); } catch (e) { console.warn(`acoes2: estafeta: ${e.message}`); }
   const roloE = new THREE.Group(); { const c = new THREE.Mesh(Cil(0.2, 0.2, 0.7, 10), M.papel); c.rotation.z = Math.PI / 2; roloE.add(c); const se = new THREE.Mesh(Cil(0.11, 0.11, 0.05, 8), luzM('#b3322a')); se.rotation.x = Math.PI / 2; se.position.z = 0.2; roloE.add(se); } roloE.visible = false; g.add(roloE);
+  // (júri da rodada 1 do episódio: o rolo lacrado na mão do Estafeta se lê no plano dele, 4:43: no episódio, maior)
+  if (episodio && !lab) roloE.scale.setScalar(1.7);
   const folhaE = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.82), new THREE.MeshStandardMaterial({ color: '#f4efe2', side: THREE.DoubleSide, roughness: 0.9 })); folhaE.visible = false; g.add(folhaE);
   const velhoE = roloE.clone(); velhoE.visible = false; g.add(velhoE);
   const FORMATO = { video: 'vídeo', imagem: 'imagem', documento: 'documento', pagina: 'página', arquivo: 'arquivo', audio: 'áudio' };
@@ -803,10 +822,11 @@ export async function instalar(arena, pecas) {
   const CARTA = { ativa: false, t0: -99, lado: 'cliente', caminho: [] };
   let gizSujo = false;
   const projeta = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(arena.camera.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; };
-  function encenarCarta(lado = 'cliente') {
+  function encenarCarta(lado = 'cliente', { selo: seloPedido } = {}) {
     if (CARTA.ativa) return;
     // o estado do selo, em palavras de fora (1.17): "desenho, sem dado real" quando o repasse existe e ainda não há dado
-    const estado = typeof loc.carta?.selo === 'string' ? loc.carta.selo.slice(0, 40) : 'desenho, sem dado real';
+    // (o episódio passa o selo do roteiro: a marca da cena desenhada)
+    const estado = typeof seloPedido === 'string' && seloPedido ? seloPedido.slice(0, 40) : typeof loc.carta?.selo === 'string' ? loc.carta.selo.slice(0, 40) : 'desenho, sem dado real';
     Object.assign(CARTA, { ativa: true, t0: agora(), lado, estado, fr: 'baixo' });
     selo.textContent = estado; selo.classList.add('vivo'); escuro.classList.add('vivo');
     U.explicar('carta', linha('carta'));
@@ -1164,6 +1184,14 @@ export async function instalar(arena, pecas) {
     aprovados.clear(); PORTAO.passou.clear(); PORTAO.regraDono = false; PORTAO.juriVisto = false; ENTRADA.fase = 'antes'; FILA.vista = FILA.pendente = false;
     drones.length = 0; for (const fr of FRENTES) { TRIPE[fr].fila.length = 0; TRIPE[fr].fora.length = 0; }
     Object.assign(AMP, { janela: null, ritmo: null }); amp.visible = false; hudAmp.hidden = true; primeiraCaptura = primeiroTeste = primeiroEnvio = primeiraCota = primeiroRecado = true;
+    // o corte que sai de dentro de um incidente (a abertura fria do episódio mostra o Apagão e corta para a véspera):
+    // a Fonte volta cheia e as lâmpadas acesas (main.js já reacendeu os brilhos), sem a onda da volta; se o retrato
+    // novo estiver dentro de um incidente, sincronizar() apaga de novo
+    if (apagao.ativo) { Object.assign(apagao, { ativo: false, aviso: -99, t0: -99, volta: -99, em0: null, id: null, direcao: false, k: 0 }); for (const B2 of brilhosNos) B2.v = null; const D0 = heroi(idDir()); if (D0?.corpo) D0.corpo.pedra = 0; }
+    // (júri da rodada 1 do episódio: o corte tira do caminho o Estafeta que já entregou e volta; a volta dele, que a câmera
+    // não mostra, segurava na fila a corrida de depois do corte, e o plano do Estafeta em 5:16 mostrava a volta velha e
+    // pulava para a oficina três segundos depois; o que ainda sobe com a versão segue, para o plano de 4:47 a 4:49 não pular)
+    if (episodio && estafeta.ativo && estafeta.fase !== 'sobe') { Object.assign(estafeta, { ativo: false, fila: [], velho: false }); if (estafeta.corpo) estafeta.corpo.root.visible = false; roloE.visible = folhaE.visible = velhoE.visible = false; }
     if (!lab) sincronizar(ret);
   }));
 
@@ -1189,7 +1217,7 @@ export async function instalar(arena, pecas) {
 
   return {
     encenar, apagar, voltar, avisoApagao, fincar, encenarCarta, encenarRumo, encenarEstudo, entrarNoJogo, portao, energia, contaVista,
-    lab: { TRIPE, CAMPO, FAROIS, AMP, PORTAO, ENTRADA, apagao, estafeta, marcos, BIB, CARTA, RUMO, ESTUDO, PILHA, pilhaDoc, drones, FILA },
+    lab: { TRIPE, CAMPO, FAROIS, AMP, PORTAO, ENTRADA, apagao, estafeta, marcos, BIB, CARTA, RUMO, ESTUDO, PILHA, pilhaDoc, drones, FILA, folhasDoc },
     descartar() { for (const d of desliga) d(); cena.remove(g); for (const el of [hudAmp, escuro, giz, selo]) el.remove(); A.lugarDaDirecao = lugarOriginal; U.aoEntregar = null; for (const t2 of temporarios) t2.remove?.(); },
   };
 }

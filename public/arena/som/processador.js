@@ -3,6 +3,7 @@
 // Se algo falhar aqui dentro, o bloco sai mudo: a página nunca ouve chiado nem quebra.
 
 import { Motor } from './motor.js';
+import { tocarDeixa, ordemDaMusica } from './episodio.js';
 
 class ProcessadorDaArena extends AudioWorkletProcessor {
   constructor(opcoes) {
@@ -20,6 +21,9 @@ class ProcessadorDaArena extends AudioWorkletProcessor {
       else if (m.tipo === 'prequeda') this.motor.prequeda(m.q, { pan: m.pan, perto: m.perto });
       else if (m.tipo === 'queda') this.motor.queda(m.q, { pan: m.pan, perto: m.perto });
       else if (m.tipo === 'contexto') this.motor.contexto(m.c);
+      // o episódio: a cena encenada sem lance e a ordem do roteiro para a música (episodio.js), agora
+      else if (m.tipo === 'deixa' && m.d) tocarDeixa(this.motor, m.d, this.motor.t / this.motor.taxa);
+      else if (m.tipo === 'musica' && m.d) ordemDaMusica(this.motor, m.d);
       else if (m.tipo === 'fim') this.vivo = false;
     } catch { /* o lance estranho vira nada */ }
   }

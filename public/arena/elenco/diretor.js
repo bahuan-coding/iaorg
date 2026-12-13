@@ -16,7 +16,8 @@ const ZOOM_LUTA = 7.0, ZOOM_CHOQUE = 8.5, ZOOM_HEROI = 9.5, DEVOLVE = 20_000;
 
 export async function instalar(arena, pecas) {
   const cam = arena.camera;
-  if (arena.camFixa) return { descartar() {} };
+  // (o episódio do roteiro: a câmera é de episodio.js, plano a plano)
+  if (arena.camFixa || arena.episodio) return { descartar() {} };
   let foco = null, seguindo = null, trocaSeguir = 0, fixo = null, fixoDesde = 0, acompanha = null;
   const pessoa = (H) => arena.nossa?.herois?.[H.id]?.tipo === 'pessoa';
   const agora = () => arena.relogio.tela;

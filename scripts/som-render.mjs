@@ -11,6 +11,8 @@
 //   node scripts/som-render.mjs --previas[=pasta]   o tema, as três camadas e cada som de lance (WAV)
 //   node scripts/som-render.mjs --video[=pasta]     a trilha do vídeo v4 da partida simulada, junta com ffmpeg
 //   node scripts/som-render.mjs --medir=arquivo.wav pico, pico verdadeiro e sonoridade (BS.1770) de um WAV
+//   node scripts/som-render.mjs --episodio[=1] [--pasta=…]   a trilha do vídeo do episódio (?fonte=nossa&episodio=N):
+//       os lances da nossa partida pelos segmentos do roteiro e a lista `som` dele (a pasta local, fora do git)
 //
 // A masterização (só fora da página): ganho até a sonoridade-alvo e o limitador do próprio motor (dsp.js).
 // Na página, a mesma mistura toca com ganho fixo e o mesmo limitador.
@@ -23,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { Motor } from '../public/arena/som/motor.js';
 import { Limitador } from '../public/arena/som/dsp.js';
 import { SONS } from '../public/arena/som/lances.js';
+import { tocarDeixa, ordemDaMusica, deixaDoGuardiao, noEpisodio } from '../public/arena/som/episodio.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const TAXA = 48000;
@@ -33,6 +36,9 @@ const lin2db = (x) => 20 * Math.log10(Math.max(1e-12, x));
 /** Põe um evento da lista no motor, na hora dele. */
 function aplicar(m, e) {
   const quando = +e.t || 0;
+  // o episódio: a cena encenada (public/arena/som/episodio.js) e a ordem para a música
+  if (e.deixa) return tocarDeixa(m, e.deixa, quando);
+  if (e.musica) { const em = Math.round(quando * m.taxa), f = () => ordemDaMusica(m, e.musica); if (em > m.t) m.agendar(em, f); else f(); return; }
   if (e.prequeda) return m.prequeda(e.prequeda, { quando, pan: e.pan, perto: e.perto });
   if (e.queda) return m.queda(e.queda, { quando, pan: e.pan, perto: e.perto });
   if (e.contexto && !e.lance && !e.tipo) return m.contexto(e.contexto, { quando });
@@ -452,6 +458,102 @@ export async function linhaDoVideoV4({ trechos = TRECHOS_V4, partidaDe = PARTIDA
   return { eventos, marcas, segundos: inicio };
 }
 
+// ------------------------------------------------------------------ o episódio (?fonte=nossa&episodio=N)
+// A trilha do vídeo do episódio refaz, passo a passo, o que a página toca com ?episodio=N&manual=1 (main.js): 12
+// quadros por segundo, cada quadro em três passos de 1/36 s; os segmentos do roteiro levam o segundo de tela à hora
+// da partida; o passo que cruza um corte remonta a partida em silêncio; os lances que a página toca vão ao motor no
+// segundo de tela em que saem. As nossas ações (`acao`) ficam na frente, no centro; os lances do jogo ficam ao fundo,
+// pela rota. O Guardião não aparece no episódio: o incidente é o Apagão (a música some até a luz voltar) e a
+// auditoria é a lente no Tribunal (public/arena/som/episodio.js). Por cima, a lista `som` do roteiro: as cenas que o
+// elenco encena sem lance e as ordens para a música. Tudo é lido da pasta local (fora do git): aqui, só nomes de campo.
+const LOCAL_NOSSA = process.env.IAORG_LOCAL || join(RAIZ, 'public/arena/local/nossa-partida');
+export async function linhaDoEpisodio(num = 1, { local = LOCAL_NOSSA, fps = 12 } = {}) {
+  const ler = (f) => JSON.parse(readFileSync(join(local, f), 'utf8'));
+  const E = ler(`roteiro-episodio-${num}.json`), g = ler('gravacao.json');
+  let elenco = null; try { elenco = ler('elenco-real.json'); } catch { /* sem elenco: os nomes da gravação */ }
+  const P = await import('../public/arena/partida/index.js');
+  // a gravação como a página monta (main.js, lerNossa): o elenco casa com os heróis pelo nome
+  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const herois = (g.config.herois || []).map((h) => {
+    const r = (elenco?.herois || []).find((x) => norm(x.nome) === norm(h.nome) || norm(x.id) === norm(h.quem) || (x.apelidos || []).some((a) => norm(a) === norm(h.nome) || norm(a) === norm(h.quem)));
+    if (!r) return h;
+    const tipo = r.tipo === 'agente' || r.tipo === 'pessoa' ? r.tipo : null;
+    return { ...h, nome: r.nome || h.nome, ...(tipo ? { tipo, agente: tipo === 'agente' } : {}), ...(r.papel ? { papel: r.papel } : {}), ...(r.epiteto ? { epiteto: r.epiteto } : {}) };
+  });
+  const grav = { ...g, config: { ...g.config, herois, ...(elenco?.time ? { time: { nome: elenco.time.nome, marca: elenco.time.marca } } : {}) } };
+  // os segmentos e os cortes (main.js, lerEpisodio e naHoraDoEpisodio)
+  const S = E.segmentos.filter((s) => s && [s.de, s.ate, s.m0, s.m1].every(Number.isFinite) && s.ate > s.de && s.m1 >= s.m0).sort((a, b) => a.de - b.de);
+  const saltos = S.slice(1).filter((s, i) => Math.abs(s.m0 - S[i].m1) > 1).map((s) => s.de);
+  const naHora = (t) => { let s = S[0]; for (const x of S) { if (x.de <= t + 1e-9) s = x; else break; } const k = Math.max(0, Math.min(1, (t - s.de) / (s.ate - s.de))); return s.m0 + (s.m1 - s.m0) * k; };
+  const duracao = Number.isFinite(+E.duracao) ? +E.duracao : S.at(-1).ate;
+  const montar = () => ({ env: grav.envelopes, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: !!(grav.simulacao || grav.config.simulacao) }) });
+  const andar = (D, ate) => { const novos = []; while (D.i < D.env.length && D.env[D.i].em <= ate) novos.push(...P.aplicar(D.partida, D.env[D.i++])); novos.push(...P.avancar(D.partida, ate)); return novos; };
+  // (o Guardião não conta para a música: no episódio ele não aparece)
+  const contexto = (r) => ({ falhas: r?.placar?.falhasAbertas ?? 0, guardioes: 0, noite: r?.relogio ? !r.relogio.dia : false, mana: r?.mana?.faixa || 'cheia' });
+  const PAN = { cima: -0.35, meio: 0, baixo: 0.35 };
+  const eventos = [], marcas = [], contas = {};
+  const marcar = (t, o) => { marcas.push({ t: +t.toFixed(3), o }); contas[o] = (contas[o] || 0) + 1; };
+  let D = montar(), tTela = 0;
+  andar(D, naHora(0));
+  eventos.push({ t: 0, contexto: { ...contexto(P.retrato(D.partida)), corte: true } });
+  const N = Math.round(duracao * fps), d = 1 / (fps * 3);
+  for (let k = 1; k < N; k++) {
+    for (let s = 0; s < 3; s++) {
+      if (saltos.some((x) => x > tTela + 1e-9 && x <= tTela + d + 1e-9)) {
+        tTela += d; D = montar(); andar(D, naHora(tTela));
+        eventos.push({ t: tTela, contexto: { ...contexto(P.retrato(D.partida)), corte: true } }); marcar(tTela, 'corte');
+        continue;
+      }
+      tTela += d;
+      const novos = andar(D, naHora(tTela));
+      if (!novos.length) continue;
+      const c = contexto(P.retrato(D.partida));
+      for (const l of novos) {
+        const gd = deixaDoGuardiao(l);
+        if (gd) {
+          eventos.push({ t: tTela, deixa: { o: gd } }); marcar(tTela, `deixa:${gd}`);
+          // o Apagão: a música some com as lâmpadas e volta com a luz (ou no corte seguinte)
+          if (gd === 'apagao') eventos.push({ t: tTela + 0.02, musica: { faz: 'corta', seg: 900 } });
+          if (gd === 'volta') eventos.push({ t: tTela + 0.6, musica: { faz: 'solta' } });
+          continue;
+        }
+        if (l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido') continue; // (o da fila: a tela não mostra)
+        const ep = noEpisodio(l, E);
+        if (ep === 'marco') { eventos.push({ t: tTela, deixa: { o: 'marco' }, }); marcar(tTela, 'deixa:marco'); continue; }
+        if (ep === 'mudo') { marcar(tTela, `mudo:${l.tipo}`); continue; }
+        const nossa = l.tipo === 'acao';
+        eventos.push({ t: tTela, lance: l, pan: nossa ? 0 : PAN[l.rota] ?? 0, perto: nossa ? 1 : 0.5, contexto: c });
+        marcar(tTela, nossa ? `acao:${l.acao}` : l.tipo);
+      }
+    }
+  }
+  for (const x of E.som || []) {
+    if (!x || !Number.isFinite(+x.de)) continue;
+    if (x.o === 'musica') eventos.push({ t: +x.de + 0.02, musica: x }); else eventos.push({ t: +x.de, deixa: x });
+    marcar(+x.de, x.o === 'musica' ? `musica:${x.faz}` : `deixa:${x.o}`);
+  }
+  eventos.sort((a, b) => a.t - b.t);
+  marcas.sort((a, b) => a.t - b.t);
+  return { eventos, marcas, contas, segundos: N / fps, saltos };
+}
+
+/** A trilha do episódio, masterizada, em WAV (e as marcas e as medidas ao lado). */
+async function trilhaDoEpisodio(num, pasta) {
+  mkdirSync(pasta, { recursive: true });
+  const linha = await linhaDoEpisodio(num);
+  writeFileSync(join(pasta, `linha-do-episodio-${num}.json`), JSON.stringify({ contas: linha.contas, marcas: linha.marcas }, null, 0));
+  const r = renderizar({ eventos: linha.eventos, segundos: linha.segundos });
+  const s = masterizar(r.L, r.R, { alvo: -16, teto: -1.5, sai: 1.5 });
+  const wav = join(pasta, `trilha-episodio-${num}.wav`);
+  escreverWav(wav, s.L, s.R);
+  const md = medir(s.L, s.R);
+  const resumo = { wav, segundos: linha.segundos, medidas: md, ganhoDb: s.ganhoDb, limitadorDb: s.reducaoDb, tempoReal: +r.tempoReal.toFixed(1), erros: r.motor.erros, contas: linha.contas, vozes: r.motor.contas };
+  writeFileSync(join(pasta, `medidas-episodio-${num}.json`), JSON.stringify(resumo, null, 1));
+  console.log(`trilha do episódio ${num}: ${wav} · ${linha.segundos} s · ${md.lufs} LUFS, pico ${md.picoDb} dBFS (verdadeiro ${md.picoVerdadeiroDb}) · ganho ${s.ganhoDb} dB · ${r.tempoReal.toFixed(1)}x tempo real · erros ${r.motor.erros}`);
+  console.log(`o que soou: ${Object.entries(linha.contas).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  return resumo;
+}
+
 // ------------------------------------------------------------------ as prévias
 // a pasta de apoio da obra (fora do repositório), como em scripts/interna.sh: IAORG_APOIO muda o lugar
 const APOIO = process.env.IAORG_APOIO || '/hd/home/obra/iaorg-apoio';
@@ -648,6 +750,8 @@ if (principal) {
   (async () => {
     if (arg('medir')) { const w = lerWav(arg('medir')); console.log(JSON.stringify({ ...medir(w.L, w.R, w.taxa), ffmpeg: ebur128(arg('medir')) }, null, 1)); return; }
     if (arg('video')) { const pasta = arg('video') === true ? PASTA_PADRAO : arg('video'); const v = await video(pasta); if (arg('previas')) await previas(arg('previas') === true ? pasta : arg('previas'), { ganhoDb: v.ganhoDb }); return; }
+    // --episodio[=1] [--pasta=…]: a trilha do vídeo do episódio (o roteiro e a gravação da pasta local)
+    if (arg('episodio')) { const num = arg('episodio') === true ? 1 : +arg('episodio') || 1; await trilhaDoEpisodio(num, arg('pasta') || join(APOIO, 'fotos', 'arena', `episodio${num}`, 'som')); return; }
     if (arg('previas')) { await previas(arg('previas') === true ? PASTA_PADRAO : arg('previas')); return; }
     if (arg('lista')) {
       const eventos = JSON.parse(readFileSync(arg('lista'), 'utf8'));

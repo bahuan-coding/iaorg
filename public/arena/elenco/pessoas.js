@@ -1,7 +1,7 @@
 // Os corpos de quem é de verdade (rodada 4 do elenco): a pessoa com a cara dela e o agente de IA com cara de agente.
 //
 // Pessoa: a aparência vem do elenco real (`aparencia` em elenco-real.json, na pasta local, fora do git), em palavras
-// ("pele morena", "barba cheia, escura, com fios grisalhos", "camiseta preta", "brinco pequeno, na orelha esquerda").
+// que o vocabulário abaixo entende (pele, cabelo, barba, roupa, brinco, sorriso, sardas).
 // Aqui só há o vocabulário: nenhuma pessoa, nenhum nome. O corpo é um aventureiro KayKit do repositório; a pele, o
 // cabelo, a barba e a roupa são repintados triângulo a triângulo (cada triângulo do modelo aponta para um quadradinho
 // do atlas de cores do KayKit; o triângulo passa a apontar para o quadradinho da cor nova, e o degradê de luz do
@@ -200,7 +200,9 @@ export async function montarPessoa(ap, id) {
   const cab = osso ? grupoDaCabeca(osso, CABECA.s, CABECA.pivo) : null;
   if (cab) pecasDaCabeca(cab, ap, char, cores);
   // o celular na mão direita: escondido; o gesto de mandar a ordem o mostra (acoes.js)
-  const mao = c.bones?.['handslot.r'];
+  // (júri da rodada 1 do episódio: o carregador tira o ponto do nome do osso, 'handslot.r' vira 'handslotr', e o celular
+  // nunca entrava na mão)
+  const mao = c.bones?.['handslot.r'] || c.bones?.handslotr;
   if (mao) {
     const cel = new THREE.Group();
     // (na escala do herói o aparelho real some: vai um pouco maior, com a tela acesa, para ler de cima)

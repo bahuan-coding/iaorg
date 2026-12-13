@@ -174,10 +174,11 @@ export const ACOES_SOM = {
     const k = Math.max(2, Math.min(6, +l.passos || 4));
     return [0, 2, 4, 5, 7, 9].slice(0, k).map((g, i) => n('staccato', i * 0.1, g, 0, 0.12, 0.4));
   } },
-  // a convocação: o tambor da reunião (um golpe por especialista, até seis) e o chamado de quinta da direção
+  // a convocação: a badalada do sino do Círculo (uma por equipe: é o gesto da convocadora), o tambor da reunião
+  // (um golpe por especialista, até seis) e o chamado de quinta da direção
   convocacao: { prioridade: 1, intervalo: 0.6, modo: NOS, som: (l) => {
-    const k = Math.max(1, Math.min(6, +l.papeis || 3));
-    return [...Array.from({ length: k }, (_, i) => hit('tom', i * 0.09, 0.42 + 0.04 * (i % 2))), n('trompa', k * 0.09, 0, 0, 0.2, 0.46), n('trompa', k * 0.09 + 0.22, 4, 0, 0.6, 0.5)];
+    const k = Math.max(1, Math.min(6, +l.papeis || 3)), d = 0.16;
+    return [n('sino', 0, 0, -1, 1.8, 0.4, { decai: 2.2 }), ...Array.from({ length: k }, (_, i) => hit('tom', d + i * 0.09, 0.42 + 0.04 * (i % 2))), n('trompa', d + k * 0.09, 0, 0, 0.2, 0.46), n('trompa', d + k * 0.09 + 0.22, 4, 0, 0.6, 0.5)];
   } },
   // a equipe volta: entregou sobe, caiu desce (no lado deles), parcial fica onde estava
   equipe_volta: { prioridade: 1, intervalo: 0.5, som: (l) => {

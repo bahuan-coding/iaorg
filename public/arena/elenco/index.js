@@ -6,7 +6,8 @@ import { tique } from './anuncio.js';
 // (rodada 1 das ações: as nossas ações, logo depois dos heróis; o Guardião e os efeitos do gênero perguntam a elas se
 // a partida é o episódio)
 // (segunda entrada das ações: acoes2, de 1.8 a 1.20, logo depois das do núcleo, que ela usa)
-const PECAS = ['tropas', 'torres', 'herois', 'acoes', 'acoes2', 'guardiao', 'efeitos', 'rastros', 'marca', 'ficha', 'tela', 'diretor', 'lab'];
+// (o episódio do roteiro: episodio.js, logo depois das ações, que ele encena; sem ?episodio= ele não monta nada)
+const PECAS = ['tropas', 'torres', 'herois', 'acoes', 'acoes2', 'episodio', 'guardiao', 'efeitos', 'rastros', 'marca', 'ficha', 'tela', 'diretor', 'lab'];
 
 export async function instalar(arena) {
   const vivas = [], pecas = {};

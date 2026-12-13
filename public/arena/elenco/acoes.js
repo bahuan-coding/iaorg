@@ -43,6 +43,8 @@ export const LUGAR = {
   // borda: a câmera, que olha para o norte, vê o Balcão na frente e o Portão atrás, como pede o fecho)
   portao: { x: -78.4, z: 88.9 },
   balcao: { x: -78.4, z: 92.1 },
+  // (o episódio: o escritório antigo, na borda de baixo, fora das rotas; a primeira versão sobe em volta dele)
+  plataforma: { x: -40, z: 91.2, w: 10.5, d: 4.6 },
 };
 // (na beira da rota, do lado em que a fachada fica de frente para quem assiste: a mata fica atrás, não na frente)
 const OFICINA = { f: 0.19, lat: { cima: 5.4, meio: -5.4, baixo: -5.4 } };
@@ -99,6 +101,10 @@ export function texNumero(txt, estilo) {
     x.textAlign = 'center'; x.textBaseline = 'middle';
     if (estilo === 'giz') {
       x.font = '700 84px "Barlow Condensed", system-ui, sans-serif';
+      // (júri da rodada 1 do episódio: a giz também escreve palavra, "mundos", "estação"; a letra encolhe até caber)
+      const larg = x.measureText(txt).width; if (larg > w - 20) x.font = `700 ${Math.floor(84 * (w - 20) / larg)}px "Barlow Condensed", system-ui, sans-serif`;
+      // (a palavra a giz, no episódio, em traço mais cheio: de longe a nota fina sumia na tampa escura)
+      if (/[a-zà-ú]/i.test(txt)) { x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(250,248,240,0.55)'; x.strokeText(txt, w / 2, h / 2); }
       for (let k = 0; k < 5; k++) { x.fillStyle = `rgba(250,248,240,${0.22 + k * 0.12})`; x.fillText(txt, w / 2 + (k - 2) * 1.2, h / 2 + ((k * 7) % 5) - 2); }
     } else {
       x.fillStyle = estilo; x.fillRect(0, 0, w, h);
@@ -322,10 +328,14 @@ export async function instalar(arena, pecas) {
     const tampa = new THREE.Group(); tampa.position.set(0, 0.5, -0.3); const tt = new THREE.Mesh(B(0.92, 0.14, 0.62), M.madeiraEsc); tt.position.set(0, 0.07, 0.3); tampa.add(tt); b.add(tampa);
     const selo = new THREE.Mesh(Cil(0.07, 0.07, 0.03, 8), luzM('#b3322a')); selo.rotation.x = Math.PI / 2; selo.position.set(0, 0.42, 0.31); b.add(selo);
     const giz = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); giz.rotation.x = -Math.PI / 2 + 0.35; giz.position.set(0, 0.15, 0.3); giz.renderOrder = 4; giz.visible = false; tampa.add(giz);
+    // (no episódio a giz gira com o baú para se ler de onde a câmera olha: deitada rente à tampa, um nada acima, para que
+    // nenhuma ponta afunde na madeira quando gira)
+    if (arena.episodio) { giz.rotation.x = -Math.PI / 2; giz.position.set(0, 0.165, 0.3); }
     b.scale.setScalar(1.35); b.castShadow = true; g.add(b);
     const o = { obj: b, tampa, giz, selo, abre: 0, alvoAbre: 0, alfa: 1 }; baus.push(o); return o;
   }
-  function escreverGiz(bau, nota) { if (nota == null) { bau.giz.visible = false; return; } bau.giz.material.map?.dispose(); bau.giz.material.map = texNumero(virgula(nota), 'giz'); bau.giz.material.needsUpdate = true; bau.giz.visible = true; }
+  // (a nota é número; no episódio, a palavra que o roteiro escreve na tampa vem como texto)
+  function escreverGiz(bau, nota) { if (nota == null) { bau.giz.visible = false; return; } bau.giz.material.map?.dispose(); bau.giz.material.map = texNumero(typeof nota === 'string' ? nota : virgula(nota), 'giz'); bau.giz.material.needsUpdate = true; bau.giz.visible = true; }
 
   // a areia da equipe que cai (os especialistas viram pedra e se desfazem)
   const NA = 400, areiaGeo = new THREE.BufferGeometry(); areiaGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(NA * 3), 3));
@@ -426,13 +436,16 @@ export async function instalar(arena, pecas) {
     camera({ x: Ba.x + 0.5, z: Ba.z - 1.5, prioridade: 2.4, dur: 4.5, zoom: 8.5 });
   }
   // o escudo da empresa no Portão: só com a marca da pasta local (versão interna), em superfície rígida
-  let escudoFeito = false;
+  let escudoFeito = false, escudoMalha = null;
   function fazerEscudo() {
     if (escudoFeito || !pecas.marca?.ativa) return; escudoFeito = true;
     const img = new Image(); img.src = pecas.marca.url?.('sinal_branco') || '';
     img.decode().then(() => {
       const t = tela(256, 300, (x, w, h) => { x.fillStyle = pecas.marca.cores?.marca || '#8d4905'; x.beginPath(); x.moveTo(20, 20); x.lineTo(w - 20, 20); x.lineTo(w - 20, h * 0.58); x.quadraticCurveTo(w / 2, h, w / 2, h - 6); x.quadraticCurveTo(w / 2, h, 20, h * 0.58); x.closePath(); x.fill(); const hh = 120, ww = hh * img.naturalWidth / img.naturalHeight; x.drawImage(img, (w - ww) / 2, 72, ww, hh); });
-      const e = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.6 })); e.position.set(Po.x, yPo + 4.6, Po.z + 0.37); g.add(e);
+      const e = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.6 })); e.position.set(Po.x, yPo + 4.6, Po.z + 0.37); e.userData.y0 = e.position.y;
+      // (júri da rodada 1 do episódio: no episódio o escudo só aparece com o fato de 5:06, episodio.js; até lá, escondido)
+      if (arena.episodio) e.visible = false;
+      g.add(e); escudoMalha = e;
     }).catch(() => {});
   }
 
@@ -450,14 +463,27 @@ export async function instalar(arena, pecas) {
     if (naEscada) return { tipo: 'ponto', x: E.x, z: E.z0 - 0.6 };
     return { tipo: 'ponto', x: E.x, z: E.z1 + 0.5 };
   }
-  const lugarDaDirecao = () => ({ x: LUGAR.direcao.x, z: LUGAR.direcao.z, rumo: Math.atan2(0.35, 1) });
+  // (júri da rodada 1 do episódio) nas cenas do Chamado que o roteiro escreve (faixas `chamado`), a direção já está ao lado
+  // da convocadora: a ficha passa de mão na hora do lance, e não depois de uma corrida da Praça até o sino
+  const faixaChamado = () => { const D = arena.episodio?.roteiro?.deixas, tt = arena.relogio?.partida; return Array.isArray(D) && tt != null && D.some((d) => d.o === 'chamado' && d.ate != null && tt >= d.de - 1e-6 && tt < d.ate - 1e-6); };
+  const lugarDaDirecao = () => (faixaChamado()
+    ? { x: LUGAR.convocadora.x + 1.75, z: LUGAR.convocadora.z - 0.45, rumo: Math.atan2(-1.75, 0.45) }
+    : { x: LUGAR.direcao.x, z: LUGAR.direcao.z, rumo: Math.atan2(0.35, 1) });
 
   // ---------- os esquadrões ----------
   const esquadroes = [];
   const pt = (x, z) => ({ x, z });
-  function caminhoIda(dest, fr) {
+  // (o episódio, roteiro 0:37 a 2:18) as equipes de mundo e da vitrine trabalham em volta do escritório antigo, na
+  // borda de baixo (LUGAR.plataforma), até a regra nova (a fechadura do júri, hora da pasta local); depois, a oficina
+  const regraNova = (() => { const v = Date.parse(String(localArq?.portao?.fechadura_do_juri_desde || '')); return Number.isFinite(v) ? v : null; })();
+  const naPlataforma = (l) => !!arena.episodio && regraNova != null && /^outras-/.test(String(l.equipe || '')) && (arena.relogio?.agora ?? Infinity) < regraNova;
+  let nPlataforma = 0;
+  const PL = LUGAR.plataforma;
+  const lugarNaPlataforma = (i) => { const a = Math.PI * (0.15 + ((i * 0.618) % 1) * 1.7); return pt(PL.x - Math.cos(a) * (PL.w / 2 + 1.3), PL.z - 2.9 - Math.sin(a) * 1.1 + (i % 2) * 0.6); };
+  function caminhoIda(dest, fr, i = 0) {
     const C0 = pt(Ci.x, Ci.z), saiLeste = pt(-67.6, 80.2), saiOeste = pt(-79.5, 77.0);
     if (dest === 'mesa') return [C0, saiOeste, pt(Me.x + 0.2, Me.z + 1.6)];
+    if (dest === 'plataforma') return [C0, saiLeste, pt(-60.5, 84.5), pt(-52, 87.5), lugarNaPlataforma(i)];
     const r = dest === 'tribunal' ? 'meio' : fr || 'meio';
     const pts = [C0, r === 'cima' ? saiOeste : saiLeste];
     if (r === 'cima') pts.push(pt(-79.6, 66.5));
@@ -466,9 +492,10 @@ export async function instalar(arena, pecas) {
     if (dest === 'oficina') { const O = OF[r]; pts.push(pt(O.porta.x, O.porta.z)); }
     return pts;
   }
-  function caminhoVolta(dest, fr) {
+  function caminhoVolta(dest, fr, i = 0) {
     const r = fr || 'meio', pts = [];
-    if (dest === 'mesa') pts.push(pt(Me.x + 0.2, Me.z + 1.6), pt(-79.5, 76));
+    if (dest === 'plataforma') pts.push(lugarNaPlataforma(i), pt(-52, 87.5), pt(-60.5, 84.5), pt(-66.5, 78.5));
+    else if (dest === 'mesa') pts.push(pt(Me.x + 0.2, Me.z + 1.6), pt(-79.5, 76));
     else { if (dest === 'oficina') { const O = OF[r]; pts.push(pt(O.porta.x, O.porta.z)); } for (let f = OFICINA.f; f >= (r === 'meio' ? 0.085 : 0.05) - 1e-6; f -= 0.012) { const p = naRota(r, f, -1.4); pts.push(pt(p.x, p.z)); } }
     pts.push(pt(LUGAR.direcao.x + 0.9, LUGAR.direcao.z + 3.6));
     return pts;
@@ -482,8 +509,8 @@ export async function instalar(arena, pecas) {
   const VEL_E = 6.5, PASSO_FILA = 1.25;
   function novoEsquadrao(l, { estado = 'surge', ondeX, ondeZ } = {}) {
     const fr = FRENTES.includes(l.rota) ? l.rota : FRENTES.includes(l.frente) ? l.frente : 'meio';
-    const n = Math.max(1, Math.min(12, +l.papeis || 3)), dest = destinoDe(l);
-    const E = { equipe: l.equipe, frente: fr, oficio: l.oficio || 'outro', emblema: emblemaDe(l), dest, n, estado, t0: agora(), s: 0, caminho: caminhoIda(dest, fr), cor: FRENTE[fr]?.cor || '#b48cff', membros: [], bau: null, pedra: 0, alfa: estado === 'surge' ? 0 : 1 };
+    const n = Math.max(1, Math.min(12, +l.papeis || 3)), dest = naPlataforma(l) ? 'plataforma' : destinoDe(l), iP = dest === 'plataforma' ? nPlataforma++ : 0;
+    const E = { equipe: l.equipe, frente: fr, oficio: l.oficio || 'outro', emblema: emblemaDe(l), dest, iP, n, estado, t0: agora(), s: 0, caminho: caminhoIda(dest, fr, iP), cor: FRENTE[fr]?.cor || '#b48cff', membros: [], bau: null, pedra: 0, alfa: estado === 'surge' ? 0 : 1 };
     E.total = comprimento(E.caminho);
     for (let i = 0; i < n; i++) E.membros.push({ x: ondeX ?? Ci.x, z: ondeZ ?? Ci.z, rumo: 0, fase: i * 0.37 });
     esquadroes.push(E); return E;
@@ -573,8 +600,9 @@ export async function instalar(arena, pecas) {
         let E = doEsquadrao(l.equipe);
         if (!E) { E = novoEsquadrao({ ...l, papeis: l.papeis || 3 }, { estado: 'trabalha' }); E.s = E.total; const fim = E.caminho.at(-1); for (const m of E.membros) { m.x = fim.x; m.z = fim.z; } }
         if (l.resultado === 'caiu') { E.estado = 'pedra'; E.t0 = t; camera({ x: E.membros[0].x, z: E.membros[0].z + 2, prioridade: 2.6, dur: 3.5, zoom: 6.5 }); break; }
-        E.estado = 'volta'; E.t0 = t; E.caminho = caminhoVolta(E.dest, E.frente); E.total = comprimento(E.caminho); E.s = 0; E.nota = l.nota ?? null;
-        if (l.resultado !== 'parcial') { E.bau = novoBau(); escreverGiz(E.bau, null); }
+        E.estado = 'volta'; E.t0 = t; E.caminho = caminhoVolta(E.dest, E.frente, E.iP); E.total = comprimento(E.caminho); E.s = 0; E.nota = l.nota ?? null;
+        // (no episódio a equipe já volta com a nota a giz na tampa, como o roteiro escreve: "volta com 8,5 a giz")
+        if (l.resultado !== 'parcial') { E.bau = novoBau(); escreverGiz(E.bau, arena.episodio ? E.nota : null); }
         E.oficioVolta = l.oficio;
         break;
       }
@@ -614,17 +642,22 @@ export async function instalar(arena, pecas) {
   const fichaNum = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false })); fichaNum.position.z = 0.065; fichaPedra.add(fichaNum);
   const CHAMADO = { fase: 'livre', t0: 0, lote: [] };
   // onde a direção entrega a ficha: ao lado da convocadora, do lado de quem assiste
-  const PERTO_SINO = { x: LUGAR.convocadora.x + 1.7, z: LUGAR.convocadora.z + 1.3 };
+  // (no episódio, ao lado dela e não à frente: a câmera, que olha para o norte, vê as duas mãos e o sino)
+  const PERTO_SINO = arena.episodio ? { x: LUGAR.convocadora.x + 1.75, z: LUGAR.convocadora.z - 0.45 } : { x: LUGAR.convocadora.x + 1.7, z: LUGAR.convocadora.z + 1.3 };
   function andarChamado(t) {
     const D = idDirecao(), H = D != null ? pecas.herois.herois.get(D) : null;
     if (CHAMADO.fase === 'livre' && DIR.fila.length) {
       CHAMADO.lote = DIR.fila.splice(0, DIR.fila.length); CHAMADO.fase = 'leva'; CHAMADO.t0 = t;
       const n = CHAMADO.lote.length, E0 = CHAMADO.lote[0];
       fichaNum.material.map?.dispose(); fichaNum.material.map = tela(64, 64, (x) => { desenharEmblema(x, E0.emblema === 'ponto' ? 'ponto' : E0.emblema, 32, 30, 20, '#2a1e14'); x.fillStyle = '#2a1e14'; x.font = '800 22px system-ui'; x.textAlign = 'right'; x.fillText(String(n > 1 ? n : E0.n), 60, 60); }); fichaNum.material.needsUpdate = true;
-      if (H) pecas.herois.mandar(D, { x: PERTO_SINO.x, z: PERTO_SINO.z, anim: 'Interact', seg: 7.5, rumo: Math.atan2(LUGAR.convocadora.x - PERTO_SINO.x, LUGAR.convocadora.z - PERTO_SINO.z) });
+      // (júri da rodada 1 do episódio: no episódio a direção só leva a ficha nas cenas do Chamado que o roteiro escreve,
+      // faixas `chamado`; fora delas ela fica no lugar dela, e a convocadora já tem a ficha na mão: sem isto, um Chamado
+      // fora de cena a tirava da Praça, e no Apagão das 12h39 ela corria do sino para a Praça no plano dela, 3:57)
+      const naCena = !arena.episodio || faixaChamado();
+      if (H && naCena) pecas.herois.mandar(D, { x: PERTO_SINO.x, z: PERTO_SINO.z, anim: 'Interact', seg: 7.5, rumo: Math.atan2(LUGAR.convocadora.x - PERTO_SINO.x, LUGAR.convocadora.z - PERTO_SINO.z) });
       explicar('convocacao', LINHA.convocacao());
       camera({ x: Ci.x + 1, z: Ci.z + 3, prioridade: 3, dur: 7, zoom: 6.5 });
-      if (!H) CHAMADO.fase = 'sino';
+      if (!H || !naCena) { CHAMADO.fase = 'sino'; CHAMADO.semDirecao = true; } else CHAMADO.semDirecao = false;
     }
     if (CHAMADO.fase === 'leva') {
       const chegou = H && H.chegou && Math.hypot(H.x - PERTO_SINO.x, H.z - PERTO_SINO.z) < 0.8;
@@ -634,11 +667,14 @@ export async function instalar(arena, pecas) {
     if (CHAMADO.fase === 'sino') {
       // a ficha passa à mão da convocadora; o sino, uma badalada por equipe (no Chamado em massa, sem parar)
       const C = npc('convocadora');
-      if (fichaPedra.visible) { const p = C ? C.corpo.root.position : null; if (p) { fichaPedra.position.lerp(new THREE.Vector3(p.x + 0.2, p.y + 1.9, p.z + 0.5), 0.2); } }
-      const k = Math.floor((t - CHAMADO.t0 - 0.6) / 0.9);
+      // (no episódio, a ficha vai à mão dela, e não à frente do rosto)
+      if (fichaPedra.visible) { const p = C ? C.corpo.root.position : null; if (p) { fichaPedra.position.lerp(new THREE.Vector3(p.x + 0.35, p.y + (arena.episodio ? 1.3 : 1.9), p.z + 0.55), 0.2); } }
+      // (no episódio, o Chamado em massa não espera 0,9 s por badalada: "o sino não para"; num lote grande, mais depressa)
+      const passoSino = arena.episodio ? Math.max(0.22, Math.min(0.9, 2.4 / Math.max(1, CHAMADO.lote.length))) : 0.9;
+      const k = Math.floor((t - CHAMADO.t0 - 0.6) / passoSino);
       CHAMADO.lote.forEach((E, i) => { if (E.estado === 'surge' && i <= k && E.espera === 0) { E.espera = 1; E.t0 = t; badalar(); const nome = nomeDaEquipe(E.equipe); placa(nome && E.n === 1 && !/^(júri|auditor)/.test(nome) ? nome : `${nome || 'equipe'} · ${num(E.n)} especialista${E.n > 1 ? 's' : ''}`, Ci.x, 3.1 + (i % 2) * 0.7, Ci.z, { cor: E.cor }); } });
       if (C) mostrarNpc(C);
-      if (k >= CHAMADO.lote.length) { fichaPedra.visible = false; CHAMADO.fase = 'livre'; if (D != null) pecas.herois.mandar(D, { ...lugarDaDirecao(), anim: 'Idle_A', seg: 0.1 }); }
+      if (k >= CHAMADO.lote.length) { fichaPedra.visible = false; CHAMADO.fase = 'livre'; if (D != null && !CHAMADO.semDirecao) pecas.herois.mandar(D, { ...lugarDaDirecao(), anim: 'Idle_A', seg: 0.1 }); }
     }
   }
   function badalar() { SINO.badaladas.push(agora()); anelCirculo.material.opacity = 0.9; const C = npc('convocadora'); if (C) C.corpo.play('Interact', { fade: 0.1, once: true }); }
@@ -678,15 +714,28 @@ export async function instalar(arena, pecas) {
     if (episodio && (l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido') && l.motivo !== 'incidente' && !l.espera) auditoria(l, l.tipo === 'guardiao_surge');
   }));
   // 1.0 o Balcão abre o episódio: logo depois da cartela da empresa (marca.js, 4,5 s), 4 s com tempo próprio
-  if (episodio && !lab && (arena.relogio?.partida ?? 0) < 2) depoisDe(4.8, encenarBalcao);
+  if (episodio && !lab && !arena.episodio && (arena.relogio?.partida ?? 0) < 2) depoisDe(4.8, encenarBalcao);
   // o retrato no pulo (?t=): o plano aberto e as equipes em campo, sem cena
   function sincronizar(ret) {
+    // (júri da rodada 1 do episódio) o corte que cai dentro de uma auditoria aberta já mostra o auditor no assento, com a
+    // lente: sem isto, quem abria a página num corte (o começo de um trecho do vídeo) via o assento vazio (1:23, 2:54)
+    if (episodio && !lab) {
+      const ag = arena.relogio?.agora, abertos = {};
+      if (ag != null) for (const x of arena.lances?.() || []) { if (x.em > ag) break; if (x.motivo === 'incidente' || x.espera) continue; if (x.tipo === 'guardiao_surge') abertos[x.cova] = x; else if (x.tipo === 'guardiao_vencido') delete abertos[x.cova]; }
+      AUD.ativo = Object.values(abertos).some((x) => !/^juri/.test(String(arena.gravacao?.()?.envelopes?.find((e) => e.seq === x.causa)?.ev?.id || '')));
+      // (e o rolo que espera resposta no Mirante: a última entrega sem reação depois dela; sem isto, o trecho do vídeo que
+      // começa num corte perdia o rolo parado ao lado do dono, 4:49)
+      if (ag != null) {
+        let entrega = null; for (const x of arena.lances?.() || []) { if (x.em > ag) break; if (x.tipo === 'acao' && x.acao === 'entrega') entrega = x; else if (x.tipo === 'acao' && x.acao === 'reacao') entrega = null; }
+        if (entrega && !rolo.visible) { rolo.visible = true; ROLO.estado = 'espera'; ROLO.de = null; ROLO.t0 = agora() - 1; }
+      }
+    }
     const A = ret?.acoes; if (!A) return;
     if (A.plano) { QUADRO.passos = Math.min(NQ, A.plano.passos || 0); QUADRO.aceso = A.plano.aceso || 0; QUADRO.fechado = false; }
     for (const F of A.frentes || []) for (const e of F.equipes || []) if (!doEsquadrao(e.equipe)) { const E = novoEsquadrao({ ...e, frente: F.frente, rota: F.frente }, { estado: 'trabalha' }); E.s = E.total; const fim = E.caminho.at(-1); for (const m of E.membros) { m.x = fim.x; m.z = fim.z; } E.alfa = 1; }
   }
   if (!lab) sincronizar(arena.retrato());
-  desliga.push(arena.aoReinicio((ret) => { for (const E of esquadroes) E.estado = 'some'; QUADRO.passos = 0; rolo.visible = false; ROLO.estado = 'nenhum'; explicadas.clear(); sincronizar(ret); if (episodio && !lab) depoisDe(4.8, encenarBalcao); }));
+  desliga.push(arena.aoReinicio((ret) => { for (const E of esquadroes) E.estado = 'some'; QUADRO.passos = 0; rolo.visible = false; ROLO.estado = 'nenhum'; explicadas.clear(); sincronizar(ret); if (episodio && !lab && !arena.episodio) depoisDe(4.8, encenarBalcao); }));
   // a Voz Forte avisa 3 s antes (o dono se levanta: ROTEIRO.md, regra 8): o elenco olha os lances que vêm
   let proximoForte = null;
   function procurarForte() {
@@ -767,8 +816,13 @@ export async function instalar(arena, pecas) {
       if (E.congelado && (E.estado === 'marcha' || E.estado === 'volta' || E.estado === 'surge')) { E.t0 += dt; }
       else if (E.estado === 'marcha') { E.s += VEL_E * dt; if (E.s - (E.n - 1) * PASSO_FILA >= E.total) { E.estado = E.dest === 'tribunal' ? 'some' : 'trabalha'; E.t0 = t; if (E.dest === 'oficina') explicar('obra', LINHA.obra()); } }
       if (E.estado === 'volta' && !E.congelado) { E.s += VEL_E * dt; if (E.s - (E.n - 1) * PASSO_FILA >= E.total) { E.estado = 'entrega'; E.t0 = t; if (E.bau) { escreverGiz(E.bau, E.nota); if (E.nota != null) { explicar('equipe_volta', LINHA.equipe_volta()); camera({ x: LUGAR.direcao.x, z: LUGAR.direcao.z + 3, prioridade: 2.9, dur: 4, zoom: 8 }); } } } }
-      if (E.estado === 'entrega' && k0 > 2.2) { E.estado = 'some'; E.t0 = t; }
-      if (E.estado === 'pedra') { E.pedra = Math.min(1, k0 / 0.8); if (k0 > 1.1 && !E.desfeito) { E.desfeito = true; for (const m of E.membros) desfazer(m.x, alturaEm(m.x, m.z), m.z); } if (k0 > 1.1) E.alfa = Math.max(0, 1 - (k0 - 1.1) * 3); if (k0 > 1.5) { esquadroes.splice(iE, 1); continue; } }
+      // (júri da rodada 1 do episódio: o tempo da entrega conta da hora da entrega; com o k0 de antes da troca, a equipe
+      // passava de "volta" a "some" no mesmo quadro, o baú nunca pousava aos pés da direção e ficava, com a giz, no fim do
+      // caminho, um sobre o outro: as palavras de 1:05 se misturavam)
+      if (E.estado === 'entrega' && (arena.episodio ? t - E.t0 : k0) > 2.2) { E.estado = 'some'; E.t0 = t; }
+      // (no episódio, júri da rodada 1: quem cai fica estátua por uns segundos, à vista, antes de virar areia)
+      // (e a pedra vem devagar, 0,6 s depois da queda: o corte de câmera do Apagão chega a tempo de ver a cor sair)
+      if (E.estado === 'pedra') { const ep = !!arena.episodio, desfaz = ep ? 3.6 : 1.1; E.pedra = ep ? Math.min(1, Math.max(0, (k0 - 0.6) / 1.6)) : Math.min(1, k0 / 0.8); if (k0 > desfaz && !E.desfeito) { E.desfeito = true; for (const m of E.membros) desfazer(m.x, alturaEm(m.x, m.z), m.z); } if (k0 > desfaz) E.alfa = Math.max(0, 1 - (k0 - desfaz) * 3); if (k0 > desfaz + 0.4) { esquadroes.splice(iE, 1); continue; } }
       if (E.estado === 'some') { E.alfa -= dt * 1.4; if (E.alfa <= 0) { esquadroes.splice(iE, 1); continue; } }
       if (E.estado === 'trabalha' && E.dest === 'oficina') { const O = OF[E.frente]; if (O) O.oficios.set(E.oficio, (O.oficios.get(E.oficio) || 0) + 1); }
       // onde cada um está: em fila no caminho; trabalhando, em meia-lua na porta da oficina (até oito à vista)
@@ -793,7 +847,13 @@ export async function instalar(arena, pecas) {
         // o baú: o primeiro da fila carrega; na entrega, fica aos pés da direção
         if (i === 0 && E.bau) {
           if (anda) { E.bau.obj.position.set(m.x + Math.sin(m.rumo) * 0.75, y + 0.85 + bob, m.z + Math.cos(m.rumo) * 0.75); E.bau.obj.rotation.y = m.rumo; }
-          else if (E.estado === 'entrega' && !E.bauPousado) { E.bauPousado = true; const k = baus.filter((b) => b.pousado).length; E.bau.pousado = agora(); { const bx = LUGAR.direcao.x + 0.5 + (k % 3) * 1.3, bz = LUGAR.direcao.z + 1.9 + Math.floor(k / 3) * 0.2; E.bau.obj.position.set(bx, chao(bx, bz), bz); } E.bau.obj.rotation.y = 0.15; }
+          else if (E.estado === 'entrega' && !E.bauPousado) {
+            E.bauPousado = true; let k = baus.filter((b) => b.pousado).length; E.bau.pousado = agora();
+            // (júri da rodada 1 do episódio: no episódio cada baú pousa numa vaga livre, um baú inteiro atrás do outro: com
+            // 0,2 entre as fileiras, o quarto baú caía sobre o primeiro e as duas palavras de giz se misturavam, 1:05)
+            if (arena.episodio) { const ocupadas = new Set(baus.filter((b) => b.pousado && b !== E.bau && b.vaga != null).map((b) => b.vaga)); k = 0; while (ocupadas.has(k) && k < 11) k++; E.bau.vaga = k; }
+            { const bx = LUGAR.direcao.x + 0.5 + (k % 3) * 1.3, bz = LUGAR.direcao.z + 1.9 + Math.floor(k / 3) * (arena.episodio ? 1.15 : 0.2); E.bau.obj.position.set(bx, chao(bx, bz), bz); } E.bau.obj.rotation.y = 0.15;
+          }
         }
         ne++;
       });
@@ -801,7 +861,7 @@ export async function instalar(arena, pecas) {
     mantoE.count = ne; luzE.count = ne; mantoE.instanceMatrix.needsUpdate = luzE.instanceMatrix.needsUpdate = true; if (mantoE.instanceColor) mantoE.instanceColor.needsUpdate = true; if (luzE.instanceColor) luzE.instanceColor.needsUpdate = true;
     embs.forEach((m, i) => { m.count = ce[i]; m.instanceMatrix.needsUpdate = true; });
     // os baús pousados esfriam e somem depois de um tempo (fica o mais recente de cada frente)
-    for (let i = baus.length - 1; i >= 0; i--) { const b = baus[i]; if (b.pousado && t - b.pousado > 30) { b.alfa -= dt; b.obj.scale.setScalar(Math.max(0.01, b.alfa)); if (b.alfa <= 0) { g.remove(b.obj); baus.splice(i, 1); } } b.abre += (b.alvoAbre - b.abre) * Math.min(1, dt * 4); b.tampa.rotation.x = -b.abre * 1.6; }
+    for (let i = baus.length - 1; i >= 0; i--) { const b = baus[i]; if (b.pousado && t - b.pousado > 30) { b.alfa -= dt; b.obj.scale.setScalar(Math.max(0.01, b.alfa)); if (b.alfa <= 0) { g.remove(b.obj); baus.splice(i, 1); } } b.abre += (b.alvoAbre - b.abre) * Math.min(1, dt * 4); b.tampa.rotation.x = -b.abre * 1.6; if (arena.episodio && b.giz.visible) b.giz.rotation.z = -(b.obj.rotation.y || 0); } // (no episódio, a giz se lê de onde a câmera olha, para o norte, qualquer que seja o rumo do baú)
     // --- a Obra: a oficina acende com o trabalho; a estação do ofício trabalha ---
     for (const fr of FRENTES) {
       const O = OF[fr], ativa = O.oficios.size > 0;
@@ -862,6 +922,8 @@ export async function instalar(arena, pecas) {
 
   return {
     episodio, LUGAR, OF, encenar, encenarBalcao, alturaPalco, caminhoDoLider, lugarDaDirecao, auditoria, npcs, npc, util,
+    /** O escudo da empresa no Portão (a malha, quando a marca da pasta local existe): o episódio o mostra no fato de 5:06. */
+    escudo: () => escudoMalha, escreverGiz, baus, texNumero,
     /** Laboratório: o que cada cena precisa para ser vista sozinha. */
     lab: { explicar, LINHA, explicadas, esquadroes, novoEsquadrao, DIR, QUADRO, JURI, AUD, baus, ROLO, CHAMADO, mostrarNpc, novoBau, escreverGiz, placa, LINHAS },
     descartar() { for (const d of desliga) d(); cena.remove(g); for (const el of [camada, camadaNpc, linhaEl, marcaEl, rostoEl, veu]) el.remove(); arena.acoesNaTela = false; },

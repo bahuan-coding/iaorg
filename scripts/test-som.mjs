@@ -212,15 +212,16 @@ const hash = (L, R) => createHash('sha256').update(Buffer.from(L.buffer)).update
     n.esconder(false);
     ok('aba de volta: o áudio volta', n.criados[0].state === 'running');
     c.alternar();
-    ok('o mudo fica guardado neste aparelho', n.loja['arena.som'] === 'mudo' && c.mudo);
+    // (a escolha do som fica só na memória da página: a montagem pública recusa o armazenamento do navegador)
+    ok('o mudo vale na página e nada vai ao armazenamento do navegador', c.mudo && n.loja['arena.som'] === null);
     c.descartar();
     ok('descartar solta os ouvintes e fecha o áudio', (n.ouvintes.pointerdown || []).length === 0 && n.criados[0].state === 'closed');
     limpar();
     n = montarNavegador({ guardado: 'mudo' });
     const c2 = instalar(n.arena); n.tocar(); await new Promise((r) => setTimeout(r, 10));
-    ok('com o mudo guardado, o toque não liga o som', n.criados.length === 0 && c2.estado === 'mudo');
+    ok('com o mudo escolhido antes, na mesma página, o toque não liga o som', n.criados.length === 0 && c2.estado === 'mudo');
     c2.ligar(); await new Promise((r) => setTimeout(r, 10));
-    ok('o botão (ligar) liga mesmo com o mudo guardado, e guarda a escolha', n.criados.length === 1 && n.loja['arena.som'] === 'ligado');
+    ok('o botão (ligar) liga mesmo com o mudo escolhido, sem escrever no navegador', n.criados.length === 1 && n.loja['arena.som'] === 'mudo');
     c2.descartar(); limpar();
     n = montarNavegador({ busca: '?foto=1' });
     const c3 = instalar(n.arena); n.tocar();

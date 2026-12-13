@@ -15,6 +15,7 @@ import { naRota, TROPA, COR_ADV, semente, ROTA_IDX } from './comum.js';
 import { CORPOS, assarCorpo } from './corpos.js';
 
 const VEL_VIS = 0.02;        // fração da rota por segundo de tela (≈ 4 a 6 por segundo: um passo de marcha)
+const VEL_VIS_EP = 0.1;      // no episódio (o tempo comprimido): a onda corre até onde a partida a pôs
 const PERTO = 80, PERTO_MAX = 30, MAXI = 220;
 const ESC_TROPA = 1.95;      // altura da tropa (o herói tem ~2,6)
 const FRENTE = 0.0135;       // no choque, quanto cada frente anda além do ponto em que a partida a segura (a folga é 0,03)
@@ -141,7 +142,8 @@ export async function instalar(arena) {
   const tipos = Object.keys(CORPOS);
   const assados = await Promise.all(tipos.flatMap((tp) => [assarCorpo(tp, 'anda', Q_ANDA), assarCorpo(tp, 'luta', Q_LUTA), assarCorpo(tp, 'espera', 1)]));
   const esq = await Promise.all([
-    ...esqArquivos.flatMap((f) => [assar(f, { clipe: 'Walking_A', n: Q_ANDA }), assar(f, { clipe: 'Chop', n: Q_LUTA }), assar(f, { clipe: 'Death_A', n: Q_MORRE, inicio: 0.05, fim: 0.8 })]),
+    // (júri da rodada 1 do episódio: a tropa de guarda fica de pé, parada, e não batendo no ar: a pose de espera)
+    ...esqArquivos.flatMap((f) => [assar(f, { clipe: 'Walking_A', n: Q_ANDA }), assar(f, { clipe: 'Chop', n: Q_LUTA }), assar(f, { clipe: 'Death_A', n: Q_MORRE, inicio: 0.05, fim: 0.8 }), assar(f, { clipe: 'Idle_B', n: 4 })]),
   ]);
   const malhas = [];
   const quadros = (a, escala, tint) => a.quadros.map((geo) => {
@@ -155,7 +157,7 @@ export async function instalar(arena) {
   tipos.forEach((tp, k) => { const e = ESC_TROPA * CORPOS[tp].escala; corpo[tp] = { anda: quadros(assados[k * 3], e), luta: quadros(assados[k * 3 + 1], e), espera: quadros(assados[k * 3 + 2], e) }; });
   void ocultar;
   // (rodada 1: o esqueleto tingido de lilás virava um borrão roxo; agora fica osso, e o lado vem do disco roxo no chão)
-  esqArquivos.forEach((f, k) => { corpo[f] = { anda: quadros(esq[k * 3], ESC_TROPA * 1.05), luta: quadros(esq[k * 3 + 1], ESC_TROPA * 1.05), morre: quadros(esq[k * 3 + 2], ESC_TROPA * 1.05) }; });
+  esqArquivos.forEach((f, k) => { corpo[f] = { anda: quadros(esq[k * 4], ESC_TROPA * 1.05), luta: quadros(esq[k * 4 + 1], ESC_TROPA * 1.05), morre: quadros(esq[k * 4 + 2], ESC_TROPA * 1.05), espera: quadros(esq[k * 4 + 3], ESC_TROPA * 1.05) }; });
   const matLonge = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, flatShading: true });
   const longe = new THREE.InstancedMesh(boneco(), matLonge, MAXI * 2);
   longe.count = 0; longe.frustumCulled = false; longe.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 6).fill(1), 3); g.add(longe);
@@ -180,6 +182,13 @@ export async function instalar(arena) {
     const contorno = new THREE.InstancedMesh(formaEstandarte(d.estandarte), new THREE.MeshBasicMaterial({ color: '#1a120c', side: THREE.DoubleSide }), 32);
     for (const x of [m, contorno]) { x.count = 0; x.frustumCulled = false; g.add(x); }
     bandeiras[tipo] = { m, contorno, n: 0 };
+  }
+  // (júri da rodada 1 do episódio: a tropa de guarda leva um estandarte alto, roxo, que nenhuma pedra do vau tem)
+  {
+    const m = new THREE.InstancedMesh(formaEstandarte('losango'), new THREE.MeshBasicMaterial({ color: COR_ADV, side: THREE.DoubleSide, toneMapped: false }), 32);
+    const contorno = new THREE.InstancedMesh(formaEstandarte('losango'), new THREE.MeshBasicMaterial({ color: '#1a120c', side: THREE.DoubleSide }), 32);
+    for (const x of [m, contorno]) { x.count = 0; x.frustumCulled = false; g.add(x); }
+    bandeiras.adv = { m, contorno, n: 0 };
   }
   // faíscas do golpe e lascas de osso de quem cai
   const faiscas = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#fff0b0', toneMapped: false }), 160);
@@ -242,9 +251,18 @@ export async function instalar(arena) {
   }
   function criaAdv(a, r, imediato) {
     const n = Math.min(8, a.forca || 3);
-    const b = { id: a.id, rota: r, motivo: a.motivo, n, f: imediato ? a.pos : 0.95, fAlvo: a.pos, estado: a.estado, unidades: Array.from({ length: n }, (_, i) => novaUnidade(i, n, 'eles')), morte: null, alfa: imediato ? 1 : 0, arquivo: ESQ_POR_MOTIVO[a.motivo] || ESQ_POR_MOTIVO.teste };
+    // (júri da rodada 1 do episódio: a tropa da reprovação nasce de pé na travessia, subindo do chão, e não depois de 20 s
+    // de marcha desde o quartel deles: a reprovação e a tropa ficam na mesma cena)
+    const b = { id: a.id, rota: r, motivo: a.motivo, n, f: ep ? fGuarda(r) : imediato ? a.pos : 0.95, fAlvo: ep ? fGuarda(r) : a.pos, estado: a.estado, unidades: Array.from({ length: n }, (_, i) => novaUnidade(i, n, 'eles')), morte: null, alfa: imediato ? 1 : 0, surge: ep && !imediato ? 0 : 1, arquivo: ESQ_POR_MOTIVO[a.motivo] || ESQ_POR_MOTIVO.teste };
     advs.set(a.id, b); return b;
   }
+  // (o episódio do roteiro, regra 26: ninguém luta) a onda que a partida põe em choque para diante da tropa, e a tropa
+  // fica de guarda; a tropa das auditorias que fecham na mesma cena não aparece; sem cerco às torres deles
+  const ep = !!arena.episodio, semTropa = new Set((arena.episodio?.roteiro?.semTropa || []).map(Number));
+  // (júri da rodada 1 do episódio: a guarda da reprovação fica de pé na travessia, do lado deles, logo depois da água, e
+  // não onde o motor da partida a deixa, perto das torres deles; a nossa onda para do nosso lado, diante dela)
+  const fGuarda = (r) => 0.5 + 7.5 / compDe(r), fParada = (r) => 0.5 - 6.5 / compDe(r);
+  const temGuarda = (r) => { for (const b of advs.values()) if (b.rota === r && !b.morte) return true; return false; };
   function sincronizar(ret, imediato) {
     if (!ret) return;
     ultimoRetrato = ret;
@@ -253,7 +271,8 @@ export async function instalar(arena) {
       for (const o of R.ondas) {
         vistos.add(o.id);
         const w = ondas.get(o.id) || criaOnda(o, r, imediato);
-        w.fAlvo = o.pos + (o.estado === 'choque' ? FRENTE : 0); w.estado = o.estado; w.cruzou = o.cruzou;
+        const estO = ep && o.estado === 'choque' ? 'espera' : o.estado;
+        w.fAlvo = o.pos + (estO === 'choque' ? FRENTE : ep && o.estado === 'choque' ? -0.014 : 0); w.estado = estO; w.cruzou = o.cruzou;
         if (w.n < Math.min(12, o.n)) { for (let i = w.n; i < Math.min(12, o.n); i++) w.unidades.push(novaUnidade(i, o.n, 'nos')); w.n = w.unidades.length; }
       }
       for (const w of ondas.values()) if (w.rota === r && !vistos.has(w.id) && !w.saindo) {
@@ -262,13 +281,15 @@ export async function instalar(arena) {
       }
       const vistasA = new Set();
       for (const a of R.adversarias) {
+        if (ep && semTropa.has(Number(a.id))) continue;
         vistasA.add(a.id);
         const b = advs.get(a.id) || criaAdv(a, r, imediato);
-        b.fAlvo = a.pos - (a.estado === 'choque' ? FRENTE : 0); b.estado = a.estado;
+        const estA = ep && a.estado === 'choque' ? 'pressiona' : a.estado;
+        b.fAlvo = ep ? fGuarda(r) : a.pos - (estA === 'choque' ? FRENTE : 0); b.estado = estA;
         const n = Math.min(8, a.forca || 3); if (b.n < n) { for (let i = b.n; i < n; i++) b.unidades.push(novaUnidade(i, n, 'eles')); b.n = n; }
       }
       for (const b of advs.values()) if (b.rota === r && !vistasA.has(b.id) && !b.morte) b.morte = { t: 0, por: 'heroi' };
-      const c = cercos[r]; c.alvo = Math.min(14, R.cerco.tropas || 0); c.fase = R.cerco.fase; if (imediato) c.imediato = true;
+      const c = cercos[r]; c.alvo = ep ? 0 : Math.min(14, R.cerco.tropas || 0); c.fase = R.cerco.fase; if (imediato) c.imediato = true;
     });
     if (imediato) for (const w of ondas.values()) w.f = w.fAlvo;
   }
@@ -298,9 +319,9 @@ export async function instalar(arena) {
   // ---------- o quadro ----------
   let nQ = 0;
   const desenha = { lista: [] };
-  function poe(lado, arquivo, pose, fase, x, y, z, rumo, k, corU, dist, inclina = 0) {
+  function poe(lado, arquivo, pose, fase, x, y, z, rumo, k, corU, dist, inclina = 0, esc = 1) {
     // nossas tropas: `arquivo` é o tipo da onda (feat, fix…): o corpo e o passo dele
-    desenha.lista.push({ lado, arquivo, pose, fase, x, y, z, rumo, k, cor: corU, dist, inclina });
+    desenha.lista.push({ lado, arquivo, pose, fase, x, y, z, rumo, k, cor: corU, dist, inclina, esc });
   }
   function atualizar(dt, t) {
     const ret = arena.retrato();
@@ -355,19 +376,25 @@ export async function instalar(arena) {
     for (const w of ondas.values()) if (!(w.estado === 'choque' && !w.saindo)) { w.latOff = (w.latOff || 0) * Math.max(0, 1 - dt * 1.5); w.latK = 1; }
 
     // nossas ondas
+    // (episódio: com a guarda na travessia, as ondas que iam além param do nosso lado, uma atrás da outra)
+    const paradaEp = new Map();
+    // (todas as da rota, as que esperavam longe da água também: o trabalho novo se junta diante da guarda, 3:12)
+    if (ep) for (let r = 0; r < 3; r++) { if (!temGuarda(r)) continue; [...ondas.values()].filter((w) => w.rota === r && !w.saindo && w.f < 0.5).sort((a, b) => String(a.id).localeCompare(String(b.id), 'pt', { numeric: true })).forEach((w, k) => paradaEp.set(w, fParada(r) - k * 4.2 / compDe(r))); }
     for (const w of [...ondas.values()]) {
       const comp = compDe(w.rota);
-      let alvo = w.fAlvo, ac = null;
+      let alvo = paradaEp.has(w) ? paradaEp.get(w) : w.fAlvo, ac = null;
       // no choque as duas frentes se encontram de verdade (a partida as segura a 0,03 uma da outra): cada uma anda até a outra
       if (w.estado === 'choque' && !w.saindo && centro[w.rota] != null) alvo = centro[w.rota] - 1.1 / comp;
       else if (w.estado === 'choque' && !w.saindo && frenteDeles[w.rota] < 2) alvo = frenteDeles[w.rota] - 1.6 / comp;
       if (w.saindo === 'cerco') { ac = alvoCerco(w.rota); }
       if (w.saindo === 'recua') alvo = 0.04;
-      if (!ac) { const d = alvo - w.f; w.f += Math.sign(d) * Math.min(Math.abs(d), VEL_VIS * (w.saindo === 'recua' ? 1.4 : 1) * dt); }
+      // (júri da rodada 1 do episódio: o episódio comprime horas em segundos; a onda alcança a partida mais depressa e chega
+      // à travessia dentro do plano que a mostra, 3:12)
+      if (!ac) { const d = alvo - w.f; w.f += Math.sign(d) * Math.min(Math.abs(d), (ep ? VEL_VIS_EP : VEL_VIS) * (w.saindo === 'recua' ? 1.4 : 1) * dt); }
       w.alfa = Math.min(1, w.alfa + dt * 2);
       if (w.saindo === 'recua') { w.fade = (w.fade || 0) + dt / 3; if (w.fade >= 1) { ondas.delete(w.id); continue; } }
       const lutando = w.estado === 'choque' && !w.saindo && Math.abs(w.f - alvo) < 0.004;
-      const parado = !w.saindo && Math.abs(w.f - w.fAlvo) < 0.002;
+      const parado = !w.saindo && Math.abs(w.f - (paradaEp.has(w) ? alvo : w.fAlvo)) < 0.002;
       let chegaram = 0;
       w.unidades.forEach((u, i) => {
         let p;
@@ -477,7 +504,11 @@ export async function instalar(arena) {
       const comp = compDe(b.rota);
       if (!b.morte) { const fa = b.estado === 'choque' && centro[b.rota] != null ? centro[b.rota] + 1.1 / comp : b.estado === 'choque' && frenteNossa[b.rota] > -1 ? frenteNossa[b.rota] + 1.6 / comp : b.fAlvo; const d = fa - b.f; b.f += Math.sign(d) * Math.min(Math.abs(d), VEL_VIS * dt); }
       b.alfa = Math.min(1, b.alfa + dt * 2);
-      if (b.morte) {
+      if (ep) b.surge = Math.min(1, (b.surge ?? 1) + dt / 1.1);
+      // (episódio: quando a regra destrava, a tropa se desfaz em areia, sem golpe nem tiro: ninguém luta no episódio)
+      if (b.morte && ep && b.morte.t === 0) b.morte.desfaz = true;
+      if (b.morte && b.morte.desfaz) b.morte.t += dt;
+      else if (b.morte) {
         if (b.morte.t === 0) {
           // quem abateu: a torre (CI verde) manda os tiros (torres.js lê `api.abatidas`); o herói, o golpe (herois.js)
           const ab = api.ultimoAbate[b.rota];
@@ -486,8 +517,11 @@ export async function instalar(arena) {
         }
         b.morte.t += dt;
       }
-      const lutando = b.estado === 'choque' && !b.morte && frenteNossa[b.rota] > -1 && Math.abs(b.f - frenteNossa[b.rota]) < 0.03;
-      const pressiona = b.estado === 'pressiona' && !b.morte && Math.abs(b.f - b.fAlvo) < 0.004;
+      const lutando = !ep && b.estado === 'choque' && !b.morte && frenteNossa[b.rota] > -1 && Math.abs(b.f - frenteNossa[b.rota]) < 0.03;
+      const pressiona = !ep && b.estado === 'pressiona' && !b.morte && Math.abs(b.f - b.fAlvo) < 0.004;
+      const deGuarda = ep && !b.morte && Math.abs(b.f - b.fAlvo) < 0.004;
+      const sobe = ep ? 1 - Math.pow(1 - Math.min(1, b.surge ?? 1), 3) : 1;
+      if (ep && (b.surge ?? 1) < 1 && !b.poeira) { b.poeira = true; for (const u of b.unidades) { const q0 = naRota(b.rota, b.f + u.atras / comp, -u.lat); soltar(q0.x, alturaEm(q0.x, q0.z) + 0.3, q0.z, 4, '#9a7ab8', 2.2, 0.16, 0.9); } }
       let mortos = 0;
       // rodada 3: no abate a fila da frente cai primeiro, para trás, e a fila de trás dá um passo e ocupa o lugar
       // antes de cair também (0,6 s entre uma fila e a outra, 0,12 s dentro da fila)
@@ -495,6 +529,15 @@ export async function instalar(arena) {
       let primeiraViva = 9;
       if (b.morte) for (const u of b.unidades) if (b.morte.t < inicioQueda(u)) primeiraViva = Math.min(primeiraViva, u.fila);
       b.unidades.forEach((u, i) => {
+        if (b.morte?.desfaz) {
+          // a areia: cada uma afunda e some, a da frente primeiro; uns grãos sobem no começo
+          const kd = Math.min(1, Math.max(0, (b.morte.t - 0.08 * i) / 1.4));
+          if (kd >= 1) { mortos++; return; }
+          const y = alturaEm(u.x, u.z);
+          if (kd > 0 && !u.caiu) { u.caiu = true; soltar(u.x, y + 1.0, u.z, 6, '#c9b48e', 2.4, 0.15, 1.1); }
+          poe('eles', b.arquivo, 'espera', 0, u.x, y - kd * kd * 1.8, u.z, u.rumo, b.alfa * (1 - kd), cor.set('#e0b0ff').clone(), cp.distanceTo(v.set(u.x, y + 1, u.z)), 0, 1.25);
+          return;
+        }
         const km = b.morte ? Math.min(1, Math.max(0, (b.morte.t - inicioQueda(u)) / 1.3)) : 0;
         if (km >= 1) { mortos++; return; }
         u.tranco = Math.max(0, u.tranco - dt * 2.6);
@@ -503,7 +546,7 @@ export async function instalar(arena) {
         if (!b.morte || km === 0) { u.x = q.x; u.z = q.z; u.rumo = Math.atan2(-q.dx, -q.dz); }
         const y = alturaEm(u.x, u.z);
         if (km > 0 && !u.caiu) { u.caiu = true; soltar(u.x, y + 1.0, u.z, 7, '#f2ead8', 4.5, 0.15, 0.8); soltar(u.x, y + 1.2, u.z, 4, '#c58bff', 3, 0.12, 0.5); brilho(u.x, y + 1.1, u.z, 2.6, '#d9a8ff', 0.5); }
-        const pose = km > 0 ? 'morre' : (lutando && i < 6) || pressiona ? 'luta' : 'anda';
+        const pose = km > 0 ? 'morre' : deGuarda ? 'espera' : (lutando && i < 6) || pressiona ? 'luta' : 'anda';
         let px = u.x, pz = u.z, inclina = 0;
         const ph = (t * 1.3 + u.fase) % 1;
         if (pose === 'luta' && lutando && u.fila === 0) {
@@ -520,8 +563,11 @@ export async function instalar(arena) {
         // a queda: o golpe joga para trás (escorrega 0,7), deita e só no fim afunda e some
         let afunda = 0, k = b.alfa;
         if (km > 0) { const atras = 0.7 * Math.min(1, km / 0.35); px -= Math.sin(u.rumo) * atras; pz -= Math.cos(u.rumo) * atras; afunda = Math.max(0, (km - 0.72) / 0.28) ** 2 * 0.7; k *= 1 - Math.max(0, (km - 0.72) / 0.28); }
-        poe('eles', b.arquivo, pose, km > 0 ? Math.min(0.999, km / 0.6) : ph, px, y - afunda, pz, u.rumo, k, cor.set(COR_ADV).clone(), cp.distanceTo(v.set(px, y + 1, pz)), inclina);
+        if (ep) { afunda += (1 - sobe) * 2.4; k *= Math.min(1, sobe * 1.6); }
+        poe('eles', b.arquivo, pose, km > 0 ? Math.min(0.999, km / 0.6) : ph, px, y - afunda, pz, u.rumo, k, cor.set(ep ? '#e0b0ff' : COR_ADV).clone(), cp.distanceTo(v.set(px, y + 1, pz)), inclina, ep ? 1.25 : 1);
       });
+      // (episódio: o estandarte da guarda, na fila do meio, de pé enquanto a tropa está)
+      if (ep && !b.morte && sobe > 0.3) { const u0 = b.unidades[Math.min(1, b.unidades.length - 1)]; if (u0) api._estandartes.push({ tipo: 'adv', x: u0.x, z: u0.z, rumo: u0.rumo, n: b.n, adv: true, alto: 1.35 }); }
       if (b.morte && mortos >= b.unidades.length) advs.delete(b.id);
     }
 
@@ -543,10 +589,11 @@ export async function instalar(arena) {
         const lista = C[d.pose] || C.anda;
         const q = lista[Math.floor(d.fase * lista.length) % lista.length];
         if (q.n >= MAXI) continue;
-        o3.position.set(d.x, d.y, d.z); o3.rotation.set(d.inclina || 0, d.rumo, 0, 'YXZ'); o3.scale.setScalar(q.escala * (d.pose === 'morre' ? 1 : 0.4 + 0.6 * d.k)); o3.updateMatrix(); o3.rotation.order = 'XYZ';
+        o3.position.set(d.x, d.y, d.z); o3.rotation.set(d.inclina || 0, d.rumo, 0, 'YXZ'); o3.scale.setScalar(q.escala * (d.esc || 1) * (d.pose === 'morre' ? 1 : 0.4 + 0.6 * d.k)); o3.updateMatrix(); o3.rotation.order = 'XYZ';
         q.m.setMatrixAt(q.n, o3.matrix);
         // nossas tropas: a armadura ganha a cor do tipo (mistura com o branco para o modelo não virar borrão)
-        q.m.setColorAt(q.n, d.lado === 'nos' ? cor.set('#ffffff').lerp(d.cor, 0.85) : cor.set('#ffffff'));
+        // (no episódio, a guarda deles leva o lilás: de perto ela não se confunde com a pedra do vau)
+        q.m.setColorAt(q.n, d.lado === 'nos' ? cor.set('#ffffff').lerp(d.cor, 0.85) : ep ? cor.set('#e0b0ff') : cor.set('#ffffff'));
         q.n++;
       } else {
         o3.position.set(d.x, d.y - (1 - d.k) * 0.8, d.z); o3.rotation.set(d.pose === 'morre' ? -Math.min(1.4, d.fase * 1.6) : 0, d.rumo, 0, 'YXZ'); o3.scale.setScalar(1.25 * (0.5 + 0.5 * d.k)); o3.updateMatrix(); o3.rotation.order = 'XYZ';
@@ -557,8 +604,9 @@ export async function instalar(arena) {
       // disco: sombra de contato de perto; de longe, a mancha na cor do time
       if (nd < discos.instanceMatrix.count) {
         const longeK = Math.min(1, Math.max(0, (cp.y - 120) / 80));
-        o3.position.set(d.x, d.y + 0.08, d.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar((1.6 + longeK * 1.8) * d.k); o3.updateMatrix();
-        discos.setMatrixAt(nd, o3.matrix); discos.setColorAt(nd, cor.set(d.lado === 'nos' ? '#ffc83a' : '#b060ff').multiplyScalar(0.55 + 0.45 * longeK)); nd++; // o disco do time sob cada tropa: o lado se lê de perto e de longe
+        const advEp = ep && d.lado === 'eles';
+        o3.position.set(d.x, d.y + 0.08, d.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar((advEp ? 2.4 : 1.6 + longeK * 1.8) * d.k); o3.updateMatrix();
+        discos.setMatrixAt(nd, o3.matrix); discos.setColorAt(nd, cor.set(d.lado === 'nos' ? '#ffc83a' : '#b060ff').multiplyScalar(advEp ? 1.15 : 0.55 + 0.45 * longeK)); nd++; // o disco do time sob cada tropa: o lado se lê de perto e de longe
       }
     }
     discos.material.blending = cp.y > 120 ? THREE.NormalBlending : THREE.NormalBlending;
@@ -572,7 +620,7 @@ export async function instalar(arena) {
     for (const b of Object.values(bandeiras)) b.n = 0;
     for (const e of api._estandartes) {
       const B = bandeiras[e.tipo]; if (!B || nh >= 64 || B.n >= 32) continue;
-      const y = alturaEm(e.x, e.z), longeK = Math.min(1.8, Math.max(1, cp.distanceTo(v.set(e.x, y, e.z)) / 90));
+      const y = alturaEm(e.x, e.z), longeK = Math.min(1.8, Math.max(1, cp.distanceTo(v.set(e.x, y, e.z)) / 90)) * (e.alto || 1);
       const hx = e.x - Math.cos(e.rumo) * 0.55, hz = e.z + Math.sin(e.rumo) * 0.55;
       o3.position.set(hx, y, hz); o3.rotation.set(0, 0, 0); o3.scale.set(longeK, 3.6 * longeK, longeK); o3.updateMatrix(); hastes.setMatrixAt(nh++, o3.matrix);
       const balanca = Math.sin(t * 3 + e.x) * 0.12;
@@ -603,7 +651,7 @@ export async function instalar(arena) {
     let np = 0;
     if (alfa > 0) {
       const aNum = placas.geometry.attributes.aNum, aCor = placas.geometry.attributes.aCor;
-      const blocos = [...api._estandartes.map((e) => ({ x: e.x, z: e.z, n: e.n, c: '#ffc83a', f: 0 })), ...[...advs.values()].filter((b) => !b.morte).map((b) => { const u = b.unidades[0]; return { x: u.x, z: u.z, n: b.n, c: '#b77cff', f: 1 }; })];
+      const blocos = [...api._estandartes.filter((e) => !e.adv).map((e) => ({ x: e.x, z: e.z, n: e.n, c: '#ffc83a', f: 0 })), ...[...advs.values()].filter((b) => !b.morte).map((b) => { const u = b.unidades[0]; return { x: u.x, z: u.z, n: b.n, c: '#b77cff', f: 1 }; })];
       const aForma = placas.geometry.attributes.aForma;
       for (const bl of blocos) {
         if (np >= 48) break;

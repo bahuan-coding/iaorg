@@ -28,12 +28,17 @@ export function criarCamera(canvas) {
   // o último gesto de quem assiste (o diretor do elenco devolve o controle por 20 s) e a suavidade do movimento
   let ultimoGesto = -1e9, suavidade = 9;
   const gesto = () => { ultimoGesto = performance.now(); suavidade = 9; };
+  // o plano de cinema do episódio (elenco/episodio.js): inclinação própria (radianos acima do horizonte), a altura
+  // do ponto olhado (o rosto de quem está no alto do Mirante) e uma distância mínima menor que a do jogo, para o
+  // plano fechado. null (sempre fora do episódio): a câmera do jogo, como sempre foi.
+  let cinema = null;
 
   // para onde a câmera recua no chão (de costas para onde olha): (sen giro, cos giro); 0 = para o sul
   const recuo = () => [Math.sin(GIRO), Math.cos(GIRO)];
   function posicionar(a, d) {
-    const [rx, rz] = recuo(), h = Math.cos(INCLINA) * d;
-    cam.position.set(a.x + rx * h, a.y + Math.sin(INCLINA) * d, a.z + rz * h);
+    const incl = cinema?.inclina ?? INCLINA;
+    const [rx, rz] = recuo(), h = Math.cos(incl) * d;
+    cam.position.set(a.x + rx * h, a.y + Math.sin(incl) * d, a.z + rz * h);
     cam.lookAt(a);
     cam.updateMatrixWorld(); cam.updateProjectionMatrix();
   }
@@ -81,11 +86,11 @@ export function criarCamera(canvas) {
   }
 
   function limitar(folga = 0) {
-    dist = Math.max(distMin, Math.min(distMax, dist));
+    dist = Math.max(cinema?.distMin ?? distMin, Math.min(distMax, dist));
     // de longe o alvo volta ao centro; de perto pode ir até a borda
     // (folga: só o pedido explícito do diretor, para um lugar da base que fica na beira do mapa, como a Mesa de Mapas;
     // o arrasto, a roda e as setas de quem assiste continuam no limite de sempre)
-    const z = (dist - distMin) / (distMax - distMin), lim = R * (1 - z) + 0.001 + Math.max(0, folga) * (1 - z);
+    const z = Math.max(0, (dist - distMin) / (distMax - distMin)), lim = R * (1 - z) + 0.001 + Math.max(0, folga) * (1 - z);
     const [rx, rz] = recuo(), cx = rx * centro * z, cz = rz * centro * z;
     alvo.x = Math.max(-lim + cx, Math.min(lim + cx, alvo.x));
     alvo.z = Math.max(-lim + cz, Math.min(lim + cz, alvo.z));
@@ -148,6 +153,9 @@ export function criarCamera(canvas) {
     /** Rapidez com que a câmera chega ao alvo (9: quase na hora; o diretor usa ~2 para um movimento de transmissão). */
     set suavidade(v) { suavidade = v; },
     get suavidade() { return suavidade; },
+    /** O plano de cinema do episódio: { inclina (rad), y (altura do ponto olhado), distMin } ou null (o jogo). */
+    set cinema(v) { cinema = v || null; },
+    get cinema() { return cinema; },
     /** Vai para um ponto (minimapa, foto). zoom opcional: 1 = mapa inteiro. folga: unidades a mais além do limite (o
      * diretor, para um lugar da beira do mapa). */
     irPara(x, z, zoom, imediato = false, folga = 0) {
@@ -170,8 +178,8 @@ export function criarCamera(canvas) {
       const k = 1 - Math.exp(-dt * suavidade);
       alvoSuave.lerp(alvo, k); distSuave += (dist - distSuave) * k;
       // de perto, o alvo acompanha a altura do chão (subir na base não enfia a câmera no barranco)
-      const perto = 1 - Math.min(1, (distSuave - distMin) / 120);
-      const a = alvoSuave.clone(); a.y = altura ? altura(a.x, a.z) * perto : 0;
+      const perto = 1 - Math.max(0, Math.min(1, (distSuave - distMin) / 120));
+      const a = alvoSuave.clone(); a.y = cinema?.y != null ? cinema.y : altura ? altura(a.x, a.z) * perto : 0;
       posicionar(a, distSuave);
     },
     /** Os quatro cantos da tela projetados no chão (para o retângulo do minimapa). */

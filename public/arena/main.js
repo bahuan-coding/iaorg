@@ -37,6 +37,10 @@ const manual = q.get('manual') === '1';
 // ?congelar=1 (o laboratório das ações, ?lab=acoes): a partida para no instante de ?t=; o relógio da tela anda (as
 // cenas de prova se mexem sem que lance nenhum da gravação dispare por trás)
 const congelar = q.get('congelar') === '1' || q.get('lab') === 'acoes';
+// ?episodio=1 (só com ?fonte=nossa): o episódio do roteiro (roteiro-episodio-1.json, da pasta local). O relógio da tela
+// segue os segmentos do roteiro: cada cena com a sua duração, e o salto de uma cena para a outra é um corte (a partida
+// remonta pelo retrato, como no recomeço). Sem recomeço no fim: a última imagem fica.
+const episodioPedido = fonte === 'nossa' && /^\d{1,2}$/.test(q.get('episodio') || '') ? q.get('episodio') : null;
 const reduzido = q.get('movimento') === 'reduzido' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const arena = (window.__arena = { pronto: false, erro: null, info: {}, pesado, qualidade: pesado ? 'pesado' : 'leve', fonte, reduzido, planta });
 lod.sempre = pesado;
@@ -161,12 +165,34 @@ async function lerNossa(formato) {
   return { grav, elenco };
 }
 
+// o episódio (opcional): os segmentos (de, ate em segundos de tela; m0, m1 em ms da partida) e o resto do roteiro, que o
+// elenco lê (cartões, falas, placas, planos). Só caminhos e nomes de campo saem daqui; o texto fica na pasta local.
+async function lerEpisodio(n) {
+  const j = await fetch(`${LOCAL}roteiro-episodio-${n}.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!j || j.formato !== 'iaorg-arena-episodio' || !Array.isArray(j.segmentos)) return null;
+  const segs = j.segmentos.filter((s) => s && [s.de, s.ate, s.m0, s.m1].every(Number.isFinite) && s.ate > s.de && s.m1 >= s.m0).sort((a, b) => a.de - b.de);
+  if (!segs.length) return null;
+  // os saltos: o começo de um segmento cuja hora não continua a do anterior (para frente ou para trás)
+  const saltos = segs.slice(1).filter((s, i) => Math.abs(s.m0 - segs[i].m1) > 1).map((s) => s.de);
+  // a hora de cada instante procura depois do último salto para trás (a abertura fria mostra um instante de mais tarde)
+  const iVolta = segs.reduce((k, s, i) => (i && s.m0 < segs[i - 1].m1 - 1 ? i : k), 0);
+  return { ...j, segmentos: segs, saltos, depois: segs.slice(iVolta), duracao: Number.isFinite(+j.duracao) ? +j.duracao : segs.at(-1).ate };
+}
+const naHoraDoEpisodio = (ep, t) => {
+  const S = ep.segmentos; let s = S[0];
+  for (const x of S) { if (x.de <= t + 1e-9) s = x; else break; }
+  const k = Math.max(0, Math.min(1, (t - s.de) / (s.ate - s.de)));
+  return s.m0 + (s.m1 - s.m0) * k;
+};
+
 async function criarPartida() {
   const P = await import('./partida/index.js');
   const F = await import('./partida/fonte-simulada.js');
   const T = await import('./partida/texto.js');
   const nossa = fonte === 'nossa' ? await lerNossa(P.FORMATO || 'iaorg-arena-gravacao') : null;
   arena.nossa = nossa ? nossa.elenco : null;
+  const ep = nossa && episodioPedido ? await lerEpisodio(episodioPedido) : null;
+  arena.episodio = ep ? { n: +episodioPedido, roteiro: ep } : null;
   if (fonte === 'nossa' && !nossa) arena.fonte = 'simulada'; // sem a pasta local: a demonstração, como antes
   // A partida que a página toca: a de demonstração da equipe da partida (várias ondas por rota, o Guardião, o
   // mensageiro e o Núcleo caindo de dia), quando existe; ?fonte=dia toca o dia comprimido (a da rodada 1).
@@ -191,10 +217,13 @@ async function criarPartida() {
       const k = fixa ? 1 : Math.max(1, Math.min(nossa ? FOLGA_NOSSA : 8, folga / 2.5));
       m += 0.1 * velBase * 1000 * k; tab.push(m);
     }
+    // no episódio a tabela sai dos segmentos (a mesma conta de naHoraDoEpisodio, a cada 0,1 s de tela)
+    if (ep) { tab.length = 0; for (let i = 0, n = Math.ceil(ep.duracao / 0.1) + 2; i <= n; i++) tab.push(naHoraDoEpisodio(ep, i * 0.1)); }
     const nomes = Object.fromEntries((grav.config.herois || []).filter((h) => h.nome).map((h) => [h.quem, h.nome]));
     return { semente, grav, env, t0, fimM, tab, nomes, lances, i: 0, partida: P.novaPartida({ ...grav.config, versao: grav.regras, simulacao: nossa ? !!(grav.simulacao || grav.config.simulacao) : true }), fimTela: null, total: lances.length };
   };
   const emTela = (D, t) => {
+    if (ep) return naHoraDoEpisodio(ep, t); // (exato: entre dois segmentos a tabela faria uma rampa pelo salto)
     const f = t / 0.1, i = Math.floor(f);
     if (i >= D.tab.length - 1) return D.tab.at(-1) + (t - (D.tab.length - 1) * 0.1) * velBase * 1000;
     return D.tab[i] + (D.tab[i + 1] - D.tab[i]) * (f - i);
@@ -230,7 +259,10 @@ async function criarPartida() {
     /** Todos os lances da partida que está tocando (a ficha conta o que cada herói fez até agora). */
     get lances() { return D.lances; },
     /** O segundo de tela de um instante da partida (ms). */
-    telaDe(em) { const i = D.tab.findIndex((m) => m >= em); return i < 0 ? null : +(i * 0.1).toFixed(1); },
+    telaDe(em) {
+      if (ep) { for (const s of ep.depois) if (em <= s.m1) return +(em <= s.m0 ? s.de : s.de + (s.ate - s.de) * (em - s.m0) / Math.max(1, s.m1 - s.m0)).toFixed(1); return null; }
+      const i = D.tab.findIndex((m) => m >= em); return i < 0 ? null : +(i * 0.1).toFixed(1);
+    },
     /** O fuso da partida, em minutos (a hora que a tela mostra é a de quem trabalhou). */
     get fuso() { return Number.isFinite(+D.grav.config?.fuso) ? +D.grav.config.fuso : -180; },
     /**
@@ -253,6 +285,8 @@ async function criarPartida() {
     /** Pula para o instante t (segundos de tela) sem tocar os lances: o elenco monta a cena pelo retrato. */
     pular(t) { tTela = Math.max(0, t); andar(emTela(D, tTela), true); },
     passo(dt) {
+      // o episódio: o passo que cruza um salto do roteiro é um corte; quem chama remonta o palco e chama recomecar()
+      if (ep && dt > 0 && ep.saltos.some((x) => x > tTela + 1e-9 && x <= tTela + dt + 1e-9)) { tTela += dt; aceleracao = 1; return 'salto'; }
       const antes = emTela(D, tTela);
       tTela += dt;
       const ate = emTela(D, tTela);
@@ -260,11 +294,14 @@ async function criarPartida() {
       andar(ate, false);
       // a partida acabou e a última queda já passou: a partida seguinte começa. A nossa partida (real) não tem
       // fim de jogo: acaba no último fato gravado, e 14 s depois toca de novo, do começo.
-      const acabou = D.partida.fim || (nossa && D.i >= D.env.length && ate >= D.fimM);
+      const acabou = !ep && (D.partida.fim || (nossa && D.i >= D.env.length && ate >= D.fimM));
       if (acabou && !palco.fila.length) { if (D.fimTela == null) D.fimTela = tTela; if (tTela - D.fimTela > 14) return 'reinicio'; }
       return null;
     },
     reiniciar() { D = montar(nossa ? D.semente : D.semente + 1); tTela = 0; recentes.length = 0; andar(D.t0, true); },
+    /** O corte do episódio: a mesma partida montada de novo e tocada em silêncio até o instante da tela atual. */
+    recomecar() { D = montar(D.semente); recentes.length = 0; andar(emTela(D, tTela), true); },
+    get episodio() { return ep; },
   };
 }
 
@@ -349,7 +386,16 @@ async function montar() {
   const horaFixa = q.get('hora');
   const horaDaPartida = () => { const r = partida?.retrato?.relogio; return r ? r.hora + r.minuto / 60 : null; };
   let horaAplicada = horaFixa != null ? horaDoRelogio(horaFixa) : horaDaPartida() ?? horaDoRelogio();
-  luz.aplicarHora(horaAplicada);
+  // no episódio, a noite de transmissão: a mesma noite (cor, lua, lampiões), com mais exposição e mais céu, para o
+  // que acontece de noite se ler na tela (fora do episódio, a luz é a de sempre)
+  const aplicarLuz = (h) => {
+    luz.aplicarHora(h);
+    if (!arena.episodio) return;
+    const n = luz.estado.noite || 0;
+    renderer.toneMappingExposure *= 1 + 0.38 * n;
+    luz.hemi.intensity *= 1 + 0.55 * n;
+  };
+  aplicarLuz(horaAplicada);
   let ultimaHora = performance.now();
 
   // barra do topo: relógio da partida, torres de pé de cada lado, sol ou lua da hora do mapa
@@ -385,7 +431,7 @@ async function montar() {
 
   // câmera lenta (a suprema pede um instante; o movimento reduzido não tem)
   let lento = 1, lentoAte = 0;
-  arena.cameraLenta = (fator, seg) => { if (reduzido) return; lento = fator; lentoAte = arena.relogio.tela + seg; };
+  arena.cameraLenta = (fator, seg) => { if (reduzido || arena.episodio) return; lento = fator; lentoAte = arena.relogio.tela + seg; };
 
   // distância focal em pixels: o nível de detalhe (lod.js) troca pela altura na tela, não pela distância pura
   const focal = () => innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.cam.fov) / 2));
@@ -428,12 +474,15 @@ async function montar() {
     const dt = dtReal * (tTelaVisual < lentoAte ? lento : 1);
     tTelaVisual += dt;
     if (partida) {
-      if (partida.passo(congelar ? 0 : dt) === 'reinicio') {
-        palco = novoPalco(); construcoes.reiniciar?.(); reacender(); partida.reiniciar();
+      const r = partida.passo(congelar ? 0 : dt);
+      if (r === 'reinicio' || r === 'salto') {
+        palco = novoPalco(); construcoes.reiniciar?.(); reacender();
+        if (r === 'salto') partida.recomecar(); else partida.reiniciar();
+        palco.estado.tempo = tTelaVisual; for (const t2 of palco.estado.torres) if (t2.caida) t2.caidaT = -999;
         avisar('reinicio', partida.retrato);
       }
       palcoPasso(dt);
-      if (horaFixa == null) { const h = horaDaPartida(); if (h != null && Math.abs(h - horaAplicada) > 0.04 && performance.now() - ultimaHora > 120) { luz.aplicarHora(h); horaAplicada = h; ultimaHora = performance.now(); } }
+      if (horaFixa == null) { const h = horaDaPartida(); if (h != null && Math.abs(h - horaAplicada) > 0.04 && performance.now() - ultimaHora > 120) { aplicarLuz(h); horaAplicada = h; ultimaHora = performance.now(); } }
     } else {
       sim.passo(dt);
       if (horaFixa == null && performance.now() - ultimaHora > 60_000) { luz.aplicarHora(horaDoRelogio()); ultimaHora = performance.now(); }
@@ -451,6 +500,8 @@ async function montar() {
     const dt = passoDoTempo(dtReal);
     t += dt;
     tempoVento.value = t;
+    // o episódio: a câmera do plano deste quadro antes de tudo o que olha a câmera (elenco/episodio.js)
+    arena.cameraDoEpisodio?.(dt);
     camera.atualizar(manual ? (dt || 1 / 60) : dtReal, terreno.altura);
     aplicarTremor();
     luz.ajustarNevoa(camera.distancia);
@@ -460,6 +511,9 @@ async function montar() {
     construcoes.atualizar(t, estado(), luz.estado.noite);
     unidades?.atualizar(dt, t);
     avisar('quadro', dt, t);
+    // o episódio põe a câmera do plano dentro de avisar('quadro'): o quadro desenhado já é o do plano novo (sem isto,
+    // o primeiro quadro de cada corte mostrava ainda o plano anterior); o tremor e a névoa vão por cima de novo
+    if (arena.episodio) { camera.atualizar(0, terreno.altura); aplicarTremor(); luz.ajustarNevoa(camera.distancia); terreno.uLonge.value = Math.min(1, Math.max(0, (2.2 - camera.zoom) / 1.2)); }
     vida.atualizar(dt, t, luz, camera.distancia);
     brilhos.mat.uniforms.uNoite.value = luz.estado.noite; brilhos.pocaMat.opacity = luz.estado.noite * 0.55; brilhos.pocaDiaMat.opacity = (1 - luz.estado.noite) * 0.45; brilhos.mat.uniforms.uTempo.value = t; brilhos.mat.uniforms.uEscala.value = innerHeight * 0.9;
     renderer.info.reset();
@@ -492,8 +546,14 @@ async function montar() {
   let esperaQuadro = null;
   arena.passo = (seg = 1 / 12) => new Promise((ok) => {
     const n = Math.max(1, Math.ceil(seg * 30 - 1e-6)), d = seg / n;
-    for (let k = 0; k < n - 1; k++) { const dt = passoDoTempo(d); t += dt; construcoes.atualizar(t, estado(), luz.estado.noite); avisar('quadro', dt, t); camera.atualizar(d, terreno.altura); }
-    dtManual = d; esperaQuadro = ok;
+    const anda = () => { const dt = passoDoTempo(d); t += dt; construcoes.atualizar(t, estado(), luz.estado.noite); avisar('quadro', dt, t); camera.atualizar(d, terreno.altura); };
+    for (let k = 0; k < n - 1; k++) anda();
+    // (episódio) o último passo que cruza um corte do roteiro anda aqui, e o quadro desenha sem andar mais: a partida
+    // remontada no corte cria os heróis em promessas, que acabam antes do desenho. Sem isto, no quadro do corte faltava
+    // o herói do plano novo (o dono, em 1:58,0): ele só aparecia no quadro seguinte.
+    const ep = partida?.episodio, tt = partida?.tTela;
+    if (ep && tt != null && ep.saltos.some((x) => x > tt + 1e-9 && x <= tt + d + 1e-9)) { anda(); dtManual = 0; } else dtManual = d;
+    esperaQuadro = ok;
   });
   // para conferir o orçamento: triângulos por grupo de objetos (o que pesa mais primeiro)
   // (sem sombra, só o que a câmera desenha: o que está fora do campo de visão não conta, como no quadro)
@@ -518,12 +578,27 @@ async function montar() {
   Object.assign(arena, { sim, camera, renderer, cena, luz, terreno, lod, construcoes, mini, brilhos });
 
   // o elenco: tudo o que se mexe. Carregado por import(); sem a pasta, a página segue com o mapa e o placar.
+  document.body.classList.toggle('episodio', !!arena.episodio);
   if (partida && q.get('elenco') !== '0') {
     etapa('Chamando o elenco');
     try {
       const m = await import('./elenco/index.js');
       arena.elenco = await m.instalar(arena);
+      // (júri da rodada 1 do episódio) a página aberta num corte, o começo de cada trecho do vídeo, monta a partida como o
+      // corte que a gravação faz no meio de um trecho: sem isto, os heróis que acabavam de carregar antes das ações se
+      // instalarem ficavam no lugar da rota e corriam pelo mapa até o lugar fixo (a direção cruzava o mapa em 0:37)
+      if (arena.episodio && partida) { palco = novoPalco(); construcoes.reiniciar?.(); reacender(); partida.recomecar(); palco.estado.tempo = tTelaVisual; for (const t2 of palco.estado.torres) if (t2.caida) t2.caidaT = -999; avisar('reinicio', partida.retrato); }
     } catch (e) { arena.elenco = null; if (!/Failed to fetch|Cannot find|404/.test(e.message)) console.error(`elenco: ${e.stack || e.message}`); }
+  }
+  // o som: mudo até o primeiro toque de quem assiste (e sempre mudo nas fotos); sem a pasta, a página segue
+  if (partida && q.get('som') !== '0') import('./som/index.js').then((m) => { arena.som = m.instalar(arena); botaoDoSom(); }).catch(() => { arena.som = null; });
+  // o botão do som (no canto de cima, à direita): diz o estado e liga ou desliga; sem áudio no navegador, fica escondido
+  function botaoDoSom() {
+    const b = document.getElementById('somBotao'), S = arena.som;
+    if (!b || !S || foto || S.estado === 'sem-audio' || S.estado === 'falhou') return;
+    const pintar = () => { const on = !S.mudo; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Som ligado' : 'Som desligado'; b.title = on ? 'Desligar o som' : 'Ligar o som'; };
+    b.hidden = false; pintar();
+    b.addEventListener('click', (e) => { e.stopPropagation(); S.alternar(); pintar(); });
   }
   laco();
 }

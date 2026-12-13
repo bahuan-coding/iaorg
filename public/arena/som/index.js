@@ -4,7 +4,7 @@
 //
 // Regras (docs/arena/equipes/som.md):
 // - Nada toca antes do primeiro toque de quem assiste (clique, toque ou tecla): o navegador nem cria o áudio antes.
-// - Respeita o mudo: a escolha fica guardada neste aparelho ('arena.som' = 'mudo' | 'ligado'); ?som=0 cala a sessão.
+// - Respeita o mudo: a escolha fica só na memória da página (nada é guardado no navegador); ?som=0 cala a sessão.
 // - Aba escondida: o áudio para (uso de processador perto de zero) e volta quando a aba volta.
 // - Nunca quebra a página: sem AudioContext, sem AudioWorklet ou com qualquer erro, a Arena segue muda.
 // - Nenhuma informação existe só no som: cada som tem um lance que a tela já mostra.
@@ -14,13 +14,15 @@
 
 import { ondeDoLance, ondeDoHeroi, ouvir, cameraDaArena } from './espaco.js';
 import { TORRES, NUCLEO } from '../planta.js';
+import { deixaDoGuardiao, noEpisodio, tocarDeixa, ordemDaMusica } from './episodio.js';
 
-const CHAVE = 'arena.som';
 const MESTRE = 10 ** (4 / 20); // a mistura ao vivo: perto de -20 LUFS numa partida com lances (o vídeo vai a -15)
 const VOLUME = 0.75;
 
-const lerEscolha = () => { try { return globalThis.localStorage?.getItem(CHAVE) || null; } catch { return null; } };
-const guardarEscolha = (v) => { try { globalThis.localStorage?.setItem(CHAVE, v); } catch { /* aba privada: só não lembra */ } };
+// a escolha de quem assiste (ligado ou mudo) vive só enquanto a página está aberta: nada vai ao armazenamento do navegador
+let escolha = null;
+const lerEscolha = () => escolha;
+const guardarEscolha = (v) => { escolha = v; };
 const contextoDe = (r) => (r ? { falhas: r.placar?.falhasAbertas ?? 0, guardioes: (r.guardiao || []).filter(Boolean).length, noite: r.relogio ? !r.relogio.dia : undefined, mana: r.mana?.faixa || r.mana?.fracao, pausa: !!r.pausa } : null);
 // o lance vai pela porta como dado puro (números, textos e listas): nada de objeto vivo da página
 const limpo = (l) => { try { return JSON.parse(JSON.stringify(l)); } catch { return { tipo: String(l?.tipo || '') }; } };
@@ -83,7 +85,7 @@ export function instalar(arena, opcoes = {}) {
       const motor = new Motor({ taxa: ctx.sampleRate, ...op, registro: false });
       const sp = ctx.createScriptProcessor(4096, 0, 2);
       sp.onaudioprocess = (e) => { const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1); try { motor.processar(L, R, 0, L.length); } catch { L.fill(0); R.fill(0); } };
-      porta = { postMessage(m) { try { if (m.tipo === 'lance') motor.lance(m.l, m); else if (m.tipo === 'prequeda') motor.prequeda(m.q, m); else if (m.tipo === 'queda') motor.queda(m.q, m); else if (m.tipo === 'contexto') motor.contexto(m.c); } catch { /* nada */ } } };
+      porta = { postMessage(m) { try { if (m.tipo === 'lance') motor.lance(m.l, m); else if (m.tipo === 'prequeda') motor.prequeda(m.q, m); else if (m.tipo === 'queda') motor.queda(m.q, m); else if (m.tipo === 'contexto') motor.contexto(m.c); else if (m.tipo === 'deixa') tocarDeixa(motor, m.d, motor.t / motor.taxa); else if (m.tipo === 'musica') ordemDaMusica(motor, m.d); } catch { /* nada */ } } };
       no = sp; sp.connect(ganho);
     }
     function retomar() {
@@ -107,8 +109,17 @@ export function instalar(arena, opcoes = {}) {
     D.addEventListener('visibilitychange', visivel); desligar.push(() => D.removeEventListener('visibilitychange', visivel));
 
     // ---- os lances e as quedas da página
+    // o episódio (?episodio=N): o Guardião não aparece (o incidente é o Apagão; a auditoria, a lente no Tribunal), a
+    // torre que a gravação derruba é a pedra de marco, a suprema e o mensageiro do jogo calam (episodio.js)
+    const ep = arena.episodio?.roteiro || null;
     const aoLance = (l) => {
       if (!porta || mudo || D.visibilityState === 'hidden' || !l || typeof l.tipo !== 'string') return;
+      if (ep) {
+        const gd = deixaDoGuardiao(l), ne = noEpisodio(l, ep);
+        if (gd) { enviar({ tipo: 'deixa', d: { o: gd } }); if (gd === 'apagao') enviar({ tipo: 'musica', d: { faz: 'corta', seg: 900 } }); if (gd === 'volta') W.setTimeout(() => enviar({ tipo: 'musica', d: { faz: 'solta' } }), 600); return; }
+        if (l.tipo === 'guardiao_surge' || l.tipo === 'guardiao_vencido' || ne === 'mudo') return;
+        if (ne === 'marco') { enviar({ tipo: 'deixa', d: { o: 'marco' } }); return; }
+      }
       // o retrato da página só se atualiza depois de todos os lances do quadro: lê no fim da tarefa
       queueMicrotask(() => {
         try {
@@ -125,6 +136,16 @@ export function instalar(arena, opcoes = {}) {
     assinar('aoPreQueda', aoQueda('prequeda'));
     assinar('aoQueda', aoQueda('queda'));
     assinar('aoReinicio', () => enviarContexto({ corte: true, fim: null }));
+    // a lista `som` do roteiro do episódio: cada deixa toca quando o relógio do episódio passa por ela (o relógio do
+    // episódio só anda para a frente, também nos cortes; se voltar, nada toca de novo, e um pulo para a frente não
+    // despeja o que ficou para trás)
+    let ultimoEp = arena.relogio?.partida ?? 0;
+    if (ep && Array.isArray(ep.som)) assinar('aoQuadro', () => {
+      const t = arena.relogio?.partida;
+      if (t == null) return;
+      if (porta && !mudo && D.visibilityState !== 'hidden' && t > ultimoEp) for (const x of ep.som) if (x && x.de > ultimoEp + 1e-6 && x.de <= t + 1e-6 && t - x.de < 1) enviar(x.o === 'musica' ? { tipo: 'musica', d: limpo(x) } : { tipo: 'deixa', d: limpo(x) });
+      ultimoEp = t;
+    });
 
     function descartar() {
       for (const d of desligar.splice(0)) { try { d(); } catch { /* nada */ } }

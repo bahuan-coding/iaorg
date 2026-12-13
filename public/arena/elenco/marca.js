@@ -139,6 +139,8 @@ export async function instalar(arena, pecas) {
 
   return {
     ativa: true, cores: C, nome, url,
+    /** As placas da marca no mapa (o episódio as esconde até o fato em que a marca chega, 5:06: elenco/episodio.js). */
+    grupo: g,
     /** O pictograma da família da marca para um lance ou um item (`item:<id>`), em HTML; '' quando não casa. */
     picto(chave) { const id = PICTO[chave]; const u = url('pictogramas'); return id && u ? `<svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><use href="${esc(u)}#${id}"/></svg>` : ''; },
     descartar() { for (const d of desliga) d(); for (const el of dom) el.remove(); arena.cena.remove(g); document.body.classList.remove('com-marca'); },

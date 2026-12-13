@@ -80,8 +80,20 @@ export async function instalar(arena, pecas) {
     herois.set(r.id, H);
     try { H.corpo = await montarCorpo(H); g.add(H.corpo.root); H.identidade = H.corpo.identidade || null; H.el.classList.toggle('ia', !!H.corpo.agenteIA); H.el.classList.toggle('direcao', !!H.corpo.direcao); if (entrou) forcar(H, 'Spawn_Ground', 1.2); } catch (e) { console.warn(`herói ${r.id}: ${e.message}`); }
     H.carregando = false;
-    if (!entrou) { H.covaDesde = -1e9; /* pulo (?t=): já está onde a partida o pôs, sem a fila de chegada */ const alvo = alvoDe(H); const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo; if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; } }
+    if (!entrou) porNoLugar(H);
     return H;
+  }
+  // pulo (?t=): o herói já está onde a partida o pôs, sem a fila de chegada
+  // (rodada 2 do episódio: já virado para onde o lugar pede, sem girar nos primeiros quadros)
+  function porNoLugar(H) {
+    H.covaDesde = -1e9;
+    let alvo = alvoDe(H);
+    // (rodada 2 do episódio) no pulo, o dono já está no alto do Mirante, e não no pé da escada (o caminho dele é por ela)
+    const Ac = pecas.acoes, Mi = Ac?.LUGAR?.mirante;
+    if (Ac?.episodio && Mi && H.id === lider() && !alvo.mirante && (H.estado !== 'fora' || liderEmCena())) alvo = Ac.caminhoDoLider({ x: Mi.x, z: Mi.z });
+    const A = alvo.tipo === 'aqui' ? { tipo: 'rota', r: H.rota, f: fTorreFora(H.rota) + 2 / ROTAS[H.rota].comp } : alvo;
+    if (A.tipo === 'rota') { H.on = A.r; H.f = A.f; const p = naRota(H.on, H.f, H.lat); H.x = p.x; H.z = p.z; } else { H.x = A.x; H.z = A.z; }
+    if (A.rumo != null) { H.rumo = A.rumo; if (H.corpo) H.corpo.root.rotation.y = A.rumo; }
   }
 
   // um gesto que o lance pede (golpe forte, habilidade, aceno), pelo relógio da tela
@@ -103,6 +115,9 @@ export async function instalar(arena, pecas) {
     // na nossa partida (o episódio), cada personagem tem o seu lugar fixo: o líder no Mirante, a direção na Praça
     // (ROTEIRO.md, regra 20); o caminho até lá é de acoes.js (a escada do Mirante)
     const A = pecas.acoes;
+    // nas cenas em que o roteiro põe o dono no Mirante (roteiro.lider), ele fica lá mesmo com a partida o dando por
+    // fora: sem isso, o retrato de cada quadro o manda à fonte e ele some no meio do plano dele (o corte do 1:58)
+    if (A?.episodio && H.estado === 'fora' && H.id === lider() && liderEmCena()) return A.caminhoDoLider(H);
     if (A?.episodio && H.estado !== 'fora') {
       if (H.id === lider()) return A.caminhoDoLider(H);
       if (direcaoE(H.id)) return { tipo: 'ponto', ...A.lugarDaDirecao(), lugar: true };
@@ -141,6 +156,10 @@ export async function instalar(arena, pecas) {
     const hs = Object.entries(arena.nossa?.herois || {}).filter(([, h]) => h?.tipo === 'pessoa');
     return (hs.find(([, h]) => /l[ií]der/i.test(String(h.papel || ''))) || hs[0] || [null])[0];
   }
+  /** O episódio está numa cena que o roteiro marca com o dono no Mirante (a lista `lider`, em segundos do episódio). */
+  // (rodada 2: com a folga de 1 µs das outras janelas do roteiro: o relógio a passo fixo soma 1/36 s e chega ao começo da
+  // cena um nada antes, e sem a folga o dono só voltava ao Mirante um passo depois, fora do quadro do corte de 1:58)
+  const liderEmCena = () => { const L = arena.episodio?.roteiro?.lider, t = arena.relogio?.partida; return Array.isArray(L) && t != null && L.some(([de, ate]) => t >= de - 1e-6 && t < ate - 1e-6); };
   function aoLadoDoLider(H) {
     const L = herois.get(lider());
     const naBase = (x, z) => Math.hypot(x - FONTE.nos[0], z - FONTE.nos[1]) < 30 || Math.hypot(x - PRACA.nos[0], z - PRACA.nos[1]) < 14;
@@ -202,9 +221,14 @@ export async function instalar(arena, pecas) {
     if (l.tipo === 'chamado') forcar(H, 'Waving', 2);
   }
   async function sincronizar(ret, imediato) {
-    for (const r of ret?.herois || []) {
-      let H = herois.get(r.id);
-      if (!H && (r.estado !== 'fora' || direcaoE(r.id))) H = await novoHeroi(r, !imediato);
+    // (rodada 2 do episódio) todos entram na lista de uma vez: novoHeroi registra o herói antes de esperar o corpo. Um
+    // por vez, quem ainda esperava a vez não estava na lista no quadro seguinte ao corte, e o quadro o criava de novo,
+    // entrando pela Fonte (a direção andava até a Praça por 2 s depois de 2:10, em vez de já estar lá)
+    const lista = (ret?.herois || []).map((r) => {
+      const H = herois.get(r.id);
+      return !H && (r.estado !== 'fora' || direcaoE(r.id)) ? novoHeroi(r, !imediato).then((N) => [r, N]) : [r, H];
+    });
+    for (const [r, H] of await Promise.all(lista)) {
       if (!H) continue;
       H.estado = r.estado; H.nivel = r.nivel; H.rota = ROTA_IDX[r.rota] ?? H.rota; H.agente = r.agente; H.aura = r.aura; H.invocacoes = r.invocacoes;
       if (r.classe !== H.classe && imediato) H.classe = r.classe;
@@ -297,6 +321,10 @@ export async function instalar(arena, pecas) {
     /** O golpe do Guardião empurra o herói (vx, vz por segundo) durante `seg`. */
     empurrar(H, vx, vz, seg = 0.5) { H.emp = { vx, vz, seg, ate: arena.relogio.tela + seg }; H.vida = Math.max(0.3, H.vida - 0.08); },
     criar(r) { if (!herois.has(r.id)) return novoHeroi(r, false); },
+    /** (rodada 2 do episódio) põe de novo no lugar cada herói já carregado, como no pulo: os lugares fixos (a direção
+     * na Praça, o dono no Mirante) são das ações (acoes.js), que se instalam depois dos heróis. Sem isto, no começo de
+     * cada trecho do vídeo (a página aberta num corte) a direção ainda andava até o lugar dela (4:07). */
+    recolocar() { for (const H of herois.values()) if (!H.carregando) porNoLugar(H); },
     /** (rodada 1 das ações) Uma cena manda o herói a (x, z) e ao gesto `anim` por `seg` segundos de tela. */
     mandar(id, { x, z, anim = 'Idle_A', seg = 4, rumo = null }) { const H = herois.get(id); if (!H) return false; H.cena = { x, z, anim, rumo, ate: arena.relogio.tela + seg }; return true; },
     /** Um gesto curto, onde o herói está (o celular, o aceno). */

@@ -12,6 +12,8 @@
 //        quadro a mais, no lugar do intervalo: com --q=manual=1, "__arena.passo(1/12)" anda a partida a passo fixo)]
 //        [--pouca-memoria (um processo de página, sem serviços de fundo: para a máquina com pouca memória livre)]
 //        [--debug (a saída de erro do Chrome e cada passo da captura)]
+//        [--formato=jpeg --qualidade=92 (quadros em JPEG: o vídeo longo cabe no disco)] [--numerar --inicio=N (os
+//        quadros saem como <saida>-00001.jpg…, a contar de N: o vídeo gravado em partes, retomável)]
 // Precisa de um servidor que sirva public/ (node scripts/mundo-dev.mjs 4173 serve). Sem --hora, a foto sai
 // com a hora do relógio (como a página). A conta de chamadas e triângulos inclui tudo o que o quadro
 // desenha: a passada de sombra (quando o quadro a refaz) e o pós-processamento.
@@ -29,6 +31,11 @@ for (const k of ['cam', 'hora', 'modo', 'adiantar']) if (op[k]) qs.set(k, op[k])
 if (op.q) for (const [k, v] of new URLSearchParams(op.q)) qs.set(k, v);
 const url = `${(op.base || `http://127.0.0.1:${op.porta || 4173}`).replace(/\/+$/, '')}/arena.html?${qs}`;
 const saida = path.resolve(op.saida || `foto-arena-${op.modo || 'leve'}.png`);
+const JPEG = op.formato === 'jpeg' || op.formato === 'jpg', EXT = JPEG ? 'jpg' : 'png';
+const FOTO = JPEG ? { format: 'jpeg', quality: Math.max(40, Math.min(100, +op.qualidade || 92)) } : { format: 'png' };
+const base = saida.replace(/\.(png|jpe?g)$/i, '');
+// o nome de cada quadro: o primeiro é <saida>; com --numerar, todos levam o número (a contar de --inicio)
+const nomeQuadro = (k) => (op.numerar ? `${base}-${String(k - 1 + (+op.inicio || 1)).padStart(5, '0')}.${EXT}` : k === 1 ? saida : `${base}-q${k}.${EXT}`);
 const chrome = process.env.CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 if (!chrome) { console.error('Chrome não encontrado: defina CHROME_BIN.'); process.exit(2); }
 
@@ -149,8 +156,8 @@ try {
     const c = await s('Runtime.evaluate', { returnByValue: true, expression: 'window.__arena?.contar?.()' }); console.log(`triângulos por grupo (o que está visível): ${c.result.value}`);
     const c2 = await s('Runtime.evaluate', { returnByValue: true, expression: 'window.__arena?.contar?.(true)' }); console.log(`quem faz sombra (versões de perto): ${c2.result.value}`);
   }
-  const { data } = await s('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(saida, Buffer.from(data, 'base64'));
+  const { data } = await s('Page.captureScreenshot', FOTO);
+  fs.writeFileSync(nomeQuadro(1), Buffer.from(data, 'base64'));
   // --quadros=N --intervalo=ms: mais N-1 fotos da mesma câmera, uma a cada intervalo (prova de movimento:
   // pássaros, fumaça, vaga-lumes e vento mudam de lugar entre um quadro e o outro). Saem como <saida>-q2.png…
   for (let k = 2; k <= (+op.quadros || 1); k++) {
@@ -159,8 +166,8 @@ try {
     // com a captura lenta por software
     if (op.jsquadro) { const j = await s('Runtime.evaluate', { expression: op.jsquadro, awaitPromise: true, returnByValue: true }); if (j.exceptionDetails) erros.push(`ERRO --jsquadro: ${j.exceptionDetails.text}`); }
     else await dormir(+op.intervalo || 700);
-    const q = await s('Page.captureScreenshot', { format: 'png' });
-    const nome = saida.replace(/\.png$/, '') + `-q${k}.png`; fs.writeFileSync(nome, Buffer.from(q.data, 'base64')); console.log(`quadro ${k}: ${nome}`);
+    const q = await s('Page.captureScreenshot', FOTO);
+    const nome = nomeQuadro(k); fs.writeFileSync(nome, Buffer.from(q.data, 'base64')); if (!op.numerar || k % 60 === 0) console.log(`quadro ${k}: ${nome}`);
   }
   const i = JSON.parse(info.result.value || '{}');
   console.log(`foto: ${saida}`);
