@@ -90,3 +90,4 @@ Abre a página e, sem tocar em nada, assiste a três minutos da última partida:
 ## Diário da fase
 
 - 01/12/2026: fase escrita no roadmap.
+- 13/12/2026: Episódio 1 em vídeo; o júri independente reprovou: mediana 6,25, menor voto 6,0 ([`../votos/episodio-1-juri-rodada-1.md`](../votos/episodio-1-juri-rodada-1.md)). Pedidos: a câmera na ação que a legenda nomeia; as tropas da reprovação na imagem e o som sem luta; o travelling do terceiro clímax e os defeitos de quadro. Consertos gravados em `34adb4d`, ainda não julgados.

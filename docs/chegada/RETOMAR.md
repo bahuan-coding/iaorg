@@ -1,6 +1,18 @@
 # Retomar daqui
 
-## Estado em 02/12/2026, 22h55 (vale por cima do resto deste arquivo)
+## Estado em 14/12/2026, 00h23 (vale por cima do resto deste arquivo)
+
+- **Item 20 fechado** com o que está aqui; o que ficou em aberto está abaixo.
+- **Gravado e nos dois remotos:** a estação 0.3.0 depois da segunda auditoria (`d29e4a4`), o Episódio 1 da Arena, rodada 2 mais o conserto do júri (`34adb4d`), e a partida na versão 4 com os consertos das rodadas 7 e 8 (`15a1246`), com a faixa do minuto e os pedidos abertos em [`../arena/DIRECAO.md`](../arena/DIRECAO.md). O site público segue fechado, só "Em obras".
+- **Episódio 1: não aprovado.** O júri independente deu 6,25 (mínimo 9,5) antes do conserto, e o conserto não foi julgado. Vídeo em `/hd/home/obra/iaorg-apoio/fotos/arena/episodio1/episodio-1-leve.mp4`, mandado ao dono em 13/12. Voto em [`../arena/votos/episodio-1-juri-rodada-1.md`](../arena/votos/episodio-1-juri-rodada-1.md).
+- **Partida na versão 4: não aprovada.** Júri da rodada 8 em 8,5; os treze defeitos foram consertados (bateria com saída 0 em 14/12) e o conserto não foi julgado. A padrão segue a 3. Próximo passo: júri da rodada 9 ([`../arena/votos/partida-juri-rodada-8.md`](../arena/votos/partida-juri-rodada-8.md)).
+- **Os sete mundos caíram** pela direção do dono de 30/11 (um mapa só, a Arena): os seis antigos ficam como estão e a Biblioteca Arcana foi cancelada (`AR-BASE-020` a `022`).
+- **O roadmap da Arena segue aberto** ([`../arena/ROADMAP.md`](../arena/ROADMAP.md): 24 fases, 633 itens; em 01/12, 28 feitos).
+- **Fora do git de propósito:** `public/narrativa/` e `public/som/`, rascunhos de 30/11 (a narrativa importa oito arquivos de voz que não existem); são matéria-prima de `AR-NARR-008`. O código do repasse ainda sem commit é do item 38.
+- **Item 38, ao gravar a rodada 2 do repasse:** acrescentar `'observada'` ao fim de `MOTIVOS_CARTA` em `public/arena/partida/acoes.js`, na mesma posição do repasse; sem isso a porta da versão 4 recusa a carta arquivada, e o teste da partida acusa.
+- **Depois:** item 24 (atualizar a interna com `scripts/interna.sh atualizar` e executar o que o dono aprovou em 05/12) e item 38.
+
+## Estado em 02/12/2026, 22h55
 
 - **Regime novo (22h50):** a ordem é usar a conta inteira, com equipes em paralelo em Opus 5.5 no esforço máximo e a mesma qualidade (fazer, uma auditoria independente, consertar). O item 24 tem a vez na fila; os itens 20 e 38 seguem junto.
 - **Gravado:** o repasse consertado depois do ataque (`8246f1e`; 568 de 568 e 348 de 348, 71 defeitos plantados pegos).
