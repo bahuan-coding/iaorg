@@ -3,17 +3,19 @@
 //
 // Regra de ouro: tudo o que sai daqui para fora é montado campo a campo, por lista do que pode.
 // Nenhum objeto interno é copiado (nada de `...`); aviso que a vitrine não conhece é descartado. O que sai:
-//  - retrato: nome da empresa, mundo, objetivo (só o texto público e o progresso), total de aplausos e, de cada pessoa
-//    ou agente, código opaco, nome (a classe, ou o primeiro nome se a empresa escolher), ligado, cor, aparência do
-//    catálogo, classe com o significado, estação (tipo e rótulo fixo), estado e nível (inteiro de 1 a 60);
+//  - retrato: nome da empresa, mundo, objetivo (só o texto público e o progresso) e, de cada pessoa ou agente, código
+//    opaco, nome (a classe; o primeiro nome só se a empresa escolher e, de pessoa, só se ela mesma aceitar), ligado,
+//    cor, aparência do catálogo, classe com o significado, estação (tipo e rótulo fixo) e estado;
 //  - eventos: agente (estado); estacao (o tipo; ok no teste; o gesto; do pedido, energia, escala, intenção e rajada;
-//    paralelo no subagente; tipo e tamanho no commit); evento (tarefa concluída, tarefa bloqueada, nível); aplauso
-//    (total e n); atualizar. Foco, runas, texto, nome de arquivo, de repositório ou de tarefa: nunca.
-// Sem decisão do dono (docs/arena/INTERFACES.md §6, AR-PRIV-001 e AR-PRIV-031): o nome da empresa, o nível, o total de
-// aplausos e a energia e a rajada de cada pessoa (dizem o tom e o ritmo dos pedidos dela). O primeiro nome ainda sai
-// sem o aceite da própria pessoa que §6 pede. A ponte pública (server/ponte.js) corta mais cinco campos: o nome da
-// empresa (vazio), o primeiro nome (sempre a classe), o título do objetivo (só os aprovados, hoje nenhum), o nível
-// (null, e o evento de nível não sai) e os aplausos (0); o portão do site público (mundos/portao.json) segue fechado.
+//    paralelo no subagente; tipo e tamanho no commit); evento (tarefa concluída, tarefa bloqueada); aplauso (só o n,
+//    quantos chegaram naquele segundo); atualizar. Foco, runas, texto, nome de arquivo, de repositório ou de tarefa: nunca.
+// Decisões do dono de 05/12/2026: o nível de cada pessoa e o total de aplausos não saem daqui (ficam dentro da empresa:
+// o nível no escritório, o total no estado e no aviso interno), e por isso quem nunca ligou a estação também não aparece
+// com nível nenhum; a energia e a rajada de cada pessoa ficam presas ao primeiro nome só com o aceite dela
+// (`primeiroNome`, na Minha mesa: server/station.js). Sem decisão ainda (docs/arena/INTERFACES.md §6, AR-PRIV-001): o
+// nome da empresa. A ponte pública (server/ponte.js) corta mais: o nome da empresa (vazio), o primeiro nome (sempre a
+// classe) e o título do objetivo (só os aprovados, hoje nenhum), e manda `nivel: null` e `aplausos: 0`, o formato que o
+// site espera; o portão do site público (mundos/portao.json) segue fechado.
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { APP_SECRET } from './secrets.js';
@@ -37,9 +39,6 @@ const ROTULO_ESTACAO = {
   gesto: 'trabalhando',
 };
 const GESTOS = new Set(['comemorar', 'acenar', 'pensar', 'forjar']);
-const NIVEL_MAX = 60;
-/** Nível de RPG público: inteiro de 1 a 60, ou nada (server/rpg.js pode ainda não existir ou não ter a pessoa). */
-const nivelPublico = (n) => (Number.isInteger(n) && n >= 1 && n <= NIVEL_MAX ? n : null);
 const TIPOS_ESTACAO = new Set(Object.keys(ROTULO_ESTACAO));
 const COR_RE = /^#[0-9a-f]{6}$/i;
 const COR_PADRAO = '#3b3c39';
@@ -123,8 +122,11 @@ function progressoDoObjetivo(state) {
 
 /**
  * Retrato público de uma empresa. Função pura: tudo o que vem do tempo real chega por `ctx`.
- * ctx = { status(id) → string, online(agente) → bool, estacao(agente) → { on, kind } | null, nivel(agente) → número | null }
+ * ctx = { status(id) → string, online(agente) → bool, estacao(agente) → { on, kind } | null }
  * Sem ctx (a ponte chama assim), usa o tempo real do servidor.
+ * O nível de cada pessoa e o total de aplausos não saem (decisão do dono de 05/12/2026): o nível ordena as pessoas por
+ * volume de trabalho e vem também de quem nunca ligou a estação. O primeiro nome de uma pessoa só sai com o aceite
+ * dela (`primeiroNome` no estado da estação): com ele, a energia e a rajada dos pedidos dela ficam presas ao nome.
  */
 export function retratoPublico(store, ctx = ctxDe(store)) {
   const c = store.company || {};
@@ -137,13 +139,13 @@ export function retratoPublico(store, ctx = ctxDe(store)) {
     const vivo = humano && comEstacao ? (() => { try { return ctx.estacao?.(a) || null; } catch { return null; } })() : null;
     const estacao = vivo && vivo.on === true ? estacaoPublica(vivo.kind) : null;
     const classe = humano ? arq?.titulo || 'Aprendiz' : 'Agente de IA';
-    const nome = cfg.nomes === 'primeiro' ? primeiroNome(a.name) || classe : classe;
+    // Agente de IA: o nome que a empresa deu. Pessoa: só se ela mesma aceitou aparecer com o primeiro nome.
+    const comNome = cfg.nomes === 'primeiro' && (!humano || est[a.id]?.primeiroNome === true);
+    const nome = comNome ? primeiroNome(a.name) || classe : classe;
     let online = true;
     if (humano) { try { online = !!ctx.online?.(a) || !!estacao; } catch { online = !!estacao; } }
     let status = 'idle';
     try { status = statusPublico(ctx.status?.(a.id)); } catch { /* fica idle */ }
-    let nivel = null;
-    try { nivel = nivelPublico(ctx.nivel?.(a)); } catch { /* sem regras de RPG: sem nível */ }
     return {
       id: idOpaco(store.id, a.id),
       nome,
@@ -154,7 +156,6 @@ export function retratoPublico(store, ctx = ctxDe(store)) {
       arquetipo: arq ? { id: arq.id, titulo: arq.titulo, personagem: arq.personagem, cor: arq.cor, significado: arq.significado } : null,
       estacao,
       status,
-      nivel,
     };
   });
   const progresso = progressoDoObjetivo(store.state);
@@ -163,13 +164,13 @@ export function retratoPublico(store, ctx = ctxDe(store)) {
     mundo: cfg.mundo || (MUNDO_IDS.has(c.settings?.mundo) ? c.settings.mundo : 'escritorio'),
     agentes,
     objetivo: progresso == null && !cfg.objetivoPublico ? null : { titulo: cfg.objetivoPublico, progresso: progresso || 0 },
-    aplausos: totalDeAplausos(store),
   };
 }
 
 /**
  * Traduz um aviso interno do escritório em evento público, ou devolve null (descarta).
- * Só cinco formas saem: agente, estacao, evento (tarefa concluída/bloqueada e nível), aplauso e atualizar.
+ * Só cinco formas saem: agente, estacao, evento (tarefa concluída ou bloqueada), aplauso (só o n) e atualizar. A subida
+ * de nível (aviso `rpg`) não sai: o nível fica dentro da empresa.
  */
 export function eventoPublico(store, msg) {
   if (!store || !msg || typeof msg !== 'object') return null;
@@ -198,16 +199,11 @@ export function eventoPublico(store, msg) {
     }
     return { tipo: 'estacao', id: idOpaco(store.id, a.id), ev };
   }
-  if (msg.type === 'rpg') {
-    // Subiu de nível (server/rpg.js). Só o número: o título fica dentro da empresa.
-    const a = visivel(store, msg.id);
-    const nivel = nivelPublico(msg.nivel);
-    return a && nivel ? { tipo: 'evento', id: idOpaco(store.id, a.id), ev: { tipo: 'nivel', nivel } } : null;
-  }
   if (msg.type === 'aplauso') {
+    // Quantos aplausos chegaram naquele segundo (até 50), para a cena; o total da empresa fica dentro dela.
     const n = Math.floor(Number(msg.n));
     if (!(n >= 1)) return null;
-    return { tipo: 'aplauso', total: Math.min(1e9, Math.max(0, Math.floor(Number(msg.total)) || 0)), n: Math.min(50, n) };
+    return { tipo: 'aplauso', n: Math.min(50, n) };
   }
   if (msg.type === 'event' && msg.event?.type === 'task') {
     // O texto do diário nunca sai: serve só para achar a tarefa, cujo estado decide o evento.
@@ -236,21 +232,13 @@ function ctxDe(store) {
       }
       return null;
     },
-    // O nível vem de server/rpg.js (campo `rpg` do retrato). Se o módulo ainda não devolve nada, fica sem nível.
-    nivel: (a) => {
-      for (const fn of snapshotHooks) {
-        let r; try { r = fn(store, a); } catch { r = null; }
-        if (r && r.rpg && typeof r.rpg === 'object') return r.rpg.nivel;
-      }
-      return null;
-    },
   };
 }
 
 // ---------------- torcida ----------------
 // Aplausos anônimos de quem assiste. O total fica guardado na empresa; os aplausos de um segundo saem juntos num
-// aviso só ({ type: 'aplauso', total, n }), que o escritório e a vitrine recebem. O teto por empresa vale para
-// o servidor e para o que a ponte pública entrega (receberAplausos).
+// aviso interno só ({ type: 'aplauso', total, n }), que o escritório recebe e a vitrine corta para { tipo, n }. O teto
+// por empresa vale para o servidor e para o que a ponte pública entrega (receberAplausos).
 const torcidas = new Map(); // companyId -> { ate, n, pendente, timer }
 export function totalDeAplausos(store) {
   const t = Math.floor(Number(store?.state?.torcida?.total));

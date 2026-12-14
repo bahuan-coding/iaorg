@@ -1,6 +1,8 @@
 // Teste da vitrine pública (sem rede externa: só um servidor HTTP local numa porta livre).
 // Monta uma empresa cheia de texto sensível e confere que nada disso aparece no retrato público
-// nem em nenhum evento que a vitrine repassa. Uso: node scripts/test-vitrine.mjs
+// nem em nenhum evento que a vitrine repassa. Decisões do dono de 05/12/2026: o nível de cada pessoa e o total de
+// aplausos não saem (nem de quem nunca ligou a estação); o primeiro nome de uma pessoa só com o aceite dela
+// (primeiroNome), e com ele a energia e a rajada dos pedidos dela. Uso: node scripts/test-vitrine.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -71,22 +73,20 @@ const r1 = V.retratoPublico(A, ctx);
 const j1 = JSON.stringify(r1);
 check('retrato sem nenhum trecho sensível', vazou(j1).length === 0 || (console.log('   vazou:', vazou(j1)), false));
 check('retrato sem ids reais', idsVazados(j1).length === 0);
-check('retrato só com as chaves do contrato', JSON.stringify(Object.keys(r1)) === '["empresa","mundo","agentes","objetivo","aplausos"]' && Object.keys(r1.empresa).join() === 'nome');
-const CHAVES = 'id,nome,humano,online,cor,look,arquetipo,estacao,status,nivel';
-check('cada agente só com as chaves permitidas', r1.agentes.every((a) => Object.keys(a).join() === CHAVES));
-check('sem torcida guardada: aplausos 0; ctx sem nível: nível de todos é null', r1.aplausos === 0 && r1.agentes.every((a) => a.nivel === null));
-{ // nível de RPG: só inteiro de 1 a 60; qualquer outra coisa (ou um gancho que quebra) vira null
-  const ruins = [0, 61, 7.5, '7', -1, NaN, Infinity, null, undefined, {}, [7], true, 1e9, 'Projeto Fênix'];
-  const nivelCom = (v) => V.retratoPublico(A, { ...ctx, nivel: (a) => (a.id === 'mariana' ? v : null) }).agentes[0].nivel;
-  check('nível fora de 1 a 60 ou que não é inteiro vira null', ruins.every((v) => nivelCom(v) === null) || (console.log('   passou:', ruins.filter((v) => nivelCom(v) !== null)), false));
-  check('nível 1, 7 e 60 saem como estão', nivelCom(1) === 1 && nivelCom(7) === 7 && nivelCom(60) === 60);
-  check('gancho de nível que quebra não derruba o retrato', V.retratoPublico(A, { ...ctx, nivel: () => { throw new Error('Projeto Fênix'); } }).agentes.every((a) => a.nivel === null));
-}
-{ // total da torcida guardado na empresa: só inteiro de 0 a 1e9
-  const casos = [[{ total: 'x' }, 0], [{ total: -5 }, 0], [{ total: 12.7 }, 12], [{ total: 5e12 }, 1e9], [{ total: 'Projeto Fênix' }, 0], ['texto', 0], [{ total: 42 }, 42]];
-  const certos = casos.every(([t, esperado]) => { A.state.torcida = t; return V.retratoPublico(A, ctx).aplausos === esperado && V.totalDeAplausos(A) === esperado; });
+check('retrato só com as chaves do contrato (sem aplausos)', JSON.stringify(Object.keys(r1)) === '["empresa","mundo","agentes","objetivo"]' && Object.keys(r1.empresa).join() === 'nome');
+const CHAVES = 'id,nome,humano,online,cor,look,arquetipo,estacao,status';
+check('cada agente só com as chaves permitidas (sem nível)', r1.agentes.every((a) => Object.keys(a).join() === CHAVES));
+{ // nem nível nem total de aplausos, venha o que vier do RPG e da torcida (o gancho de nível de antes é ignorado)
+  A.state.torcida = { total: 4242 };
+  const comNivel = V.retratoPublico(A, { ...ctx, nivel: () => 37 });
   delete A.state.torcida;
-  check('aplausos do retrato saneados (lixo 0, fração cortada, teto 1e9)', certos);
+  check('com nível no gancho e torcida guardada: o retrato não leva nível nem aplausos', !('aplausos' in comNivel) && comNivel.agentes.every((a) => !('nivel' in a)) && JSON.stringify(comNivel) === JSON.stringify(V.retratoPublico(A, ctx)));
+}
+{ // total da torcida guardado na empresa: só inteiro de 0 a 1e9 (fica dentro da empresa: o aviso interno o leva)
+  const casos = [[{ total: 'x' }, 0], [{ total: -5 }, 0], [{ total: 12.7 }, 12], [{ total: 5e12 }, 1e9], [{ total: 'Projeto Fênix' }, 0], ['texto', 0], [{ total: 42 }, 42]];
+  const certos = casos.every(([t, esperado]) => { A.state.torcida = t; return V.totalDeAplausos(A) === esperado && !('aplausos' in V.retratoPublico(A, ctx)); });
+  delete A.state.torcida;
+  check('total de aplausos saneado dentro da empresa (lixo 0, fração cortada, teto 1e9) e fora do retrato', certos);
 }
 check('pessoa com vitrine: false some (Roberto)', r1.agentes.length === 3 && !r1.agentes.some((a) => a.id === V.idOpaco(A.id, 'roberto')));
 check('funções automáticas ficam de fora', !r1.agentes.some((a) => a.id === V.idOpaco(A.id, 'executor-noturno')));
@@ -110,9 +110,18 @@ check('arquétipo calculado dos commits, sem números', r1.agentes[0].arquetipo.
 check('objetivo: só o texto público e o progresso (1 de 3)', r1.objetivo.titulo === 'Lançar o app' && r1.objetivo.progresso === 0.33);
 check('mundo da vitrine', r1.mundo === 'arena-das-tres-rotas');
 A.company.settings.vitrine.nomes = 'primeiro';
+const rp0 = V.retratoPublico(A, ctx);
+check('nomes "primeiro", sem o aceite das pessoas: o agente de IA com o primeiro nome, as pessoas com a classe', rp0.agentes.map((a) => a.nome).join('|') === 'Baluarte Veterano|Aprendiz|Lucas');
+A.state.estacoes.beatriz.primeiroNome = 'true'; // só o verdadeiro de verdade vale
+check('aceite que não é verdadeiro (texto "true") não vale: a classe', V.retratoPublico(A, ctx).agentes[1].nome === 'Aprendiz');
+A.state.estacoes.mariana.primeiroNome = true;
+A.state.estacoes.beatriz.primeiroNome = true;
 const rp = JSON.stringify(V.retratoPublico(A, ctx));
-check('nomes "primeiro": só o primeiro nome', rp.includes('"Mariana"') && rp.includes('"Lucas"') && !/Albuquerque|Teixeira|Fonseca|Quintela/.test(rp));
-// O nome de quem entrou sem nome no Keycloak é o e-mail (server/auth.js); "primeiro" não pode publicá-lo.
+check('nomes "primeiro", com o aceite: só o primeiro nome', rp.includes('"Mariana"') && rp.includes('"Beatriz"') && rp.includes('"Lucas"') && !/Albuquerque|Teixeira|Fonseca|Quintela/.test(rp));
+A.company.settings.vitrine.nomes = 'classe';
+check('com o aceite, mas a empresa em "classe": a classe', V.retratoPublico(A, ctx).agentes.map((a) => a.nome).join('|') === 'Baluarte Veterano|Aprendiz|Agente de IA');
+A.company.settings.vitrine.nomes = 'primeiro';
+// O nome de quem entrou sem nome no Keycloak é o e-mail (server/auth.js); "primeiro" não pode publicá-lo, nem com o aceite.
 const nomeBeatriz = A.getAgent('beatriz').name;
 for (const nomeRuim of ['beatriz.q@acme-secreta.com.br', '<img/src=x/onerror=alert(1)>', 'bquintela1987']) {
   A.getAgent('beatriz').name = nomeRuim;
@@ -121,6 +130,8 @@ for (const nomeRuim of ['beatriz.q@acme-secreta.com.br', '<img/src=x/onerror=ale
   check(`nomes "primeiro": "${nomeRuim}" não sai (cai para a classe)`, !JSON.stringify(rr).includes(nomeRuim) && !JSON.stringify(rr).includes('acme-secreta') && bea?.nome === 'Aprendiz');
 }
 A.getAgent('beatriz').name = nomeBeatriz;
+delete A.state.estacoes.mariana.primeiroNome;
+delete A.state.estacoes.beatriz.primeiroNome;
 A.company.settings.vitrine.nomes = 'classe';
 A.company.settings.estacoes = false;
 check('estações desligadas na empresa: nenhuma estação no retrato', V.retratoPublico(A, ctx).agentes.every((a) => a.estacao === null));
@@ -169,7 +180,7 @@ const FORMAS = new Set(['{"tipo":"agente","id":"*","status":"working"}', '{"tipo
   '{"tipo":"estacao","id":"*","ev":{"tipo":"gesto","gesto":"comemorar"}}',
   '{"tipo":"estacao","id":"*","ev":{"tipo":"pedido","assinatura":{"energia":0.8,"escala":"epica","intencao":"consertar","rajada":3}}}',
   '{"tipo":"estacao","id":"*","ev":{"tipo":"agente","paralelo":12}}', '{"tipo":"estacao","id":"*","ev":{"tipo":"agente"}}',
-  '{"tipo":"evento","id":"*","ev":{"tipo":"nivel","nivel":7}}', '{"tipo":"aplauso","total":1000000000,"n":50}']);
+  '{"tipo":"aplauso","n":50}']);
 const formas = evs.map((e) => JSON.stringify({ ...e, ...(e.id ? { id: '*' } : {}) }));
 check('só as formas de evento do contrato, exatamente', formas.length === FORMAS.size && formas.every((f) => FORMAS.has(f)) || (console.log('   formas:', formas), false));
 check('avisos de quem pediu para sumir ou de funções são descartados', !evs.some((e) => e.id === V.idOpaco(A.id, 'roberto') || e.id === V.idOpaco(A.id, 'executor-noturno')));
@@ -182,9 +193,9 @@ check('avisos de quem pediu para sumir ou de funções são descartados', !evs.s
   check('paralelo: 0, negativo e lixo somem; 2,9 vira 2; 13 vira 12', par(0) === undefined && par(-4) === undefined && par('x') === undefined && par(null) === undefined && par(2.9) === 2 && par(1) === 1 && par(12) === 12 && par(13) === 12);
   check('gesto: só os quatro da lista', ['comemorar', 'acenar', 'pensar', 'forjar'].every((g) => est({ tipo: 'gesto', gesto: g }).ev.gesto === g) && ['', 'COMEMORAR', 'dançar', null, 7].every((g) => est({ tipo: 'gesto', gesto: g }) === null));
   check('gesto com estações desligadas na empresa não sai', (() => { A.company.settings.estacoes = false; const r = est({ tipo: 'gesto', gesto: 'acenar' }); A.company.settings.estacoes = true; return r === null; })());
-  check('nível: lixo some; o título nunca sai', ['7', 0, 61, 7.5, null].every((n) => V.eventoPublico(A, { type: 'rpg', id: 'mariana', nivel: n }) === null) && JSON.stringify(V.eventoPublico(A, { type: 'rpg', id: 'mariana', nivel: 60, titulo: 'Plano de demissões' })) === `{"tipo":"evento","id":"${V.idOpaco(A.id, 'mariana')}","ev":{"tipo":"nivel","nivel":60}}`);
+  check('nível: a subida de nível não sai, nem válida, nem de quem nunca ligou a estação', [7, 60, 1, '7', 0, 61, 7.5, null].every((n) => V.eventoPublico(A, { type: 'rpg', id: 'mariana', nivel: n, titulo: 'Plano de demissões' }) === null) && V.eventoPublico(A, { type: 'rpg', id: 'lucas-backend', nivel: 9 }) === null);
   const apl = (m) => JSON.stringify(V.eventoPublico(A, { type: 'aplauso', ...m }));
-  check('aplauso: n abaixo de 1 some; total de lixo vira 0; teto de n 50 e de total 1e9', apl({ n: 0, total: 3 }) === 'null' && apl({ n: 'x' }) === 'null' && apl({ n: 2, total: 'x' }) === '{"tipo":"aplauso","total":0,"n":2}' && apl({ n: 2.7, total: -9 }) === '{"tipo":"aplauso","total":0,"n":2}' && apl({ n: 1e6, total: 1e20 }) === '{"tipo":"aplauso","total":1000000000,"n":50}');
+  check('aplauso: só o n (teto 50); n abaixo de 1 some; o total nunca sai', apl({ n: 0, total: 3 }) === 'null' && apl({ n: 'x' }) === 'null' && apl({ n: 2, total: 'x' }) === '{"tipo":"aplauso","n":2}' && apl({ n: 2.7, total: 9 }) === '{"tipo":"aplauso","n":2}' && apl({ n: 1e6, total: 1e20 }) === '{"tipo":"aplauso","n":50}');
 }
 
 // ---------------- HTTP: rotas reais com um servidor local ----------------
@@ -285,16 +296,17 @@ V.LIMITES.conexoesTotal = 0;
 check('teto global de conexões de eventos (todas as empresas): 503', (await fetch(`${base}/api/vitrine/acme-teste/eventos`, { headers: { 'x-forwarded-for': '198.51.100.201' } })).status === 503);
 V.LIMITES.conexoesTotal = totalAntes;
 
-// ---------------- nível de RPG pelo tempo real do servidor (gancho do retrato) ----------------
+// ---------------- o nível de RPG no tempo real do servidor (gancho do retrato) não sai ----------------
 // Endereços da rede de documentação (198.51.100.x) pelo X-Forwarded-For: o 127.0.0.1 já gastou as 60 consultas do minuto.
+// A Beatriz nunca ligou a estação (sem sessão nenhuma) e tem nível pelas tarefas: nem ela nem ninguém aparece com nível.
 const xff = (ip) => ({ 'x-forwarded-for': ip });
-snapshotHooks.push((store, a) => (store === A ? { rpg: { nivel: { mariana: 7, beatriz: '9', 'lucas-backend': 61 }[a.id], titulo: 'balão confidencial', xp: 1234 } } : null));
+snapshotHooks.push((store, a) => (store === A ? { rpg: { nivel: { mariana: 7, beatriz: 9, 'lucas-backend': 12 }[a.id], titulo: 'balão confidencial', xp: 1234 } } : null));
 const gn = await fetch(`${base}/api/vitrine/acme-teste`, { headers: xff('198.51.100.67') });
 const gnt = await gn.text();
 const gnj = JSON.parse(gnt);
-const nivelDe = (r, id) => r.agentes.find((x) => x.id === V.idOpaco(A.id, id))?.nivel;
-check('GET público: nível do RPG só quando é inteiro de 1 a 60, sem título nem pontos', gn.status === 200 && nivelDe(gnj, 'mariana') === 7 && nivelDe(gnj, 'beatriz') === null && nivelDe(gnj, 'lucas-backend') === null && !gnt.includes('1234') && vazou(gnt).length === 0 || (console.log('   retrato:', gnt.slice(0, 300)), false));
-check('retrato sem ctx (como a ponte chama) usa o tempo real do servidor', nivelDe(V.retratoPublico(A), 'mariana') === 7);
+const semNivel = (r) => r.agentes.length > 0 && r.agentes.every((x) => !('nivel' in x));
+check('GET público com o RPG dando nível a todos (a Beatriz nunca ligou a estação): ninguém aparece com nível, nem título, nem pontos', gn.status === 200 && !A.state.estacoes.beatriz.sessoes && semNivel(gnj) && !/"nivel"|1234/.test(gnt) && vazou(gnt).length === 0 || (console.log('   retrato:', gnt.slice(0, 300)), false));
+check('retrato sem ctx (como a ponte chama), com o tempo real do servidor: sem nível', semNivel(V.retratoPublico(A)));
 
 // ---------------- torcida: aplauso anônimo pela rota pública ----------------
 V.LIMITES.aplausoLoteMs = 300;
@@ -318,8 +330,8 @@ check('vitrine desligada: 404 e nada conta', (await aplaudirHttp('198.51.100.62'
 check('endereço de vitrine inválido: 404', (await aplaudirHttp('198.51.100.63', 'AB')).status === 404);
 await espera(500);
 const lotes = torcida.filter((e) => e.tipo === 'aplauso');
-check('os aplausos de um segundo saem num aviso só ({ tipo, total, n })', lotes.length === 1 && JSON.stringify(lotes[0]) === `{"tipo":"aplauso","total":${total0 + 2},"n":2}` || (console.log('   lotes:', lotes), false));
-check('o total fica guardado na empresa e sai no retrato', A.state.torcida?.total === total0 + 2 && (await (await fetch(`${base}/api/vitrine/acme-teste`, { headers: xff('198.51.100.64') })).json()).aplausos === total0 + 2);
+check('os aplausos de um segundo saem num aviso só ({ tipo, n }, sem o total)', lotes.length === 1 && JSON.stringify(lotes[0]) === '{"tipo":"aplauso","n":2}' || (console.log('   lotes:', lotes), false));
+check('o total fica guardado na empresa e não sai no retrato', A.state.torcida?.total === total0 + 2 && !('aplausos' in (await (await fetch(`${base}/api/vitrine/acme-teste`, { headers: xff('198.51.100.64') })).json())));
 // teto por empresa, que vale para o servidor e para a ponte somados
 const tetoAntes = V.LIMITES.aplausosPorMinutoEmpresa;
 V.LIMITES.aplausosPorMinutoEmpresa = 3;
@@ -358,8 +370,8 @@ check('mapa de quem aplaudiu cheio: endereço novo recebe 429 (a memória não c
 V.LIMITES.ipsNaJanela = ipsAntesAplauso;
 await espera(500);
 const ultimo = torcida.filter((e) => e.tipo === 'aplauso').at(-1);
-check('segundo lote: n com teto de 50 e o total certo', JSON.stringify(ultimo) === `{"tipo":"aplauso","total":${total0 + tetoAntes},"n":50}` || (console.log('   último:', ultimo), false));
-check('fluxo da torcida: só aplauso e atualizar, nada sensível', torcida.every((e) => (e.tipo === 'aplauso' && Object.keys(e).join() === 'tipo,total,n') || JSON.stringify(e) === '{"tipo":"atualizar"}') && vazou(brutoTorcida).length === 0 && idsVazados(brutoTorcida).length === 0);
+check('segundo lote: n com teto de 50, e o total certo só dentro da empresa', JSON.stringify(ultimo) === '{"tipo":"aplauso","n":50}' && V.totalDeAplausos(A) === total0 + tetoAntes || (console.log('   último:', ultimo), false));
+check('fluxo da torcida: só aplauso (tipo e n) e atualizar, nada sensível', torcida.every((e) => (e.tipo === 'aplauso' && Object.keys(e).join() === 'tipo,n') || JSON.stringify(e) === '{"tipo":"atualizar"}') && vazou(brutoTorcida).length === 0 && idsVazados(brutoTorcida).length === 0);
 reqT.destroy();
 // A limpeza dos mapas do limite (auditoria de 03/12, mutante R9 vivo): com o relógio adiantado, quem aplaudiu sai do mapa
 // passados 5 s e quem consultou, passado o minuto da janela. Sem a limpeza, os dois mapas só cresceriam até o teto, e

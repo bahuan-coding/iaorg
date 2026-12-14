@@ -10,6 +10,8 @@
 // Depois da auditoria de 04/12: um repositório git de verdade nos três níveis; o aceite novo (sem ele, nem a assinatura,
 // nem o paralelo, nem o gesto saem); o nome do arquivo em nível nenhum; http fora da máquina e redirecionamento; o
 // registro 0600; a linha de comando com o DNS preso; e os textos das telas, dos README, da skill e do contrato.
+// Decisões do dono de 05/12/2026: do commit saem só contagens (o detalhe não manda mais o assunto; o servidor descarta o
+// assunto que um plugin antigo ainda mande); o primeiro nome na vitrine só com o aceite da própria pessoa (primeiroNome).
 // Uso: node scripts/test-station.mjs
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,7 +33,7 @@ let fail = 0;
 const check = (label, ok) => { console.log(`${ok ? 'OK  ' : 'FALHOU'} ${label}`); if (!ok) fail++; };
 
 // ---------------- 1. redução nos três níveis ----------------
-const S = { pedido: 'SEGREDO-PEDIDO', conteudo: 'SEGREDO-CONTEUDO', saida: 'SEGREDO-SAIDA', pasta: 'pasta-sigilosa', busca: 'SEGREDO-BUSCA', url: 'SEGREDO-URL', env: 'SEGREDO-ENV', assunto: 'ASSUNTO-SO-NO-DETALHE' };
+const S = { pedido: 'SEGREDO-PEDIDO', conteudo: 'SEGREDO-CONTEUDO', saida: 'SEGREDO-SAIDA', pasta: 'pasta-sigilosa', busca: 'SEGREDO-BUSCA', url: 'SEGREDO-URL', env: 'SEGREDO-ENV', assunto: 'ASSUNTO-NUNCA-SAI' };
 const cwd = `/home/fulano/${S.pasta}/loja`;
 const arquivo = `${cwd}/src/pagamento.js`;
 const casos = [
@@ -64,7 +66,8 @@ const extras = {
   paralelo: 3,
 };
 // O nome de arquivo também não sai em nível nenhum: nem o lido ou editado, nem os do commit (auditoria de 04/12, L7).
-const SEMPRE_PROIBIDO = [S.pedido, S.conteudo, S.saida, S.pasta, S.busca, S.url, S.env, '/home/', 'HOME', 'pagamento', 'caixa.js', 'a.ipynb'];
+// Nem o assunto do commit, desde a 0.4.0 (decisão do dono de 05/12/2026: do commit, só contagens).
+const SEMPRE_PROIBIDO = [S.pedido, S.conteudo, S.saida, S.pasta, S.busca, S.url, S.env, S.assunto, '/home/', 'HOME', 'pagamento', 'caixa.js', 'a.ipynb'];
 const CHAVES = { presenca: ['v', 'nivel', 'tipo'], atividade: ['v', 'nivel', 'tipo', 'ok', 'commit', 'historico', 'assinatura', 'paralelo'], detalhe: ['v', 'nivel', 'tipo', 'ok', 'commit', 'historico', 'assinatura', 'paralelo'] };
 for (const nivel of hook.NIVEIS) {
   let tudoLimpo = true;
@@ -74,14 +77,13 @@ for (const nivel of hook.NIVEIS) {
     const evs = hook.reduzir({ session_id: 's1', cwd, ...entrada }, nivel, extras);
     const txt = JSON.stringify(evs);
     if (SEMPRE_PROIBIDO.some((p) => txt.includes(p))) { tudoLimpo = false; console.log(`   vazou em ${nome}/${nivel}: ${txt}`); }
-    if (nivel !== 'detalhe' && txt.includes(S.assunto)) { tudoLimpo = false; console.log(`   assunto fora do detalhe em ${nome}/${nivel}`); }
     if (evs.some((e) => Object.keys(e).some((k) => !CHAVES[nivel].includes(k)))) { chavesOk = false; console.log(`   chave fora da lista em ${nome}/${nivel}: ${txt}`); }
     const esperado = nivel === 'presenca' ? (['sessao_inicio', 'sessao_fim', 'ocioso'].includes(tipo) ? tipo : 'ativo') : tipo;
     if (evs.length !== 1 || evs[0].tipo !== esperado) { tiposOk = false; console.log(`   ${nome}/${nivel}: esperava ${esperado}, veio ${txt}`); }
     // e o servidor aceita exatamente o que o hook monta
     try { est.validarEvento(evs[0]); } catch (e) { tiposOk = false; console.log(`   servidor recusou ${nome}/${nivel}: ${e.message}`); }
   }
-  check(`[${nivel}] pedido, conteúdo, saída, busca, URL, ambiente e caminhos nunca saem`, tudoLimpo);
+  check(`[${nivel}] pedido, assunto do commit, conteúdo, saída, busca, URL, ambiente e caminhos nunca saem`, tudoLimpo);
   check(`[${nivel}] só chaves da lista do nível`, chavesOk);
   check(`[${nivel}] cada evento do Claude Code vira o tipo do contrato`, tiposOk);
 }
@@ -89,7 +91,7 @@ const det = (i) => hook.reduzir({ cwd, ...casos[i][1] }, 'detalhe', extras)[0];
 const ativ = (i) => hook.reduzir({ cwd, ...casos[i][1] }, 'atividade', extras)[0];
 check('[detalhe] Read, Edit, Write e NotebookEdit não levam o nome do arquivo', [2, 5, 6, 7].every((i) => !('detalhe' in det(i)) && !/pagamento|ipynb/.test(JSON.stringify(det(i)))));
 check('[atividade] Read não leva nome de arquivo', !('detalhe' in ativ(2)));
-check('[detalhe] commit leva assunto e repositório', det(14).commit.assunto === `fix: ${S.assunto}` && det(14).commit.repo === 'loja');
+check('[detalhe] commit leva só tipo, tamanho, contagens e o repositório; o assunto não sai', JSON.stringify(det(14).commit) === JSON.stringify({ tipo: 'fix', tamanho: 'p', arquivos: 2, mais: 12, menos: 4, repo: 'loja' }));
 check('[atividade] commit leva tipo e tamanho, sem assunto nem repositório', JSON.stringify(ativ(14).commit) === JSON.stringify({ tipo: 'fix', tamanho: 'p', arquivos: 2, mais: 12, menos: 4 }));
 check('teste ok / teste falha', ativ(12).ok === true && ativ(13).ok === false);
 check('histórico só com tipos conhecidos', JSON.stringify(ativ(0).historico) === JSON.stringify({ feat: 3, fix: 9 }));
@@ -113,7 +115,7 @@ check('git e gh só contam como o comando de um trecho ("echo git commit" é ter
   ['echo git commit -m x', 'echo "git push"', 'echo gh pr create', 'git log --grep commit'].every((c) => JSON.stringify(tiposDe(c)) === '[{"tipo":"terminal"}]')
   && ['git add .\ngit commit -m x', 'cd x && git commit -m y', 'FOO=1 git commit -m x', 'if git commit -m x; then git push; fi', '(git commit -m x)'].every((c) => tiposDe(c)[0].tipo === 'commit')
   && JSON.stringify(tiposDe('git -C "minha pasta" -c user.name=x commit -m y')) === '[{"tipo":"commit","pastas":["minha pasta"]}]');
-check('[detalhe] o commit leva o repositório do próprio commit (git -C), não o da sessão; a pasta não sai', JSON.stringify(hook.reduzir({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git -C ../outro commit -m x' } }, 'detalhe', { repo: 'loja', commit: { assunto: 'fix: a', arquivos: [], repo: 'outro' } })[0].commit) === '{"tipo":"fix","tamanho":"p","arquivos":0,"mais":0,"menos":0,"assunto":"fix: a","repo":"outro"}');
+check('[detalhe] o commit leva o repositório do próprio commit (git -C), não o da sessão; a pasta e o assunto não saem', JSON.stringify(hook.reduzir({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git -C ../outro commit -m x' } }, 'detalhe', { repo: 'loja', commit: { assunto: 'fix: a', arquivos: [], repo: 'outro' } })[0].commit) === '{"tipo":"fix","tamanho":"p","arquivos":0,"mais":0,"menos":0,"repo":"outro"}');
 
 // ---------------- 2. paridade da classificação ----------------
 const tabela = [
@@ -137,10 +139,17 @@ check('valida: tipo inválido é recusado', recusa({ v: 1, tipo: 'apagar_tudo' }
 check('valida: texto com mais de 120 caracteres é recusado', recusa({ v: 1, nivel: 'detalhe', tipo: 'commit', commit: { assunto: 'x'.repeat(121) } }));
 check('valida: caractere de controle é recusado', recusa({ v: 1, nivel: 'detalhe', tipo: 'lendo', detalhe: 'a\nb' }));
 check('valida: controle de direção do texto (U+202E e afins) é recusado', recusa({ v: 1, nivel: 'detalhe', tipo: 'commit', commit: { assunto: 'fix: a\u202Eb' } }) && recusa({ v: 1, nivel: 'detalhe', tipo: 'lendo', detalhe: 'x\u2066y' }));
-check('hook: troca controle de direção por espaço (o servidor não recusa o commit)', hook.reduzir({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'detalhe', { commit: { assunto: 'fix: a\u202Eb', arquivos: [] } }).every((e) => { try { est.validarEvento(e); return true; } catch { return false; } }));
+check('hook: troca controle de direção do nome do repositório por espaço (o servidor não recusa o commit)', (() => {
+  const evs = hook.reduzir({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'detalhe', { commit: { assunto: 'fix: a\u202Eb', arquivos: [], repo: 'lo\u202Eja' } });
+  return evs.length === 1 && evs[0].commit.repo === 'lo ja' && !('assunto' in evs[0].commit) && evs.every((e) => { try { est.validarEvento(e); return true; } catch { return false; } });
+})());
 check('valida: nível desconhecido é recusado', recusa({ v: 1, nivel: 'tudo', tipo: 'lendo' }));
 const semDetalhe = est.validarEvento({ v: 1, nivel: 'atividade', tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm', arquivos: 3, mais: 120, menos: 30, assunto: 'segredo', repo: 'r' }, detalhe: 'x', extra: 'y' });
 check('valida: fora do detalhe, assunto, repo e detalhe são descartados', !JSON.stringify(semDetalhe).includes('segredo') && !('detalhe' in semDetalhe) && !('extra' in semDetalhe) && !('repo' in semDetalhe.commit));
+{ // o plugin até a 0.3.0 ainda manda o assunto no detalhe (e o 0.2.0, o nome do arquivo em `detalhe`): conferidos e descartados
+  const antigo = est.validarEvento({ v: 1, nivel: 'detalhe', tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm', arquivos: 3, mais: 120, menos: 30, assunto: 'ASSUNTO-ANTIGO', repo: 'loja' }, detalhe: 'arquivo-antigo.js' });
+  check('valida: no detalhe, o assunto e o nome do arquivo de um plugin antigo são descartados; fica o repositório', JSON.stringify(antigo) === '{"nivel":"detalhe","tipo":"commit","commit":{"tipo":"fix","tamanho":"m","arquivos":3,"mais":120,"menos":30,"repo":"loja"}}');
+}
 check('valida: números limitados e tipo de commit por lista', (() => { const e = est.validarEvento({ tipo: 'commit', commit: { tipo: 'hack', tamanho: 'xl', arquivos: -5, mais: 1e12 } }); return e.commit.tipo === 'chore' && e.commit.tamanho === 'p' && e.commit.arquivos === 0 && e.commit.mais === 1_000_000; })());
 check('valida: presença rebaixa atividade para "ativo"', est.validarEvento({ nivel: 'presenca', tipo: 'commit', commit: { tipo: 'fix' } }).tipo === 'ativo' && !('commit' in est.validarEvento({ nivel: 'presenca', tipo: 'commit', commit: { tipo: 'fix' } })));
 // campos novos: gesto, paralelo e assinatura, por lista do que pode
@@ -190,12 +199,14 @@ let refreshes = 0;
 
 const app = express();
 app.use(express.json());
-const requireCompany = (req, res, next) => { req.company = store; req.member = store.getAgent(req.headers['x-membro']); return req.member ? next() : res.status(401).end(); };
+// x-token simula a chamada por token de API (server/auth.js põe req.tokenAuth): o aceite do primeiro nome é recusado.
+const requireCompany = (req, res, next) => { req.company = store; req.member = store.getAgent(req.headers['x-membro']); if (req.headers['x-token']) req.tokenAuth = { level: 'admin' }; return req.member ? next() : res.status(401).end(); };
 est.mountStation(app, { requireCompany, need: () => (q, r, n) => n(), refresh: () => { refreshes++; }, bad: (res, msg, code = 400) => res.status(code).json({ error: msg }), wrap: (fn) => fn });
 const servidor = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
 const base = `http://127.0.0.1:${servidor.address().port}`;
 const post = (tok, body) => fetch(`${base}/api/estacao/evento`, { method: 'POST', headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}) }, body: JSON.stringify(body) }).then((r) => r.status);
 const put = (quem, body) => fetch(`${base}/api/estacao`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-membro': quem }, body: JSON.stringify(body) }).then((r) => r.json());
+const putStatus = (quem, body, extra = {}) => fetch(`${base}/api/estacao`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-membro': quem, ...extra }, body: JSON.stringify(body) }).then((r) => r.status);
 const get = (quem) => fetch(`${base}/api/estacao`, { headers: { 'x-membro': quem } }).then((r) => r.json());
 
 check('POST válido → 204', await post(tokAna, { v: 1, nivel: 'atividade', tipo: 'sessao_inicio', historico: { fix: 10, feat: 2 } }) === 204);
@@ -218,12 +229,26 @@ check('POST commit no nível detalhe → 204', await post(tokAna, { v: 1, nivel:
 const aviso = avisos.find((m) => m.type === 'estacao');
 check('aviso em tempo real { type: estacao, id, estacao, ev } sem texto livre', aviso && aviso.id === 'ana' && aviso.estacao?.on && aviso.estacao.kind === 'commit' && aviso.ev.commit.tipo === 'feat' && !JSON.stringify(aviso).includes('INTERNO'));
 const diario = store.state.events.filter((e) => e.type === 'estacao');
-check('commit no diário de obra, com assunto só porque o nível é detalhe', diario.length === 1 && diario[0].text.includes('ASSUNTO-INTERNO') && diario[0].text.includes('REPO-INTERNO'));
+check('commit no diário de obra, no nível detalhe com o repositório e sem o assunto que um plugin antigo ainda manda', diario.length === 1 && diario[0].text.includes('REPO-INTERNO') && /\+400 −10/.test(diario[0].text) && !JSON.stringify(store.state).includes('ASSUNTO-INTERNO'));
 await post(tokAna, { v: 1, nivel: 'atividade', tipo: 'commit', commit: { tipo: 'fix', tamanho: 'p', arquivos: 1, mais: 2, menos: 1, assunto: 'ASSUNTO-PROIBIDO' } });
 check('no nível atividade o diário não tem assunto', !store.state.events.some((e) => e.text.includes('ASSUNTO-PROIBIDO')) && !JSON.stringify(store.state.estacoes).includes('ASSUNTO-PROIBIDO'));
 await post(tokAna, { v: 1, nivel: 'atividade', tipo: 'push' });
 check('push entra no diário', store.state.events.some((e) => e.type === 'estacao' && /enviou o código/.test(e.text)));
 check('commit pede atualização do retrato (arquétipo pode mudar)', refreshes >= 2);
+// o aceite do primeiro nome na vitrine (decisão do dono de 05/12/2026): começa desligado, só a própria pessoa liga, na tela
+{
+  const g0 = await get('beto');
+  const lixo = await putStatus('beto', { primeiroNome: 'sim' });
+  const porToken = await putStatus('beto', { primeiroNome: true }, { 'x-token': '1' });
+  const g1 = await get('beto');
+  const liga = await put('beto', { primeiroNome: true });
+  const desliga = await put('beto', { primeiroNome: false });
+  check(`primeiroNome: começa desligado; lixo → ${lixo}; por token → ${porToken} (nada muda); pela sessão liga e desliga, e o estado guarda`,
+    g0.primeiroNome === false && lixo === 400 && porToken === 403 && g1.primeiroNome === false && liga.primeiroNome === true && desliga.primeiroNome === false
+    && store.state.estacoes.beto.primeiroNome === false && (await get('ana')).primeiroNome === false);
+  delete store.state.estacoes.beto.primeiroNome;
+  check('primeiroNome: estado de antes do campo vale como desligado', (await get('beto')).primeiroNome === false);
+}
 
 // gesto, pedido com assinatura e subagentes pelo POST de verdade
 avisos.length = 0;
@@ -560,9 +585,10 @@ rodarHook({ hook_event_name: 'SubagentStart', agent_type: 'x', cwd: tmp });
 check('presença: pedido e subagente viram "ativo", sem assinatura nem paralelo, e nada se conta', eventosDoRegistro().length >= 1 && eventosDoRegistro().every((e) => e.tipo === 'ativo' && !('assinatura' in e) && !('paralelo' in e)) && !fs.existsSync(path.join(dadosReais, 'estacao-pedidos')) && !fs.existsSync(path.join(dadosReais, 'estacao-agentes')));
 cli(['--nivel=atividade'], comDados);
 
-// k2) um repositório git de verdade (auditoria de 04/12, M5): é dele que saem o assunto e o repositório no detalhe.
-//     O e-mail do autor e o nome dos arquivos do commit nunca saem; o assunto é o primeiro parágrafo da mensagem (L1);
-//     git -C <pasta> commit lê o commit dessa pasta, e "echo git commit" não reenvia o último commit (L11).
+// k2) um repositório git de verdade (auditoria de 04/12, M5): do commit saem o tipo, o tamanho e as contagens e, no
+//     detalhe, o nome do repositório. O assunto (o primeiro parágrafo da mensagem, desde a 0.4.0), o e-mail do autor e
+//     o nome dos arquivos do commit nunca saem; git -C <pasta> commit lê o commit dessa pasta, e "echo git commit" não
+//     reenvia o último commit (L11).
 {
   const { execFileSync } = await import('node:child_process');
   const repoT = fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-teste-git-'));
@@ -584,8 +610,8 @@ cli(['--nivel=atividade'], comDados);
   check('[git de verdade, atividade] o commit leva tipo, tamanho, arquivos e linhas; nem assunto, nem repositório, nem e-mail, nem nome de arquivo',
     JSON.stringify(doCommit.atividade.evs.find((e) => e.tipo === 'commit')?.commit) === '{"tipo":"fix","tamanho":"p","arquivos":1,"mais":1,"menos":0}' && nada(doCommit.atividade.txt, ['SEGREDO', repoNome]));
   const cDet = doCommit.detalhe.evs.find((e) => e.tipo === 'commit')?.commit;
-  check(`[git de verdade, detalhe] o assunto é o primeiro parágrafo, as duas linhas juntas ("${cDet?.assunto}"), e vai o nome do repositório; e-mail e nome de arquivo não`,
-    cDet?.assunto === 'fix: tela SEGREDO-LINHA2' && cDet.repo === repoNome && cDet.tipo === 'fix' && nada(doCommit.detalhe.txt));
+  check('[git de verdade, detalhe] o commit leva tipo, tamanho, arquivos, linhas e o nome do repositório; nem assunto (as duas linhas da mensagem), nem e-mail, nem nome de arquivo',
+    JSON.stringify(cDet) === JSON.stringify({ tipo: 'fix', tamanho: 'p', arquivos: 1, mais: 1, menos: 0, repo: repoNome }) && nada(doCommit.detalhe.txt, ['SEGREDO', 'fix: tela']));
   // git -C <pasta> commit: lê o commit dessa pasta, com a sessão fora de qualquer repositório; -C numa pasta sem git não
   // manda o commit da sessão; "echo git commit" é terminal
   limparRegistro(); rodarHook(bash(`git -C ${repoT} commit -m x`, tmp));
@@ -594,7 +620,7 @@ cli(['--nivel=atividade'], comDados);
   const cForaDoRepo = eventosDoRegistro();
   limparRegistro(); rodarHook(bash('echo git commit -m x'));
   const eco = eventosDoRegistro();
-  check('[git de verdade] git -C <pasta> commit lê o commit dessa pasta (e o repositório é o dela), com a sessão fora de qualquer repositório', comC?.assunto === 'fix: tela SEGREDO-LINHA2' && comC.repo === repoNome);
+  check('[git de verdade] git -C <pasta> commit lê o commit dessa pasta (e o repositório é o dela), com a sessão fora de qualquer repositório; o assunto não sai', comC?.tipo === 'fix' && comC.arquivos === 1 && comC.repo === repoNome && !('assunto' in comC) && !JSON.stringify(comC).includes('SEGREDO'));
   check('[git de verdade] git -C <pasta sem git> commit, com a sessão no repositório: "terminal", sem o commit da sessão', JSON.stringify(cForaDoRepo.map((e) => e.tipo)) === '["terminal"]' && !JSON.stringify(cForaDoRepo).includes('SEGREDO'));
   check('[git de verdade] "echo git commit" não é commit: "terminal", sem o último commit', JSON.stringify(eco.map((e) => e.tipo)) === '["terminal"]' && !JSON.stringify(eco).includes('SEGREDO'));
   // ao abrir a sessão: só a contagem por tipo dos 90 dias, uma vez por dia por repositório
@@ -604,6 +630,21 @@ cli(['--nivel=atividade'], comDados);
   limparRegistro(); rodarHook({ hook_event_name: 'SessionStart', source: 'startup', cwd: repoT });
   const ini2 = eventosDoRegistro().find((e) => e.tipo === 'sessao_inicio');
   check('[git de verdade] ao abrir a sessão, só a contagem por tipo dos 90 dias ({ fix: 1 }), uma vez por dia por repositório', JSON.stringify(ini) === '{"v":1,"nivel":"atividade","tipo":"sessao_inicio","historico":{"fix":1}}' && JSON.stringify(ini2) === '{"v":1,"nivel":"atividade","tipo":"sessao_inicio"}');
+  // num worktree (auditoria de 14/12): o nome da pasta do worktree é texto livre, muitas vezes a tarefa; no detalhe, o
+  // repositório é o do principal, no commit e no push
+  const wt = path.join(path.dirname(repoT), `revisao-contrato-cliente-acme-${process.pid}`);
+  g('worktree', 'add', '-q', '-b', 'tarefa-sigilosa', wt);
+  const gw = (...a) => execFileSync('git', ['-C', wt, ...a], { stdio: 'ignore', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+  fs.writeFileSync(path.join(wt, 'outro.js'), 'y\n'); gw('add', '-A'); gw('commit', '-q', '-m', 'feat: outra');
+  cli(['--nivel=detalhe'], comDados);
+  limparRegistro(); rodarHook(bash('git commit -m y', wt)); rodarHook(bash('git push', wt));
+  const doWt = eventosDoRegistro();
+  const txtWt = fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8') : '';
+  check(`[git de verdade, detalhe] num worktree, o commit e o push levam o nome do repositório principal (${doWt.map((e) => e.commit?.repo).filter(Boolean).join(', ')}), nunca o nome da pasta do worktree`,
+    doWt.find((e) => e.tipo === 'commit')?.commit?.repo === repoNome && doWt.find((e) => e.tipo === 'push')?.commit?.repo === repoNome && !txtWt.includes('revisao-contrato') && !txtWt.includes('tarefa-sigilosa'));
+  check('nomeDoRepo: o principal, um worktree dele e uma pasta sem git', typeof hook.nomeDoRepo === 'function' && hook.nomeDoRepo(repoT) === repoNome && hook.nomeDoRepo(wt) === repoNome && hook.nomeDoRepo(tmp) === path.basename(tmp));
+  cli(['--nivel=atividade'], comDados);
+  fs.rmSync(wt, { recursive: true, force: true });
   fs.rmSync(repoT, { recursive: true, force: true });
 }
 
@@ -727,22 +768,40 @@ const EVENTOS_DO_HOOK = ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'Pos
 check(`hooks.json: os ${todosHooks.length} hooks dos ${EVENTOS_DO_HOOK.length} eventos são assíncronos, com tempo-limite acima de 6 s, e rodam o estacao.mjs`, todosHooks.length === EVENTOS_DO_HOOK.length && EVENTOS_DO_HOOK.every((e) => todosHooks.some((h) => h.evento === e)) && todosHooks.every((h) => h.type === 'command' && h.async === true && Number(h.timeout) > 6 && /hooks\/estacao\.mjs/.test(h.command)));
 fs.rmSync(tmp, { recursive: true, force: true });
 
-// ---------------- 8. os textos (auditoria de 04/12: G1, M1, M2, M4, L7 e M5) ----------------
-// A tela onde a pessoa decide, os README, a skill e o contrato não podem voltar a dizer menos do que sai.
+// ---------------- 8. os textos (auditoria de 04/12: G1, M1, M2, M4, L7 e M5; decisões do dono de 05/12) ----------------
+// A tela onde a pessoa decide, os README, a skill e o contrato não podem voltar a dizer menos do que sai, nem dizer que
+// sai o que deixou de sair (o assunto do commit; na vitrine, o nível e o total de aplausos).
 const ler = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
-const TEXTOS = ['public/mundos-ui.js', 'public/mundo.js', 'README.md', 'plugins/iaorg/README.md', 'plugins/iaorg/skills/estacao/SKILL.md', 'docs/estacao/CONTRATO.md', 'server/vitrine.js'];
+// Depois da auditoria de 14/12, também os documentos da Arena e do RPG que descrevem a vitrine, a ponte e o painel público.
+const TEXTOS = ['public/mundos-ui.js', 'public/mundo.js', 'README.md', 'plugins/iaorg/README.md', 'plugins/iaorg/skills/estacao/SKILL.md', 'docs/estacao/CONTRATO.md', 'server/vitrine.js',
+  'docs/arena/INTERFACES.md', 'docs/rpg/INTERFACES.md', 'docs/rpg/VISAO.md', 'docs/arena/roadmap/08-interface-de-espectador.md'];
 const ANTIGOS = [/só o tipo de atividade/i, /só a classe, o status/i, /só classe, status e tipo/i, /aparecem só a classe/i, /\*\*O que sai:\*\* o tipo de atividade/,
-  /o nome do repositório e o nome do arquivo/, /só o nome do arquivo e o do repositório/, /o repositório e o arquivo/, /o nome do arquivo lido ou editado, sem a pasta/];
+  /o nome do repositório e o nome do arquivo/, /só o nome do arquivo e o do repositório/, /o repositório e o arquivo/, /o nome do arquivo lido ou editado, sem a pasta/,
+  // até a 0.3.0: o assunto do commit no detalhe; na vitrine, o nível e o total de aplausos, e o primeiro nome sem o aceite
+  /o assunto do commit e o nome do repositório/, /o assunto do commit \(o primeiro parágrafo da mensagem\) e o nome/, /sai como foi escrito/,
+  /o foco do pedido \(abaixo\), o assunto do commit/, /o total de aplausos e, de cada pessoa/, /o nível, o status/, /o seu nível, o status/,
+  /o seu nível, o tipo de cada evento/, /a classe, o estado, o nível e o tipo/, /O primeiro nome de cada pessoa e de cada agente/,
+  // os de antes de 14/12 nos documentos da Arena e do RPG: o total no aplauso da vitrine, o nível no retrato público e no
+  // painel público, e o assunto do commit dentro da empresa
+  /tipo: 'aplauso', total/, /no retrato público, `agentes\[\]\.nivel`/, /na vitrine, `\{ tipo: 'evento', id, ev: \{ tipo: 'nivel'/,
+  /A versão pública mostra classe, nível/, /com classe, nível e estado/, /fora, classe, nível/, /repositório e assunto do commit/];
 const voltaram = TEXTOS.flatMap((f) => ANTIGOS.filter((re) => re.test(ler(f))).map((re) => `${f}: ${re}`));
-check(`textos: nenhum diz que sai só o tipo de atividade, que a vitrine mostra só a classe e o status, nem que o nome do arquivo sai${voltaram.length ? ` (${voltaram.join('; ')})` : ''}`, !voltaram.length);
+check(`textos: nenhum diz que sai só o tipo de atividade, que a vitrine mostra só a classe e o status, que o nome do arquivo ou o assunto do commit saem, nem que a vitrine mostra o nível ou o total de aplausos${voltaram.length ? ` (${voltaram.join('; ')})` : ''}`, !voltaram.length);
 const ui = ler('public/mundos-ui.js');
-const VITRINE_COMPLETA = 'nível, o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits';
-check('telas: a Minha mesa diz a assinatura, os subagentes e o histórico; as duas explicações da vitrine dizem o nível, o gesto, a energia, a rajada e o paralelo; a pausa diz que os eventos ainda saem',
+const VITRINE_COMPLETA = 'o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits';
+check('telas: a Minha mesa diz a assinatura, os subagentes e o histórico; as duas explicações da vitrine dizem o gesto, a energia, a rajada e o paralelo; a pausa diz que os eventos ainda saem',
   ui.includes('a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na sua máquina), quantos subagentes começaram no último minuto e, uma vez por dia em cada repositório, quantos commits seus de cada tipo')
   && ui.split(VITRINE_COMPLETA).length === 3 && ui.includes('Os eventos ainda saem da sua máquina'));
 check('README e README do plugin: a assinatura de cada pedido e os subagentes em cada nível; a seção 5.1 cita a estação; a do plugin tem o gesto',
   ['README.md', 'plugins/iaorg/README.md'].every((f) => ler(f).includes('a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na máquina; o texto não sai), quantos subagentes começaram no último minuto'))
   && ler('README.md').includes('a estação ao vivo (`/iaorg:estacao`)') && ler('plugins/iaorg/README.md').includes('/iaorg:estacao gesto'));
+check('assunto do commit: a Minha mesa, os dois README, a skill e o contrato dizem que o assunto e a mensagem dos commits nunca saem',
+  ui.includes('Nunca saem o texto dos seus pedidos, o assunto e a mensagem dos commits')
+  && ['README.md', 'plugins/iaorg/README.md', 'plugins/iaorg/skills/estacao/SKILL.md', 'docs/estacao/CONTRATO.md'].every((f) => ler(f).includes('o assunto e a mensagem dos commits')));
+check('vitrine: a tela dos Ajustes, o README e o contrato dizem que o nível e o total de aplausos nunca aparecem; a Minha mesa tem o aceite do primeiro nome, com o mesmo rótulo que a skill cita',
+  ui.includes('Nunca aparecem o nível de cada um, o total de aplausos') && ler('README.md').includes('o nível de cada um, o total de aplausos')
+  && ler('docs/estacao/CONTRATO.md').includes('Nunca o nível de cada um, o total de aplausos')
+  && ui.includes('id="muPrimeiroNome"') && ui.includes('Aparecer na vitrine com o meu primeiro nome') && ler('plugins/iaorg/skills/estacao/SKILL.md').includes('"Aparecer na vitrine com o meu primeiro nome"'));
 check('aceite novo: o hook, a skill e o contrato falam da mesma linha ("Aceite novo: falta") e do mesmo comando (/iaorg:estacao ligar)',
   ['plugins/iaorg/hooks/estacao.mjs', 'plugins/iaorg/skills/estacao/SKILL.md', 'docs/estacao/CONTRATO.md'].every((f) => ler(f).includes('Aceite novo: falta') && ler(f).includes('/iaorg:estacao ligar')));
 

@@ -13,7 +13,7 @@ const CHAVE = /^[a-z][A-Za-z0-9_]{0,23}$/;
 // DIRECAO.md). Só números, lógicos, nulos, códigos curtos, listas e objetos pequenos com o mesmo tipo de valor.
 const CHAVES_EV = new Set([
   'tipo', 'ok', 'fase', 'estado', 'deduzido', 'assinatura', 'intencao', 'forca', 'tamanho', 'passos', 'passo', 'paralelo',
-  'equipe', 'frente', 'papeis', 'modelo', 'oficio', 'id', 'idadeMs', 'resultado', 'remotos', 'commit', 'nivel', 'bateria',
+  'equipe', 'frente', 'papeis', 'modelo', 'oficio', 'id', 'idadeMs', 'resultado', 'remotos', 'commit', 'bateria',
   'passou', 'falhou', 'ritmo', 'volta', 'marcos', 'cumpridos', 'progresso', 'mediana', 'nota', 'formato', 'veredito',
   'alvo', 'ref', 'tipo_tarefa', 'agente', 'fim', 'faixa', 'n', 'total', 'gesto', 'acao', 'escala', 'energia', 'rajada',
   'quantos', 'notas', 'unidade', 'valor', 'referencia', 'causa', 'espera',
@@ -101,7 +101,8 @@ export function errosDaGravacaoPublica(g) {
       for (const k of Object.keys(h)) if (!CHAVES_HEROI.has(k)) erro(`config.herois[${i}]`, `chave fora da lista (${k.slice(0, 24)})`);
       if (typeof h.quem !== 'string' || !HEROI_NEUTRO.test(h.quem)) erro(`config.herois[${i}].quem`, 'não é código neutro (h1, h2…)');
       if (h.agente !== undefined && typeof h.agente !== 'boolean') erro(`config.herois[${i}].agente`, 'não é lógico');
-      if (h.nivel !== undefined && h.nivel !== null && !(inteiro(h.nivel) && h.nivel >= 1 && h.nivel <= 60)) erro(`config.herois[${i}].nivel`, 'fora de 1 a 60');
+      // o nível exato ordena as pessoas por volume de trabalho: não vai à pública (decisão de 05/12/2026)
+      if (h.nivel !== undefined && h.nivel !== null) erro(`config.herois[${i}].nivel`, 'o nível exato não vai à pública');
       if (h.historico !== undefined) {
         if (!h.historico || typeof h.historico !== 'object' || Array.isArray(h.historico)) erro(`config.herois[${i}].historico`, 'não é objeto');
         else for (const [k, v] of Object.entries(h.historico)) if (!TIPOS_COMMIT.has(k) || !(inteiro(v) && v >= 0)) erro(`config.herois[${i}].historico`, 'só contagens por tipo de commit');
@@ -131,6 +132,7 @@ export function errosDaGravacaoPublica(g) {
     const ev = e.ev;
     if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return erro(`${onde}.ev`, 'não é objeto');
     if (typeof ev.tipo !== 'string' || !CODIGO.test(ev.tipo)) erro(`${onde}.ev.tipo`, 'não é código');
+    if (ev.tipo === 'nivel') erro(`${onde}.ev.tipo`, 'evento de nível não vai à pública');
     for (const [k, v] of Object.entries(ev)) {
       if (NUNCA.has(k)) { erro(`${onde}.ev`, `chave que nunca vai à pública (${k})`); continue; }
       if (!CHAVES_EV.has(k)) { erro(`${onde}.ev`, `chave fora da lista (${k.slice(0, 24)})`); continue; }
@@ -187,7 +189,6 @@ export function camadaPublica(g) {
     if (!q) return null;
     const out = { quem: heroi(q) };
     if (typeof h.agente === 'boolean') out.agente = h.agente;
-    if (inteiro(h.nivel) && h.nivel >= 1 && h.nivel <= 60) out.nivel = h.nivel;
     if (h.historico && typeof h.historico === 'object' && !Array.isArray(h.historico)) {
       const hist = {};
       for (const [k, v] of Object.entries(h.historico)) if (TIPOS_COMMIT.has(k) && inteiro(v) && v >= 0) hist[k] = v;
@@ -232,7 +233,7 @@ export function camadaPublica(g) {
         ev[k] = Object.fromEntries(ent);
       } else if (folha(v)) ev[k] = CHAVES_REF.has(k) && v !== null ? ref(v) : v;
     }
-    if (typeof ev.tipo !== 'string') continue;
+    if (typeof ev.tipo !== 'string' || ev.tipo === 'nivel') continue;
     const out = { seq: e.seq, em: e.em };
     if (codigoOu(e.quem)) out.quem = heroi(e.quem);
     const pj = projeto(e.projeto);

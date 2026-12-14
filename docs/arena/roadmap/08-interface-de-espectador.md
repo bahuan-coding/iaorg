@@ -23,7 +23,7 @@ A tela que ele conhece bem do gênero: relógio e placar em cima, minimapa no ca
 | Código | O que é | Depende de | Constrói | Vota | Aceite (conferível) | Prova | Tam | Estado |
 |---|---|---|---|---|---|---|---|---|
 | AR-HUD-001 | Relógio da partida, placar do time (torres de pé de cada lado, ondas, progresso do objetivo) e indicador de dia e noite. Nunca placar por pessoa. | AR-MAPA-030, AR-PART-035 | interface | interface | o veterano lê o estado da partida em 3 s, sem clicar | foto do topo em três momentos e a ficha | M | a fazer |
-| AR-HUD-002 | Retratos dos heróis no topo, com classe, nível e estado (trabalhando, descansando, fora). | AR-HUD-001, AR-PART-007 | interface | interface | com 3, 10 e 20 heróis a barra continua legível e não tapa a cena | três fotos | M | a fazer |
+| AR-HUD-002 | Retratos dos heróis no topo, com classe e estado (trabalhando, descansando, fora); o nível, só na interna (decisão do dono de 05/12/2026: o nível de cada pessoa não sai da empresa). | AR-HUD-001, AR-PART-007 | interface | interface | com 3, 10 e 20 heróis a barra continua legível e não tapa a cena | três fotos | M | a fazer |
 | AR-HUD-003 | A barra da mana do time. | AR-PART-018 | interface | interface | na fonte pública mostra a faixa; na interna, a fração | par de fotos | P | a fazer |
 
 ### Épico B · O painel do herói
@@ -32,7 +32,7 @@ A tela que ele conhece bem do gênero: relógio e placar em cima, minimapa no ca
 |---|---|---|---|---|---|---|---|---|
 | AR-HUD-004 | Painel do herói, ao clicar nele ou no retrato: classe e o que ela significa, nível, barra de experiência, as quatro habilidades, os itens e o histórico recente. | AR-HUD-002, AR-PART-031, AR-PART-037 | interface | interface | cada campo do painel aponta para um fato de trabalho; nada é decorativo | foto do painel com a legenda de cada campo | M | a fazer |
 | AR-HUD-005 | Seguir um herói: a câmera acompanha até o espectador soltar. | AR-HUD-004, AR-NARR-017 | interface | interface | o herói seguido fica no centro por dois minutos de partida cheia | gravação curta | P | a fazer |
-| AR-HUD-006 | Pública e interna no painel: fora, classe, nível, habilidades e tipos de lance; dentro, também nome, repositório e assunto do commit, conforme o nível da pessoa. | AR-HUD-004 | interface | privacidade | na fonte pública nenhum campo do painel tem texto livre | teste e par de fotos | P | a fazer |
+| AR-HUD-006 | Pública e interna no painel: fora, classe, habilidades e tipos de lance; dentro, também o nível, o nome e, no nível `detalhe` da estação, o repositório. O assunto do commit não sai da máquina de quem trabalha, nem para dentro da empresa (decisões do dono de 05/12/2026). | AR-HUD-004 | interface | privacidade | na fonte pública nenhum campo do painel tem texto livre | teste e par de fotos | P | a fazer |
 
 ### Épico C · O minimapa e o registro
 

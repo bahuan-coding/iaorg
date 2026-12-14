@@ -99,7 +99,7 @@ export function equipamentoDe(nivel)  // { capa, elmo, aura }  (o que o personag
 - ao subir de nível, avisa: `{ type: 'rpg', id, nivel, titulo }`;
 - `GET /api/rpg` (sessão): a ficha de quem pede.
 
-A Estação repassa: no retrato público, `agentes[].nivel`; na vitrine, `{ tipo: 'evento', id, ev: { tipo: 'nivel', nivel } }`; em `public/app.js`, `case 'rpg'` chama `office.evento(msg.id, { tipo: 'nivel', nivel: msg.nivel, titulo: msg.titulo })`.
+O nível fica dentro da empresa (decisão do dono de 05/12/2026): em `public/app.js`, `case 'rpg'` chama `office.evento(msg.id, { tipo: 'nivel', nivel: msg.nivel, titulo: msg.titulo })`, no escritório. O retrato público não leva o nível, e a vitrine descarta o aviso `rpg`; a ponte manda `nivel: null` em cada agente, e a função do site recusa qualquer outro valor e o evento de nível.
 
 Na demonstração sem servidor, a Interface de jogo aplica as mesmas regras puras no navegador.
 
@@ -145,7 +145,7 @@ A ponte (em `mundos/`) guarda o último retrato e os últimos 200 eventos por en
 
 ## 10. Torcida
 
-`POST /api/vitrine/:slug/aplauso` sem corpo (204 ou 429), no servidor e na ponte. No escritório, o aviso `{ type: 'aplauso', total, n }`; na vitrine, `{ tipo: 'aplauso', total, n }`; no motor, `office.aplauso(n)`.
+`POST /api/vitrine/:slug/aplauso` sem corpo (204 ou 429), no servidor e na ponte. No escritório, o aviso `{ type: 'aplauso', total, n }`; na vitrine, `{ tipo: 'aplauso', n }` (o total fica na empresa: decisão do dono de 05/12/2026; a ponte manda `total: 0`, e a função do site recusa outro valor); no motor, `office.aplauso(n)`.
 
 ## 11. Como conferir
 

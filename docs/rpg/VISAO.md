@@ -12,7 +12,7 @@ Uma empresa já é um RPG: um grupo com classes diferentes, missões, um objetiv
 2. **Você joga trabalhando.** O jogo nunca pede atenção nem atrasa ninguém.
 3. **Imersão:** mundo, som, narrativa e interface contam a mesma história, na língua do mundo escolhido.
 4. **O jeito de cada um aparece.** A energia dos pedidos, o tamanho da ambição, o hábito de convocar comitês: é o seu estilo de jogo.
-5. **O que é estratégico não sai da empresa.** A versão pública mostra classe, nível, estado e tipo de evento, e mais nada.
+5. **O que é estratégico não sai da empresa.** A versão pública mostra classe, estado e tipo de evento, e mais nada. O nível de cada um fica dentro da empresa (decisão do dono de 05/12/2026).
 6. **Sem ranking.** O progresso é de cada um e do grupo. O jogo mostra o que cada pessoa faz, nunca quem faz mais.
 
 ## O laço do jogo

@@ -1,6 +1,13 @@
 # Retomar daqui
 
-## Estado em 14/12/2026, 00h23 (vale por cima do resto deste arquivo)
+## Estado em 14/12/2026, 06h30 (vale por cima do resto deste arquivo)
+
+- **Item 24 (duas versões) feito no que dependia da direção.** A interna está de pé no último commit, só em `127.0.0.1`, com o vigia de 5 minutos e o coletor da mana como serviços. O site público segue fechado, só "Em obras", sem prévias de PR, com produção só pelo Git e sem as duas publicações antigas.
+- **Estação 0.4.0:** o nível `detalhe` não manda mais o assunto do commit (o nome do repositório fica); o primeiro nome só aparece com o aceite da pessoa; vitrine, função pública e reprise não levam nível.
+- **Auditoria independente:** 7,5, doze achados, todos consertados antes do envio; o conserto não foi julgado de novo. Os relatórios `ensaio-montagem.json` e `rede.json` dos critérios precisam ser refeitos antes de abrir o portão.
+- **Com o dono:** senha do que não é produção na Netlify; aviso de uso em 50% e 80% no painel; conta, empresa e objetivo na interna; uma entrada no Claude Code do terminal para a prova com sessão real; o domínio, de que depende a prévia no celular.
+
+## Estado em 14/12/2026, 00h23
 
 - **Item 20 fechado** com o que está aqui; o que ficou em aberto está abaixo.
 - **Gravado e nos dois remotos:** a estação 0.3.0 depois da segunda auditoria (`d29e4a4`), o Episódio 1 da Arena, rodada 2 mais o conserto do júri (`34adb4d`), e a partida na versão 4 com os consertos das rodadas 7 e 8 (`15a1246`), com a faixa do minuto e os pedidos abertos em [`../arena/DIRECAO.md`](../arena/DIRECAO.md). O site público segue fechado, só "Em obras".

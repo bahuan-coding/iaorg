@@ -2,9 +2,10 @@
 // Contrato: docs/estacao/CONTRATO.md (seções 1 e 2).
 //
 // Privacidade antes de tudo: o que chega é validado por LISTA DO QUE PODE. Tudo que não está na lista é
-// descartado em silêncio, e texto livre (assunto do commit, repositório, nome de arquivo) só é guardado
-// quando a própria pessoa escolheu o nível `detalhe`. Mesmo assim esse texto nunca vai para o aviso em
-// tempo real (que a vitrine pública também ouve): fica só no diário de obra, que é interno.
+// descartado em silêncio. O único texto livre guardado é o nome do repositório, e só quando a própria pessoa
+// escolheu o nível `detalhe`; mesmo assim ele nunca vai para o aviso em tempo real (que a vitrine pública também
+// ouve): fica só no diário de obra, que é interno. O assunto do commit e o nome de arquivo, que plugins antigos
+// ainda mandam no `detalhe`, são conferidos e descartados (decisão do dono de 05/12/2026: do commit, só contagens).
 import { authenticate } from './tokens.js';
 import { runtimeFor, snapshotHooks } from './engine.js';
 import { TIPOS, arquetipoDe } from '../public/arquetipos.js';
@@ -60,8 +61,8 @@ export function textoValido(v, campo) {
 const inteiro = (v, max) => Math.min(max, Math.max(0, Math.floor(Number.isFinite(+v) ? +v : 0)));
 
 /**
- * Valida o corpo do POST e devolve só o que pode ser guardado: { nivel, tipo, ok?, commit?, detalhe?, historico? }.
- * Lança erro com mensagem em português quando o evento é recusado.
+ * Valida o corpo do POST e devolve só o que pode ser guardado: { nivel, tipo, ok?, gesto?, assinatura?, paralelo?,
+ * commit?, historico? }. Lança erro com mensagem em português quando o evento é recusado.
  */
 export function validarEvento(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) recusa('Corpo do evento ausente');
@@ -70,8 +71,9 @@ export function validarEvento(body) {
   if (!NIVEIS.includes(nivel)) recusa('Nível inválido');
   if (!TIPOS_EVENTO.includes(body.tipo)) recusa('Tipo de evento inválido');
   const detalhe = nivel === 'detalhe';
-  // Os textos são conferidos sempre (para recusar lixo), mas só guardados no nível detalhe.
-  const textoDetalhe = textoValido(body.detalhe, 'detalhe');
+  // Os textos são conferidos sempre (para recusar lixo). Só o repositório é guardado, e só no nível detalhe. O campo
+  // `detalhe` (o nome do arquivo, até o plugin 0.2.0) e o assunto do commit (até o 0.3.0) são conferidos e descartados.
+  textoValido(body.detalhe, 'detalhe');
 
   let tipo = body.tipo;
   if (nivel === 'presenca' && !TIPOS_PRESENCA.includes(tipo)) tipo = 'ativo';
@@ -94,21 +96,20 @@ export function validarEvento(body) {
   }
   if (tipo === 'commit') {
     const c = body.commit && typeof body.commit === 'object' ? body.commit : {};
-    const assunto = textoValido(c.assunto, 'assunto');
+    textoValido(c.assunto, 'assunto');
     const repo = textoValido(c.repo, 'repo');
+    // Do commit, só contagens: tipo, tamanho, arquivos e linhas. No detalhe, também o repositório.
     ev.commit = {
       tipo: TIPOS.includes(c.tipo) ? c.tipo : 'chore',
       tamanho: TAMANHOS.includes(c.tamanho) ? c.tamanho : 'p',
       arquivos: inteiro(c.arquivos, 10_000), mais: inteiro(c.mais, 1_000_000), menos: inteiro(c.menos, 1_000_000),
     };
-    if (detalhe && assunto) ev.commit.assunto = assunto;
     if (detalhe && repo) ev.commit.repo = repo;
   } else if (body.commit != null && typeof body.commit === 'object') {
     // push e pr podem dizer o repositório no nível detalhe
     const repo = textoValido(body.commit.repo, 'repo');
     if (detalhe && repo && (tipo === 'push' || tipo === 'pr')) ev.commit = { repo };
   }
-  if (detalhe && textoDetalhe) ev.detalhe = textoDetalhe;
   // O histórico é só contagem por tipo conhecido; chave desconhecida é ignorada.
   if (body.historico && typeof body.historico === 'object' && !Array.isArray(body.historico) && nivel !== 'presenca') {
     const h = {};
@@ -132,10 +133,15 @@ export function eventoPublico(ev) {
 }
 
 // ---------------- estado ----------------
-/** Estado guardado da pessoa (vai para o state.json da empresa). */
+/**
+ * Estado guardado da pessoa (vai para o state.json da empresa). `vitrine`: aparecer ou não na vitrine pública.
+ * `primeiroNome`: o aceite da própria pessoa para aparecer lá com o primeiro nome, quando a empresa escolhe mostrar
+ * nomes (sem ele, a classe); só ela muda, na Minha mesa (decisão do dono de 05/12/2026: a energia e a rajada dos
+ * pedidos dela só ficam presas ao nome com o aceite dela). Estado antigo, sem o campo, vale como sem aceite.
+ */
 export function estadoDe(store, id) {
   const todos = (store.state.estacoes ||= {});
-  return (todos[id] ||= { pausada: false, vitrine: true, nivel: 'atividade', ultimoEm: null, sessoes: 0, commits: {} });
+  return (todos[id] ||= { pausada: false, vitrine: true, primeiroNome: false, nivel: 'atividade', ultimoEm: null, sessoes: 0, commits: {} });
 }
 const permitida = (store) => store.company.settings?.estacoes !== false;
 
@@ -169,7 +175,7 @@ export function cabeNoDiario(k, agora = Date.now()) {
   return true;
 }
 
-/** Diário de obra: commit, push e PR. Texto livre só no nível detalhe. */
+/** Diário de obra: commit, push e PR. Do commit, só contagens; o nome do repositório, só no nível detalhe. */
 function anotarNoDiario(store, pessoa, ev, agora) {
   if (!cabeNoDiario(chave(store, pessoa.id), agora)) return;
   const rt = runtimeFor(store);
@@ -177,8 +183,7 @@ function anotarNoDiario(store, pessoa, ev, agora) {
   const repo = ev.commit?.repo ? ` em ${ev.commit.repo}` : '';
   if (ev.tipo === 'commit') {
     const c = ev.commit;
-    const assunto = c.assunto ? `: "${c.assunto}"` : '';
-    rt.logEvent('estacao', pessoa.id, `${quem} fez um commit de ${nomes[c.tipo]} (${tamanhos[c.tamanho]}, ${c.arquivos} ${c.arquivos === 1 ? 'arquivo' : 'arquivos'}, +${c.mais} −${c.menos})${assunto}${repo}`);
+    rt.logEvent('estacao', pessoa.id, `${quem} fez um commit de ${nomes[c.tipo]} (${tamanhos[c.tamanho]}, ${c.arquivos} ${c.arquivos === 1 ? 'arquivo' : 'arquivos'}, +${c.mais} −${c.menos})${repo}`);
   } else if (ev.tipo === 'push') rt.logEvent('estacao', pessoa.id, `${quem} enviou o código${repo}`);
   else if (ev.tipo === 'pr') rt.logEvent('estacao', pessoa.id, `${quem} abriu um Pull Request${repo}`);
 }
@@ -250,7 +255,7 @@ function minhaEstacao(store, id) {
   const est = estadoDe(store, id);
   const v = vivas.get(chave(store, id));
   return {
-    permitida: permitida(store), pausada: !!est.pausada, vitrine: est.vitrine !== false, nivel: est.nivel,
+    permitida: permitida(store), pausada: !!est.pausada, vitrine: est.vitrine !== false, primeiroNome: est.primeiroNome === true, nivel: est.nivel,
     on: !!v?.on, kind: v?.kind || null, label: v?.label || null,
     arquetipo: arquetipoDe(est.commits), contagem: { ...est.commits }, sessoes: est.sessoes || 0, ultimoEm: est.ultimoEm,
   };
@@ -286,8 +291,12 @@ export function mountStation(app, deps) {
     const est = estadoDe(req.company, req.member.id);
     if (b.pausada != null && typeof b.pausada !== 'boolean') return bad(res, 'pausada precisa ser verdadeiro ou falso');
     if (b.vitrine != null && typeof b.vitrine !== 'boolean') return bad(res, 'vitrine precisa ser verdadeiro ou falso');
+    if (b.primeiroNome != null && typeof b.primeiroNome !== 'boolean') return bad(res, 'primeiroNome precisa ser verdadeiro ou falso');
+    // O aceite do primeiro nome é da pessoa, na tela: um token (de um agente, do Claude Code) não aceita por ela.
+    if (b.primeiroNome != null && req.tokenAuth) return bad(res, 'O primeiro nome na vitrine só se aceita na Minha mesa, com você logado', 403);
     if (typeof b.pausada === 'boolean') est.pausada = b.pausada;
     if (typeof b.vitrine === 'boolean') est.vitrine = b.vitrine;
+    if (typeof b.primeiroNome === 'boolean') est.primeiroNome = b.primeiroNome;
     req.company.save();
     if (est.pausada) desligar(req.company, req.member.id, { tipo: 'sessao_fim' });
     refresh(req.company);

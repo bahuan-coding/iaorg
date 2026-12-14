@@ -7,7 +7,7 @@
 /**
  * Abre a vitrine de `slug`. Devolve { retrato, fechar() }.
  * aoRetrato(retrato) é chamado já com o primeiro retrato e a cada mudança; aoEvento(msg) a cada evento
- * ({ tipo: 'agente' | 'estacao' | 'evento' | 'nivel' | 'aplauso', ... }); aoEstado('ao-vivo' | 'sem-sinal').
+ * ({ tipo: 'agente' | 'estacao' | 'evento' | 'aplauso', ... }); aoEstado('ao-vivo' | 'sem-sinal').
  */
 export async function abrirVitrine(slug, { base = '', aoRetrato = () => {}, aoEvento = () => {}, aoEstado = () => {} } = {}) {
   const raiz = `${String(base).replace(/\/+$/, '')}/api/vitrine/${encodeURIComponent(slug)}`;

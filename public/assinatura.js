@@ -17,10 +17,11 @@ export const ESCALAS = ['pequena', 'media', 'epica'];
 export const MAX_FOCO = 3;
 export const MAX_RUNAS = 4;
 export const MAX_RAJADA = 20;
-// As runas não saem da máquina, em nível nenhum, até o dono decidir (auditoria da estação de 03/12/2026, achado A1).
-// A runa é a própria palavra escrita no pedido, só filtrada pelo dicionário: um nome em minúscula, abrindo a frase ou
-// gritado, e uma senha ou um codinome que seja palavra comum passariam. Com `false`, assinaturaValida descarta as
-// runas, e com ela o hook, o servidor e a vitrine. O cálculo fica em assinaturaDoPedido, para a decisão poder voltar.
+// As runas não saem da máquina, em nível nenhum (auditoria da estação de 03/12/2026, achado A1; o dono decidiu cortá-las
+// em 05/12/2026). A runa é a própria palavra escrita no pedido, só filtrada pelo dicionário: um nome em minúscula,
+// abrindo a frase ou gritado, e uma senha ou um codinome que seja palavra comum passariam. Com `false`,
+// assinaturaValida descarta as runas, e com ela o hook, o servidor e a vitrine. O cálculo fica em assinaturaDoPedido,
+// só na máquina: voltar a mandá-las pede outra decisão do dono e um aceite novo.
 export const RUNAS_SAEM = false;
 
 // Dicionário público de runas: palavras genéricas, sem nome de gente, de lugar ou de marca (por isso não há

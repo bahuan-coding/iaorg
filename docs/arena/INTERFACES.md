@@ -36,7 +36,7 @@ Regra de ouro: **a partida não sabe desenhar e o desenho não sabe regra.** A p
 
 ## 2. Eventos de trabalho (o que entra)
 
-São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. **O envelope abaixo foi confirmado pela equipe da partida em 01/12/2026 (rodada 1) e é o que `aplicar` recebe; a fonte ao vivo ainda não o envia (itens da fase 04).** O que a vitrine entrega hoje (`server/vitrine.js`, função `eventoPublico`) é `{ tipo: 'estacao', id, ev }`, `{ tipo: 'agente', id, status }`, `{ tipo: 'evento', id, ev }`, `{ tipo: 'aplauso', total, n }` e `{ tipo: 'atualizar' }`: sem `seq`, sem `em`, sem `projeto`, e com `id` no lugar de `quem`. O envelope proposto:
+São os eventos de [`docs/mundos/CONTRATO.md`](../mundos/CONTRATO.md) (tabela `ev.tipo`), que a estação já envia. **O envelope abaixo foi confirmado pela equipe da partida em 01/12/2026 (rodada 1) e é o que `aplicar` recebe; a fonte ao vivo ainda não o envia (itens da fase 04).** O que a vitrine entrega hoje (`server/vitrine.js`, função `eventoPublico`) é `{ tipo: 'estacao', id, ev }`, `{ tipo: 'agente', id, status }`, `{ tipo: 'evento', id, ev }` (tarefa concluída ou bloqueada; a subida de nível não sai), `{ tipo: 'aplauso', n }` (só quantos chegaram naquele segundo; o total fica na empresa) e `{ tipo: 'atualizar' }`: sem `seq`, sem `em`, sem `projeto`, e com `id` no lugar de `quem`. O envelope proposto:
 
 ```js
 { seq: 412, em: 1764558000000, quem: 'v1a2b3c4d5e', projeto: 'p7f3a', ev: { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm' } } }
@@ -171,12 +171,13 @@ A hora do dia hoje é a de Brasília, fixa em `luz.js`. O fuso da empresa é o i
 |---|---|---|
 | quem | código opaco e classe (o primeiro nome só sai se o dono ligar a opção **e** a própria pessoa aceitar; sem o aceite dela, sai a classe) | nome |
 | projeto | número da rota, sem nome | nome do repositório, no nível `detalhe` |
-| commit | tipo e tamanho | também o assunto, no nível `detalhe` |
+| commit | tipo e tamanho | também as contagens (arquivos e linhas); o assunto não sai da máquina (decisão do dono de 05/12/2026) |
 | objetivo | progresso; título só se o dono escrever um texto público | título real e marcos |
-| assinatura do pedido | energia, escala, intenção, rajada | também foco e runas, no nível `detalhe` |
+| assinatura do pedido | energia, escala, intenção, rajada | também o foco, no nível `detalhe`; as runas não saem da máquina (decisão do dono de 05/12/2026) |
 | mana | faixa (cheia, meia, baixa, vazia) | fração |
 | texto do pedido, conteúdo de arquivo, saída de comando, caminho | nunca | nunca |
-| o que a vitrine já entrega hoje e ainda não tem decisão | nome da empresa, pessoa ou agente, ligado ou não, estado, cor, aparência, classe com o significado, nível, total de aplausos: cada um entra na lista do que pode ou sai da rota (`AR-PRIV-001`) | — |
+| nível e total de aplausos | não saem (decisão do dono de 05/12/2026); se um dia saírem faixas de nível, quem nunca ligou a estação fica sem nenhuma | o nível exato, no escritório |
+| o que a vitrine já entrega hoje e ainda não tem decisão | nome da empresa, pessoa ou agente, ligado ou não, estado, cor, aparência, classe com o significado: cada um entra na lista do que pode ou sai da rota (`AR-PRIV-001`) | — |
 
 A lista do que pode sair é a única regra: o que não está nela não sai. O saneamento continua sendo o de `server/vitrine.js`.
 

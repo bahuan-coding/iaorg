@@ -24,6 +24,11 @@
 // rótulo da estação é o fixo do tipo (server/vitrine.js), o mundo é um da lista (public/worlds/index.js) e o título do
 // objetivo é vazio ou de uma lista aprovada pelo dono (vazia até a decisão AR-PRIV-001). scripts/test-ponte.mjs
 // confere que estas listas são iguais às de lá.
+//
+// O nível de cada pessoa e o total de aplausos não saem da empresa (decisão do dono de 05/12/2026). O formato fica,
+// para a página não mudar, mas sem valor: cada agente com `nivel: null`, o retrato com `aplausos: 0`, o evento de
+// aplauso com `total: 0` (o `n`, quantos chegaram naquele segundo, continua), e o evento de nível não passa. Esta é a
+// última porta: um publicador que voltasse a mandar o nível ou o total teria o envio inteiro recusado.
 import crypto from 'node:crypto';
 
 const PORTAO_ABERTO_NA_MONTAGEM = false;
@@ -111,7 +116,8 @@ function agenteValido(a) {
     if (a.arquetipo === null ? a.nome !== CATALOGO.aprendiz.titulo : !arquetipoDoCatalogo(a.arquetipo) || a.nome !== a.arquetipo.titulo) return false;
   } else if (a.arquetipo !== null || a.nome !== 'Agente de IA') return false;
   if (a.estacao !== null && !(chavesExatas(a.estacao, ['on', 'kind', 'label']) && a.estacao.on === true && TIPOS_ESTACAO.has(a.estacao.kind) && a.estacao.label === CATALOGO.rotulos[a.estacao.kind])) return false;
-  return STATUS.has(a.status) && (a.nivel === null || inteiro(a.nivel, 1, 60));
+  // o nível não sai da empresa: só null
+  return STATUS.has(a.status) && a.nivel === null;
 }
 
 /** O retrato que a ponte aceita: o de retratoPublico (server/vitrine.js) depois do corte do publicador (server/ponte.js). */
@@ -126,33 +132,35 @@ export function retratoValido(r) {
     // o título do objetivo: vazio ou de uma lista aprovada (texto digitado por alguém da empresa não sai sem decisão)
     if (!chavesExatas(o, ['titulo', 'progresso']) || !(o.titulo === '' || OBJETIVOS_APROVADOS.includes(o.titulo)) || !numero(o.progresso, 0, 1)) return false;
   }
-  return inteiro(r.aplausos, 0, 1e9);
+  // o total de aplausos não sai da empresa: só 0
+  return r.aplausos === 0;
 }
 
 /** A cópia que sai para quem assiste: campo a campo, nada copiado inteiro (só depois de retratoValido). */
 function copiaDoRetrato(r) {
   return {
-    empresa: { nome: '' }, mundo: r.mundo, aplausos: r.aplausos,
+    empresa: { nome: '' }, mundo: r.mundo, aplausos: 0,
     objetivo: r.objetivo === null ? null : { titulo: r.objetivo.titulo, progresso: r.objetivo.progresso },
     agentes: r.agentes.map((a) => ({
       id: a.id, nome: a.nome, humano: a.humano, online: a.online, cor: a.cor,
       look: a.look === null ? null : { char: a.look.char, parts: Object.fromEntries(Object.entries(a.look.parts).map(([k, v]) => [k, v === true])), outfit: a.look.outfit, item: a.look.item, scale: a.look.scale },
       arquetipo: a.arquetipo === null ? null : { id: a.arquetipo.id, titulo: a.arquetipo.titulo, personagem: a.arquetipo.personagem, cor: a.arquetipo.cor, significado: a.arquetipo.significado },
       estacao: a.estacao === null ? null : { on: true, kind: a.estacao.kind, label: a.estacao.label },
-      status: a.status, nivel: a.nivel,
+      status: a.status, nivel: null,
     })),
   };
 }
 
-/** Um evento público: só as quatro formas que eventoPublico (server/vitrine.js) produz e a ponte repassa. */
+/** Um evento público: só as quatro formas que eventoPublico (server/vitrine.js) produz e a ponte repassa (sem o nível). */
 export function eventoValido(m) {
   if (!objeto(m) || typeof m.tipo !== 'string') return false;
   if (m.tipo === 'agente') return chavesExatas(m, ['tipo', 'id', 'status']) && typeof m.id === 'string' && ID_OPACO.test(m.id) && STATUS.has(m.status);
-  if (m.tipo === 'aplauso') return chavesExatas(m, ['tipo', 'total', 'n']) && inteiro(m.total, 0, 1e9) && inteiro(m.n, 1, 50);
+  // do aplauso, só o n; o total fica na empresa (0)
+  if (m.tipo === 'aplauso') return chavesExatas(m, ['tipo', 'total', 'n']) && m.total === 0 && inteiro(m.n, 1, 50);
   if (m.tipo === 'evento') {
     if (!chavesExatas(m, ['tipo', 'id', 'ev']) || typeof m.id !== 'string' || !ID_OPACO.test(m.id)) return false;
+    // só tarefa concluída ou bloqueada; a subida de nível não sai da empresa
     const e = m.ev;
-    if (chavesExatas(e, ['tipo', 'nivel'])) return e.tipo === 'nivel' && inteiro(e.nivel, 1, 60);
     return chavesExatas(e, ['tipo']) && (e.tipo === 'tarefa_concluida' || e.tipo === 'tarefa_bloqueada');
   }
   if (m.tipo === 'estacao') {

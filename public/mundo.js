@@ -2,8 +2,9 @@
 //   /mundo.html                  time simulado (demonstração)
 //   /mundo.html?repo=dono/nome   reprise dos commits públicos de um repositório do GitHub
 //   /mundo.html?v=slug           vitrine pública de uma empresa (server/vitrine.js): só a lista do que pode (classe ou
-//                                primeiro nome, nível, status, tipo de evento, gesto, assinatura sem o foco, paralelo,
-//                                tipo e tamanho do commit; da empresa, nome, objetivo público e progresso, aplausos)
+//                                primeiro nome, status, tipo de evento, gesto, assinatura sem o foco, paralelo, tipo e
+//                                tamanho do commit; da empresa, nome, objetivo público e progresso; nunca nível nem
+//                                total de aplausos)
 // Parâmetros de apoio: mundo=<id>, n=<pessoas>, zoom=<n>, alvo=<x,z>, cena=<calmo|commit|eventos>, foto=1.
 import { Office } from './office.js';
 import { MUNDOS } from './worlds/index.js';

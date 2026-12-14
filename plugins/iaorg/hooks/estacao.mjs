@@ -10,9 +10,11 @@
 //  - como hook, nunca escreve na saída e sempre termina com código 0;
 //  - desiste da rede em 2 segundos; na linha de comando, sai em no máximo 3;
 //  - só manda para https, ou para http na própria máquina, e não segue redirecionamento;
-//  - o que sai é montado por lista do que pode. O texto do pedido, o conteúdo e o nome dos arquivos, a saída de
-//    comandos, caminhos completos e variáveis de ambiente nunca saem, em nível nenhum. Nem palavras soltas do
-//    pedido: as runas são calculadas aqui e ficam aqui (RUNAS_SAEM, no bloco copiado), até o dono decidir;
+//  - o que sai é montado por lista do que pode. O texto do pedido, o assunto e a mensagem dos commits, o conteúdo e o
+//    nome dos arquivos, a saída de comandos, caminhos completos e variáveis de ambiente nunca saem, em nível nenhum.
+//    Nem palavras soltas do pedido: as runas são calculadas aqui e ficam aqui (RUNAS_SAEM, no bloco copiado). Do
+//    commit saem só o tipo, o tamanho e as contagens; no nível detalhe, também o nome do repositório, sem a pasta
+//    (decisões do dono de 05/12/2026: o detalhe deixou de mandar o assunto do commit na versão 0.4.0);
 //  - o que a versão 0.3.0 passou a mandar (a assinatura do pedido, o paralelo e o gesto) só sai com o aceite novo
 //    (ACEITE), que a skill grava quando a pessoa liga a estação ou muda o nível.
 //
@@ -36,9 +38,10 @@ const MAX_PARALELO = 12;
 const GESTO_VALE_MS = 2 * 60_000; // gesto pendente mais velho que isto não sai mais (a pessoa já esqueceu)
 const FOLGA_RELOGIO_MS = 1000; // horário gravado mais à frente que isto é lixo (relógio que voltou, arquivo escrito à mão)
 const LINHA_DE_COMANDO_MS = 3000; // a skill termina em no máximo 3 s, mesmo com uma consulta de DNS presa depois do prazo da rede
-// O aceite sobe quando o que sai num nível muda; a decisão guarda o último que a pessoa deu (estacao.json, `aceite`).
+// O aceite sobe quando um nível passa a mandar mais; a decisão guarda o último que a pessoa deu (estacao.json, `aceite`).
 // 3 = plugin 0.3.0: a assinatura do pedido (e, no detalhe, o foco), o paralelo dos subagentes e o gesto. Quem ligou numa
 // versão anterior continua ligado, mas essas três coisas só saem depois de um novo /iaorg:estacao ligar (ou nivel).
+// A 0.4.0 manda menos (o detalhe deixou de mandar o assunto do commit): por isso o aceite continua 3.
 export const ACEITE = 3;
 
 // ---------------- cópia de public/arquetipos.js (manter igual; o teste confere) ----------------
@@ -82,10 +85,11 @@ export const ESCALAS = ['pequena', 'media', 'epica'];
 export const MAX_FOCO = 3;
 export const MAX_RUNAS = 4;
 export const MAX_RAJADA = 20;
-// As runas não saem da máquina, em nível nenhum, até o dono decidir (auditoria da estação de 03/12/2026, achado A1).
-// A runa é a própria palavra escrita no pedido, só filtrada pelo dicionário: um nome em minúscula, abrindo a frase ou
-// gritado, e uma senha ou um codinome que seja palavra comum passariam. Com `false`, assinaturaValida descarta as
-// runas, e com ela o hook, o servidor e a vitrine. O cálculo fica em assinaturaDoPedido, para a decisão poder voltar.
+// As runas não saem da máquina, em nível nenhum (auditoria da estação de 03/12/2026, achado A1; o dono decidiu cortá-las
+// em 05/12/2026). A runa é a própria palavra escrita no pedido, só filtrada pelo dicionário: um nome em minúscula,
+// abrindo a frase ou gritado, e uma senha ou um codinome que seja palavra comum passariam. Com `false`,
+// assinaturaValida descarta as runas, e com ela o hook, o servidor e a vitrine. O cálculo fica em assinaturaDoPedido,
+// só na máquina: voltar a mandá-las pede outra decisão do dono e um aceite novo.
 export const RUNAS_SAEM = false;
 
 // Dicionário público de runas: palavras genéricas, sem nome de gente, de lugar ou de marca (por isso não há
@@ -334,8 +338,9 @@ const curto = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\
 /**
  * Monta o que sai da máquina, por lista do que pode.
  * extras (lidos do git pela parte impura): { commit: { assunto, arquivos: [{ arquivo, mais, menos }], repo? }, repo, historico }.
- * Só no nível detalhe vão: o assunto do commit e o nome do repositório (o do commit, se veio, ou o da sessão). O nome
- * de arquivo não sai em nível nenhum: nem o lido ou editado, nem os do commit (servem só para classificar, aqui).
+ * Do commit saem o tipo, o tamanho e as contagens (arquivos, linhas que entraram e que saíram). Só no nível detalhe vai
+ * também o nome do repositório (o do commit, se veio, ou o da sessão). O assunto do commit e o nome de arquivo não saem
+ * em nível nenhum: nem o lido ou editado, nem os do commit. Os dois servem só para classificar o commit, aqui.
  */
 export function montarEvento(base, nivel, entrada = {}, extras = {}) {
   const n = NIVEIS.includes(nivel) ? nivel : 'atividade';
@@ -356,7 +361,7 @@ export function montarEvento(base, nivel, entrada = {}, extras = {}) {
     const mais = lista.reduce((s, a) => s + (+a.mais || 0), 0);
     const menos = lista.reduce((s, a) => s + (+a.menos || 0), 0);
     ev.commit = { tipo: classificarCommit(extras.commit.assunto, lista.map((a) => a.arquivo)), tamanho: tamanhoCommit(mais, menos), arquivos: lista.length, mais, menos };
-    if (detalhe) { ev.commit.assunto = curto(extras.commit.assunto); const repo = extras.commit.repo || extras.repo; if (repo) ev.commit.repo = curto(repo); }
+    if (detalhe) { const repo = extras.commit.repo || extras.repo; if (repo) ev.commit.repo = curto(repo); }
   }
   if (detalhe && (base.tipo === 'push' || base.tipo === 'pr') && extras.repo) ev.commit = { repo: curto(extras.repo) };
   if (base.tipo === 'sessao_inicio' && extras.historico) {
@@ -373,6 +378,20 @@ export const reduzir = (entrada, nivel, extras = {}) => tiposDoEvento(entrada).m
 // ---------------- git (só leitura, no repositório onde a sessão roda) ----------------
 const git = (cwd, args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 4 << 20 });
 const raizDoRepo = (cwd) => { try { return git(cwd, ['rev-parse', '--show-toplevel']).trim(); } catch { return null; } };
+/**
+ * O nome do repositório, sem a pasta (só no nível detalhe): o nome da pasta do repositório principal. Num worktree, a
+ * raiz (--show-toplevel) é a pasta do worktree, e o nome dela é texto livre (muitas vezes, a tarefa); o --git-common-dir
+ * aponta para o .git do principal. Sem área de trabalho ("nome.git") ou num submódulo (.git/modules/<nome>), o nome
+ * dessa pasta, sem o ".git".
+ */
+export function nomeDoRepo(raiz) {
+  try {
+    const comum = path.resolve(raiz, git(raiz, ['rev-parse', '--git-common-dir']).trim());
+    const nome = path.basename(comum) === '.git' ? path.basename(path.dirname(comum)) : path.basename(comum).replace(/\.git$/, '');
+    if (nome) return nome;
+  } catch { /* sem o git: a pasta da raiz */ }
+  return path.basename(raiz);
+}
 
 /** Último commit: assunto e linhas por arquivo. Só vale se for recente (o commit que acabou de acontecer). */
 export function lerUltimoCommit(cwd) {
@@ -544,7 +563,7 @@ function gravarJson(arquivo, dado) {
 const opcoes = () => ({ url: String(process.env.CLAUDE_PLUGIN_OPTION_IAORG_URL || '').replace(/\/+$/, ''), token: String(process.env.CLAUDE_PLUGIN_OPTION_IAORG_TOKEN || '') });
 
 // Registro local opcional (para o simulador e para depurar): só o que já foi reduzido, nunca a entrada bruta. No nível
-// detalhe ele guarda o assunto do commit e o repositório, então o arquivo nasce só para o dono (0600).
+// detalhe ele guarda o nome do repositório, então o arquivo nasce só para o dono (0600).
 function registrar(obj) {
   const f = process.env.IAORG_ESTACAO_REGISTRO;
   if (!f) return;
@@ -615,7 +634,7 @@ async function comoHook() {
   const cwd = typeof entrada.cwd === 'string' && entrada.cwd ? entrada.cwd : process.cwd();
   const raiz = nivel === 'presenca' ? null : raizDoRepo(cwd);
   const extras = {};
-  if (raiz && nivel === 'detalhe') extras.repo = path.basename(raiz);
+  if (raiz && nivel === 'detalhe') extras.repo = nomeDoRepo(raiz);
   // No nível presença nada disto sai: nem se conta, nem se lê o pedido. Sem o aceite novo, também não.
   if (novo && nivel !== 'presenca' && bases.some((b) => b.tipo === 'pedido')) {
     let rajada = 1;
@@ -633,7 +652,7 @@ async function comoHook() {
     if (r) {
       try {
         extras.commit = lerUltimoCommit(r);
-        if (extras.commit && nivel === 'detalhe') extras.commit.repo = path.basename(r);
+        if (extras.commit && nivel === 'detalhe') extras.commit.repo = nomeDoRepo(r);
       } catch { /* sem commit legível */ }
     }
   }

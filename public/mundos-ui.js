@@ -120,7 +120,7 @@ function htmlAjustes(S) {
     </section>
     <section class="mu-sec" aria-labelledby="muVitT">
       <h3 id="muVitT">${ic('globe', 'sm')}Vitrine pública</h3>
-      <p class="hint">Uma página sem login que mostra a empresa trabalhando no mundo 3D. Aparecem o nome da empresa, o progresso do objetivo (com o objetivo público, se você escrever um), o total de aplausos e, de cada pessoa e agente de IA, a classe (ou o primeiro nome, se a empresa escolher), o nível, o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits. Nunca aparecem tarefas, mensagens, arquivos, repositórios, assuntos de commit, clientes ou qualquer outro texto escrito pela equipe.</p>
+      <p class="hint">Uma página sem login que mostra a empresa trabalhando no mundo 3D. Aparecem o nome da empresa, o progresso do objetivo (com o objetivo público, se você escrever um) e, de cada pessoa e agente de IA, a classe (ou o primeiro nome, se a empresa escolher: de cada pessoa, só se ela também aceitar na Minha mesa), o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits. Nunca aparecem o nível de cada um, o total de aplausos, tarefas, mensagens, arquivos, repositórios, assuntos de commit, clientes ou qualquer outro texto escrito pela equipe.</p>
       <div id="muVit">${vit ? htmlVitrine(S) : '<p class="hint">Carregando…</p>'}</div>
     </section>`;
 }
@@ -140,7 +140,7 @@ function htmlVitrine(S) {
         <select name="mundo"><option value="">O mesmo do escritório</option>${MUNDOS.map((m) => `<option value="${esc(m.id)}" ${d.mundo === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>
       <fieldset class="mu-nomes"><legend>Como os nomes aparecem</legend>
         <label class="check"><input type="radio" name="nomes" value="classe" ${d.nomes !== 'primeiro' ? 'checked' : ''}> Só a classe (Baluarte, Arquimago…). Recomendado: ninguém é identificado.</label>
-        <label class="check"><input type="radio" name="nomes" value="primeiro" ${d.nomes === 'primeiro' ? 'checked' : ''}> O primeiro nome de cada pessoa e de cada agente</label>
+        <label class="check"><input type="radio" name="nomes" value="primeiro" ${d.nomes === 'primeiro' ? 'checked' : ''}> O primeiro nome de cada agente e de cada pessoa que aceitar na própria Minha mesa (quem não aceitar aparece com a classe)</label>
       </fieldset>
       <label class="field"><span>Objetivo público (opcional)</span><input name="objetivoPublico" value="${esc(d.objetivoPublico || '')}" maxlength="120" placeholder="Ex.: Lançar o novo aplicativo">
         <span class="hint">Só este texto aparece na placa da vitrine. O objetivo interno nunca sai; a vitrine mostra apenas quanto dele já foi executado.</span></label>
@@ -220,7 +220,7 @@ function passos(ligada) {
     <li><b>Instale o plugin do IAORG</b> no Claude Code com o comando que aparece junto do token.</li>
     <li><b>No Claude Code, digite</b> <code>/iaorg:estacao ligar</code>. Para desligar: <code>/iaorg:estacao desligar</code>.</li>
   </ol>
-  <p class="hint">${ligada ? 'Está ligada nesta conta.' : 'A estação começa desligada.'} Sai da sua máquina: que a estação está ligada, se você está ativo ou parado e o gesto que você pedir. No nível atividade (o padrão), também o tipo de atividade (lendo, escrevendo, testando e se o teste passou, commit com tipo, tamanho e número de arquivos e de linhas), a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na sua máquina), quantos subagentes começaram no último minuto e, uma vez por dia em cada repositório, quantos commits seus de cada tipo houve em 90 dias. No nível detalhe, também o foco do pedido (até três temas de uma lista fixa), o assunto do commit (o primeiro parágrafo da mensagem) e o nome do repositório. Nunca saem o texto dos seus pedidos, o conteúdo e o nome dos arquivos, a saída dos comandos nem variáveis de ambiente.</p>`;
+  <p class="hint">${ligada ? 'Está ligada nesta conta.' : 'A estação começa desligada.'} Sai da sua máquina: que a estação está ligada, se você está ativo ou parado e o gesto que você pedir. No nível atividade (o padrão), também o tipo de atividade (lendo, escrevendo, testando e se o teste passou, commit com tipo, tamanho e número de arquivos e de linhas), a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na sua máquina), quantos subagentes começaram no último minuto e, uma vez por dia em cada repositório, quantos commits seus de cada tipo houve em 90 dias. No nível detalhe, também o foco do pedido (até três temas de uma lista fixa) e o nome do repositório. Nunca saem o texto dos seus pedidos, o assunto e a mensagem dos commits, o conteúdo e o nome dos arquivos, a saída dos comandos nem variáveis de ambiente.</p>`;
 }
 
 function divisao(contagem = {}) {
@@ -248,7 +248,8 @@ function htmlEstacao() {
       ${arq.significado ? `<p class="hint">${esc(arq.significado)}</p>` : ''}
       ${divisao(d.contagem)}
       <label class="check"><input type="checkbox" id="muPausar" ${d.pausada ? 'checked' : ''}> Pausar a estação: o IAORG recusa e descarta a sua atividade até você desmarcar. Os eventos ainda saem da sua máquina; para não sair nada, use /iaorg:estacao desligar</label>
-      <label class="check"><input type="checkbox" id="muNaVitrine" ${d.vitrine === false ? '' : 'checked'}> Aparecer na vitrine pública da empresa (a sua classe, ou o primeiro nome se a empresa escolher, o seu nível, o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits)</label>
+      <label class="check"><input type="checkbox" id="muNaVitrine" ${d.vitrine === false ? '' : 'checked'}> Aparecer na vitrine pública da empresa (a sua classe, o status, o tipo de cada evento e os gestos, com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits; o seu nível nunca aparece)</label>
+      <label class="check"><input type="checkbox" id="muPrimeiroNome" ${d.primeiroNome === true ? 'checked' : ''} ${d.vitrine === false ? 'disabled' : ''}> Aparecer na vitrine com o meu primeiro nome, se a empresa escolher mostrar nomes. A energia e a rajada dos meus pedidos ficam ligadas a ele. Desmarcado, aparece a minha classe</label>
       ${d.on && !d.pausada ? `<details class="mu-como"><summary>Como ligar em outra máquina</summary>${passos(true)}</details>` : `<h4 class="mu-sub">Para ligar</h4>${passos(false)}`}
     </div>`;
 }
@@ -267,4 +268,6 @@ function ligarEstacao(S, root, ajudantes) {
   if (p) p.onchange = () => mudar('pausada', p.checked, p.checked ? 'Estação pausada' : 'Estação retomada');
   const v = $('#muNaVitrine', root);
   if (v) v.onchange = () => mudar('vitrine', v.checked, v.checked ? 'Você aparece na vitrine pública' : 'Você não aparece mais na vitrine pública');
+  const pn = $('#muPrimeiroNome', root);
+  if (pn) pn.onchange = () => mudar('primeiroNome', pn.checked, pn.checked ? 'Na vitrine, o seu primeiro nome aparece se a empresa mostrar nomes' : 'Na vitrine, você aparece com a sua classe');
 }

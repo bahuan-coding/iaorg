@@ -2,9 +2,9 @@
 # Versão interna do IAORG nesta máquina: com login, presa em 127.0.0.1, publicada por Git.
 #
 #   scripts/interna.sh subir          clona o ramo (1ª vez), gera o .env e sobe (constrói a imagem só se faltar)
-#   scripts/interna.sh parar          para os contêineres (dados ficam nos volumes)
-#   scripts/interna.sh estado         contêineres, saúde, commit no ar, portas e última cópia
-#   scripts/interna.sh atualizar      anda a cópia limpa até o último commit do ramo e recria o app
+#   scripts/interna.sh parar          para os contêineres (dados ficam nos volumes) e deixa a marca de parada de propósito
+#   scripts/interna.sh estado         contêineres, saúde, commit no ar, portas, última cópia, marca e rotinas
+#   scripts/interna.sh atualizar      anda a cópia limpa até o último commit do ramo, recria o app e reinicia o coletor
 #   scripts/interna.sh registros [serviço] [-f]   últimas linhas dos registros
 #   scripts/interna.sh copia          guarda banco, dados, .env e a impressão digital em /hd/backup/iaorg-interna/
 #   scripts/interna.sh restaurar PASTA  volta uma cópia nesta instância (antes, guarda o estado atual)
@@ -14,7 +14,11 @@
 #                                     interna, como campanha da empresa; só a portaria a entrega, com sessão
 #   scripts/interna.sh campanha --tirar  tira a campanha do volume
 #   scripts/interna.sh mana [--seguir[=segundos]]  lê a fração do orçamento (claude-orcamento --linha) e guarda só ela
-#   scripts/interna.sh remover --sim  apaga uma instância de TESTE (contêineres, volumes e pasta)
+#   scripts/interna.sh vigia          uma rodada do vigia: se o app, o login ou um dos quatro contêineres cai, sobe de novo
+#                                     (ou reinicia só o que travou); nada faz com a marca, sem o disco, a trava ou os volumes
+#   scripts/interna.sh rotinas instalar|tirar|estado  as rotinas de usuário (systemd): o vigia a cada 5 min e o coletor
+#                                     da mana, que reinicia sozinho; instalar encerra o coletor ligado à mão (pelo PID)
+#   scripts/interna.sh remover --sim  apaga uma instância de TESTE (contêineres, volumes, pasta, marca e rotinas)
 #
 # A imagem guarda o Node e as dependências; o código (server/ e public/) vem de uma cópia limpa do ramo,
 # montado só para leitura, nunca da pasta de trabalho: o que está em obra não vai para o ar sem passar pelo Git.
@@ -22,6 +26,7 @@
 # Variáveis opcionais: IAORG_INTERNA_PASTA, IAORG_INTERNA_PROJETO, IAORG_INTERNA_PORTA, IAORG_INTERNA_PORTA_KC,
 # IAORG_INTERNA_COPIAS_DIR, IAORG_ORIGEM, IAORG_RAMO, IAORG_COPIAS (quantas cópias guardar), IAORG_INTERNA_ESPACO_GB,
 # IAORG_CAMPANHA_ORIGEM (a pasta local da Arena), IAORG_MANA_LEITOR (o comando que dá a linha do orçamento).
+# Só para ensaiar as rotinas sem instalar nada: IAORG_ROTINAS_DIR (pasta das unidades) e IAORG_ROTINAS_SYSTEMCTL.
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -44,6 +49,46 @@ USUARIOS="$PASTA/keycloak/dev-test-users.md"
 
 diga() { printf '%s\n' "$*"; }
 erro() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
+
+# A marca de parada de propósito e a trava, por instância e fora do repositório (~/.local/state/iaorg-interna/<projeto>/):
+#  - parada-de-proposito: o "parar" grava (antes de esperar a trava e de novo depois de pegá-la); o "subir" e o
+#    "atualizar" tiram. Com ela, o vigia não sobe a instância. O "restaurar" grava a dele antes de mexer na instância
+#    (se a volta parar no meio, o vigia não sobe dados pela metade) e, no fim, quando a volta deu certo, tira só a dele:
+#    a de um "parar" pedido durante a volta fica;
+#  - trava: o flock das operações que mexem na instância (subir, parar, atualizar, copia, restaurar, ensaio-volta,
+#    campanha, remover). Uma espera a outra, e o vigia não age enquanto uma delas roda: subir no meio de uma volta
+#    estragaria os dados. trava.quem diz qual operação pegou a trava por último;
+#  - vigia.ultima e vigia.log: a última rodada do vigia e as rodadas em que ele agiu ou falhou (as 200 últimas).
+ESTADO_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/iaorg-interna/$PROJETO"
+MARCA="$ESTADO_DIR/parada-de-proposito"
+TRAVA="$ESTADO_DIR/trava"
+marcar_parada() { mkdir -p "$ESTADO_DIR"; printf '%s\n' "${1:-parada de propósito em $(date '+%d/%m/%Y %H:%M') (scripts/interna.sh parar)}" > "$MARCA"; }
+tirar_marca() { [ ! -e "$MARCA" ] || { rm -f -- "$MARCA"; diga "Marca de parada de propósito tirada: o vigia volta a cuidar desta instância."; }; }
+# A marca que o "restaurar" grava começa sempre assim; no fim, ele tira só a marca que começa assim.
+MARCA_DO_RESTAURAR="restaurar em curso"
+tirar_marca_do_restaurar() {
+  [ -e "$MARCA" ] || return 0
+  local linha; linha="$(head -n 1 "$MARCA" 2>/dev/null || true)"
+  case "$linha" in
+    "$MARCA_DO_RESTAURAR"*) tirar_marca ;;
+    *) diga "Marca de parada de propósito mantida (${linha:-?}): um parar chegou durante a volta, e ele vale." ;;
+  esac
+}
+quem_trava() { head -n 1 "$TRAVA.quem" 2>/dev/null || echo '?'; }
+TRAVADA=0
+# Pega a trava (descritor 9), que só se solta quando o processo termina. Ocupada: espera, dizendo quem está com ela.
+travar() {
+  [ "$TRAVADA" = 0 ] || return 0
+  command -v flock >/dev/null || erro "flock não encontrado (pacote util-linux)"
+  mkdir -p "$ESTADO_DIR"
+  exec 9>>"$TRAVA"
+  if ! flock -n 9; then
+    diga "Esperando outra operação desta instância terminar ($(quem_trava))…"
+    flock 9
+  fi
+  TRAVADA=1
+  printf '%s · PID %s · desde %s\n' "$1" "$$" "$(date '+%d/%m %H:%M:%S')" > "$TRAVA.quem"
+}
 
 # Variáveis do shell passam por cima do .env na hora de montar o Compose: um PORT exportado por engano mudaria a
 # porta publicada. Quem manda é o .env da instância.
@@ -233,7 +278,14 @@ cmd_subir() {
   no_ar
 }
 
-cmd_parar() { dc stop; diga "Parado. Os dados continuam nos volumes. Para voltar: scripts/interna.sh subir"; }
+# A marca vem antes da trava (no despacho, no fim do arquivo): um vigia que comece enquanto o "parar" espera já a vê. E
+# vem de novo logo depois de pegar a trava: quem a pegou antes (um subir ou um atualizar que esperavam junto, ou o fim
+# de um restaurar) pode ter tirado a marca, e o "parar" não para sem ela. O flock não é fila: quem pega primeiro não é
+# quem pediu primeiro.
+cmd_parar() {
+  dc stop
+  diga "Parado de propósito: o vigia não sobe a instância até o próximo subir, atualizar ou restaurar. Os dados continuam nos volumes. Para voltar: scripts/interna.sh subir"
+}
 
 conteineres() { dc ps -a -q 2>/dev/null; }
 
@@ -248,24 +300,43 @@ codigo_da_portaria_no_arquivo() {
 }
 
 # A pasta local da Arena (a campanha, com os nomes reais) dentro de uma origem da rotina de cópia em nuvem desta máquina,
-# sem exclusão que a tire: sobe sem cifra a cada hora. Compara por inode (a pasta dos repositórios é montada em dois
-# lugares). Tirar é decisão do dono (docs/arena/INTERNA.md, "O que fica só nesta máquina").
+# sem uma exclusão que a tire de verdade (docs/arena/INTERNA.md, "O que fica só nesta máquina"). Acha a origem por inode
+# (a pasta dos repositórios é montada em dois lugares) e confere a lista de exclusões com o próprio rclone, como a rotina
+# a usa (rclone copy <origem> … --exclude-from <lista>): dois arquivos-isca no mesmo caminho relativo à origem, um direto
+# na pasta e outro numa subpasta, numa pasta temporária. Se o rclone lista algum, a pasta subiria. Uma linha que só
+# parece tirar a pasta (presa à raiz, sem o /**, ou só um nível) não engana. Devolve 0 (subiria), 1 (não sobe, ou
+# a pasta não está em nenhuma origem) ou 2 (não deu para conferir: sem o rclone, ou ele falhou).
+COPIA_ORIGENS="$HOME/.config/hd-sync/backup-sources.txt"
+COPIA_EXCLUSOES="$HOME/.config/hd-sync/backup-excludes.txt"
 pasta_local_vai_para_a_nuvem() {
-  local fontes="$HOME/.config/hd-sync/backup-sources.txt" excl="$HOME/.config/hd-sync/backup-excludes.txt"
-  local local_arena="${IAORG_CAMPANHA_ORIGEM:-$AQUI/public/arena/local}" origem o d
-  [ -f "$fontes" ] && [ -d "$local_arena" ] || return 1
-  { grep -vE '^[[:space:]]*(#|$)' "$excl" 2>/dev/null || true; } | grep -qE '(^|/)public/arena/local(/|$)' && return 1
+  local local_arena="${IAORG_CAMPANHA_ORIGEM:-$AQUI/public/arena/local}" origem o d rels=() rel
+  local_arena="${local_arena%/}"
+  [ -f "$COPIA_ORIGENS" ] && [ -d "$local_arena" ] || return 1
   while IFS=$'\t' read -r origem _; do
     case "$origem" in ''|'#'*) continue ;; esac
     o="${origem/#\~/$HOME}"
     [ -d "$o" ] || continue
     d="$local_arena"
     while [ -n "$d" ] && [ "$d" != / ] && [ "$d" != . ]; do
-      [ "$d" -ef "$o" ] && return 0
+      if [ "$d" -ef "$o" ]; then
+        if [ "$d" = "$local_arena" ]; then rels+=(""); else rels+=("${local_arena#"$d"/}"); fi
+        break
+      fi
       d="$(dirname "$d")"
     done
-  done < "$fontes"
-  return 1
+  done < "$COPIA_ORIGENS"
+  [ ${#rels[@]} -gt 0 ] || return 1
+  command -v rclone >/dev/null 2>&1 || return 2
+  local isca listados r=1
+  isca="$(mktemp -d)" || return 2
+  for rel in "${rels[@]}"; do
+    rm -rf -- "$isca/raiz"
+    if ! mkdir -p "$isca/raiz/${rel:+$rel/}sub" || ! : > "$isca/raiz/${rel:+$rel/}isca.json" || ! : > "$isca/raiz/${rel:+$rel/}sub/isca.json"; then r=2; break; fi
+    if ! listados="$(timeout 30 rclone lsf -R --files-only --exclude-from "$COPIA_EXCLUSOES" "$isca/raiz" 2>/dev/null)"; then r=2; break; fi
+    if [ -n "$listados" ]; then r=0; break; fi
+  done
+  rm -rf -- "$isca"
+  return "$r"
 }
 
 cmd_estado() {
@@ -335,10 +406,17 @@ cmd_estado() {
     if [ -n "$mana_j" ]; then diga "Mana:           $(jq -r '"\(.fracao * 100 | round)% do orçamento, lida às \(.em / 1000 | strflocaltime("%d/%m %H:%M"))"' <<< "$mana_j" 2>/dev/null || echo '? (leitura estragada)')"
     else diga "Mana:           sem leitura (scripts/interna.sh mana)"; fi
   fi
-  if pasta_local_vai_para_a_nuvem; then
+  local nuvem=0
+  pasta_local_vai_para_a_nuvem || nuvem=$?
+  if [ "$nuvem" = 0 ]; then
     diga "ATENÇÃO: a pasta local da Arena (a campanha, com os nomes reais) está numa origem da rotina de cópia em nuvem desta"
-    diga "         máquina, sem exclusão: sobe sem cifra a cada hora. Tirar é decisão do dono (docs/arena/INTERNA.md)."
+    diga "         máquina, e a lista de exclusões dela não a tira (conferido com o rclone): iria na cópia aberta. Ponha em"
+    diga "         $COPIA_EXCLUSOES a linha public/arena/local/** (docs/arena/INTERNA.md, \"O que fica só nesta máquina\")."
+  elif [ "$nuvem" = 2 ]; then
+    diga "Aviso: não conferi se a pasta local da Arena fica fora da cópia em nuvem desta máquina (sem o rclone, ou ele falhou)."
   fi
+  if [ -f "$MARCA" ]; then diga "Marca:          $(head -n 1 "$MARCA"): o vigia não sobe a instância"; fi
+  diga "Rotinas:        $(rotinas_resumo)"
 }
 
 cmd_atualizar() {
@@ -362,6 +440,22 @@ cmd_atualizar() {
   subir_tudo
   esperar
   no_ar
+  reiniciar_coletor_da_mana
+}
+
+# O coletor da mana é um bash que já leu o script inteiro ao começar: andar a cópia limpa não muda o que ele roda. Depois
+# de cada "atualizar", o da rotina recomeça (try-restart: só se estiver de pé), já com o código novo. O vigia não
+# precisa: cada rodada é um processo novo.
+reiniciar_coletor_da_mana() {
+  if [ -e "$UNIDADES_DIR/$U_MANA.service" ]; then
+    if "$SYSTEMCTL" --user try-restart "$U_MANA.service" >/dev/null 2>&1; then
+      diga "Coletor da mana ($U_MANA.service) reiniciado: já lê com o código deste commit."
+    else
+      diga "Aviso: não consegui reiniciar o coletor da mana; ele segue com o código de antes até: systemctl --user restart $U_MANA.service"
+    fi
+  fi
+  local pids; pids="$(coletores_a_mao | tr '\n' ' ' | sed 's/ $//')"
+  [ -z "$pids" ] || diga "Aviso: o coletor da mana ligado à mão (PID $pids) segue com o código de antes; a rotina o substitui: scripts/interna.sh rotinas instalar"
 }
 
 cmd_registros() {
@@ -456,6 +550,9 @@ cmd_restaurar() {
   else
     conferir_espaco_para_volumes
   fi
+  # Daqui em diante a instância muda. A marca de parada segura o vigia se a volta parar no meio (ele não sobe dados pela
+  # metade); a volta que dá certo tira, no fim, só esta marca (a de um "parar" pedido no meio da volta fica).
+  marcar_parada "$MARCA_DO_RESTAURAR desde $(date '+%d/%m/%Y %H:%M') (se ficou assim, a volta parou no meio: rode o mesmo restaurar de novo ou scripts/interna.sh subir)"
   clonar
   # O .env da cópia: APP_SECRET abre os dados e os segredos dos clients batem com o banco. As portas são as desta instância.
   ( umask 077
@@ -514,6 +611,7 @@ cmd_restaurar() {
       erro "a portaria não vê a pasta interna/ do volume. Reinicie-a: docker restart $PROJETO-portaria"
     diga "Portaria: vê a pasta interna/ do volume (cópia sem a lista sha256)."
   fi
+  tirar_marca_do_restaurar
   no_ar
 }
 
@@ -571,6 +669,8 @@ limpar_copias_do_ensaio() {
 # dela (com --manter, deixa tudo no ar para conferir à mão).
 cmd_ensaio_volta() {
   [ "$PROJETO" = "$PRINCIPAL" ] || erro "rode o ensaio a partir da instância principal"
+  # A trava da principal durante o ensaio inteiro: ele lê a cópia limpa e o banco dela.
+  travar ensaio-volta
   local copia="" manter=0 a
   for a in "$@"; do case "$a" in --manter) manter=1 ;; *) copia="$a" ;; esac; done
   copia="${copia:-$(ultima_copia)}"
@@ -644,16 +744,20 @@ cmd_ensaio_volta() {
   diga "== Ensaio da volta: ok."
 }
 
-# Apaga uma instância de TESTE: contêineres, volumes e a pasta. A principal nunca.
+# Apaga uma instância de TESTE: contêineres, volumes, a pasta, as rotinas dela (se alguém as instalou) e a marca e a
+# trava. A principal nunca.
 cmd_remover() {
   [ "$PROJETO" != "$PRINCIPAL" ] || erro "a instância principal não se apaga por aqui. Para parar: scripts/interna.sh parar"
   [ "${1:-}" = "--sim" ] || erro "isto apaga a instância de teste $PROJETO, com os dados dela e a pasta $PASTA. Para confirmar: remover --sim"
+  travar remover
+  if rotinas_instaladas; then rotinas_tirar; fi
   if [ -d "$PASTA/.git" ]; then dc down -v --remove-orphans >/dev/null 2>&1 || true; fi
   # Sobras sem a pasta (ensaio interrompido): só o que tem o rótulo deste projeto.
   docker ps -a -q --filter "label=com.docker.compose.project=$PROJETO" | xargs -r docker rm -f >/dev/null
   docker volume ls -q --filter "label=com.docker.compose.project=$PROJETO" | xargs -r docker volume rm >/dev/null
   docker network ls -q --filter "label=com.docker.compose.project=$PROJETO" | xargs -r docker network rm >/dev/null
   case "$PASTA" in /hd/home/obra/iaorg-interna-*) rm -rf -- "$PASTA" ;; *) diga "Pasta $PASTA mantida (fora de /hd/home/obra/iaorg-interna-*)." ;; esac
+  rm -rf -- "$ESTADO_DIR"
   diga "Instância de teste $PROJETO apagada."
 }
 
@@ -707,6 +811,7 @@ empresas_da_instancia() {
 cmd_campanha() {
   local origem="${IAORG_CAMPANHA_ORIGEM:-$AQUI/public/arena/local}" pedida="" tirar=0 a
   for a in "$@"; do case "$a" in --empresa=*) pedida="${a#--empresa=}" ;; --tirar) tirar=1 ;; *) erro "uso: scripts/interna.sh campanha [--empresa=<id ou nome>]  ou  campanha --tirar" ;; esac; done
+  travar campanha
   portaria_de_pe || erro "a portaria não está de pé: rode scripts/interna.sh subir"
   if [ "$tirar" = 1 ]; then
     docker exec "$PROJETO-portaria" sh -c 'rm -rf /dados/arena/* /dados/arena-dona.json'
@@ -775,7 +880,8 @@ ler_mana() {
   local leitor="${IAORG_MANA_LEITOR:-claude-orcamento --linha}" linha contas saldo fracao
   portaria_de_pe || { printf '%s\n' "Mana: a portaria não está de pé (scripts/interna.sh subir): nada foi gravado ($(date '+%d/%m %H:%M'))." >&2; return 1; }
   linha="$(sh -c "$leitor" 2>/dev/null | head -n 1 || true)"
-  contas="$(sed -nE 's/.*[·|] *([0-9]+) contas *[·|].*/\1/p' <<< "$linha" | head -n 1)"
+  # Depois de "N contas" pode vir um parêntese ("19 contas (5 lidas no notebook) ·"): o formato de 14/12/2026.
+  contas="$(sed -nE 's/.*[·|] *([0-9]+) contas( *\([^)]*\))? *[·|].*/\1/p' <<< "$linha" | head -n 1)"
   saldo="$(sed -nE 's/.*SALDO (-?[0-9]+([.,][0-9]+)?) pontos.*/\1/p' <<< "$linha" | head -n 1 | tr , .)"
   if [ -z "$contas" ] || [ -z "$saldo" ] || [ "$contas" -le 0 ]; then
     printf '%s\n' "Mana: não entendi a linha do orçamento (procuro '· N contas ·' e 'SALDO S pontos'): nada foi gravado ($(date '+%d/%m %H:%M'))." >&2
@@ -798,18 +904,392 @@ cmd_mana() {
   done
 }
 
+# ---------------- o vigia (uma rodada; a rotina o chama a cada 5 minutos) ----------------
+# Confere a instância inteira em toda rodada: os quatro contêineres rodando, o app (/healthz, pela portaria) e o login
+# (o Keycloak). Se algo falha, olha de novo 10 s depois e, se continuar, põe a instância de pé do jeito mais leve que
+# resolve:
+#  - algum dos quatro contêineres fora (parado, ausente, pausado, morto), mesmo com o /healthz respondendo (o /healthz
+#    não depende do Keycloak nem do banco): sobe tudo como o "subir", sem construir imagem e sem gerar .env. Sem os
+#    volumes de dados não sobe: criaria uma instância vazia, e isso pareceria uma volta;
+#  - os quatro de pé, mas o app não responde nem por dentro do contêiner dele (travado): reinicia só o app;
+#  - o app responde por dentro, mas a portaria não: reinicia só a portaria;
+#  - o app e a portaria respondem, mas o login não: reinicia só o Keycloak.
+# Não faz nada com a marca de parada de propósito, sem o disco da instância (a cópia limpa com o código) ou com a trava
+# ocupada (restaurar, atualizar, copia, ensaio-volta e as outras operações que mexem na instância). A marca é conferida
+# de novo logo antes de cada ação: um "parar" pedido no meio da rodada a grava antes de esperar a trava do vigia. Avisa
+# pelo notificador da máquina (se houver) só quando age ou falha; a rodada fica em vigia.ultima e, se agiu ou falhou,
+# em vigia.log.
+VIGIA_PARTIDA_S=180 # contêiner de pé há menos que isto ainda pode estar acordando: a rodada não mexe nele
+FORA=(); PAUSADOS=(); RECENTE="" # o que olhar_conteineres achou na última olhada
+
+disco_da_instancia() {
+  timeout 15 sh -c 'test -d "$1/.git" && test -d "$1/server" && test -d "$1/public" && test -f "$1/docker-compose.yml"' _ "$PASTA" 2>/dev/null
+}
+app_responde() { curl -fsS -m 10 "$APP/healthz" 2>/dev/null | grep -q '"ok":true'; }
+kc_responde() { curl -fsS -m 10 "$KC/realms/iaorg/.well-known/openid-configuration" >/dev/null 2>&1; }
+portaria_responde() { curl -fsS -m 10 "$APP/portaria/saude" 2>/dev/null | grep -q '"ok":true'; }
+id_do_servico() { { dc ps -a -q "$1" 2>/dev/null || true; } | head -n 1; }
+# O app por dentro do contêiner dele, sem passar pela portaria (o wget da imagem, o mesmo da checagem do Docker).
+app_responde_por_dentro() {
+  local id; id="$(id_do_servico iaorg)"
+  [ -n "$id" ] || return 1
+  timeout 25 docker exec "$id" wget -qO- -T 10 http://127.0.0.1:3000/healthz 2>/dev/null | grep -q '"ok":true'
+}
+segundos_de_pe() {
+  local desde; desde="$(docker inspect -f '{{.State.StartedAt}}' "$1" 2>/dev/null || true)"
+  echo $(( $(date +%s) - $(date -d "${desde:-now}" +%s 2>/dev/null || date +%s) ))
+}
+# Os quatro contêineres: FORA (parados, ausentes, pausados, mortos), PAUSADOS (os ids) e RECENTE (um de pé há menos de
+# VIGIA_PARTIDA_S, que ainda pode estar acordando).
+olhar_conteineres() {
+  local srv id s
+  FORA=(); PAUSADOS=(); RECENTE=""
+  for srv in postgres keycloak iaorg portaria; do
+    id="$(id_do_servico "$srv")"
+    if [ -z "$id" ]; then FORA+=("$srv sem contêiner"); continue; fi
+    s="$(docker inspect -f '{{.State.Status}}' "$id" 2>/dev/null || echo sumiu)"
+    case "$s" in
+      running) [ "$(segundos_de_pe "$id")" -ge "$VIGIA_PARTIDA_S" ] || RECENTE="$srv" ;;
+      paused) PAUSADOS+=("$id"); FORA+=("$srv pausado") ;;
+      *) FORA+=("$srv $s") ;;
+    esac
+  done
+}
+# A instância inteira de pé: os quatro contêineres rodando, o app e o login respondendo.
+instancia_de_pe() { olhar_conteineres; [ ${#FORA[@]} -eq 0 ] && app_responde && kc_responde; }
+esperar_instancia() {
+  local i; for i in $(seq 1 90); do app_responde && kc_responde && return 0; sleep 2; done
+  diga "a instância não respondeu em 3 min ($APP/healthz e o login em $KC)"; return 1
+}
+# Os volumes de dados da instância (o banco do Keycloak e os dados do app).
+volumes_existem() { timeout 30 docker volume inspect "${PROJETO}_pg-data" "${PROJETO}_iaorg-data" >/dev/null 2>&1; }
+
+vigia_anotar() {
+  diga "Vigia ($PROJETO, $(date '+%d/%m %H:%M:%S')): $*"
+  mkdir -p "$ESTADO_DIR"
+  printf '%s %s\n' "$(date '+%d/%m %H:%M:%S')" "$*" > "$ESTADO_DIR/vigia.ultima"
+}
+vigia_registrar() {
+  vigia_anotar "$@"
+  printf '%s %s\n' "$(date '+%d/%m/%Y %H:%M:%S')" "$*" >> "$ESTADO_DIR/vigia.log"
+  tail -n 200 "$ESTADO_DIR/vigia.log" > "$ESTADO_DIR/vigia.log.novo" && mv -f "$ESTADO_DIR/vigia.log.novo" "$ESTADO_DIR/vigia.log"
+}
+# Aviso na tela pelo notificador da máquina (o comando notificar, se houver), numa vaga por instância: o aviso novo
+# troca o anterior. Nunca derruba o vigia nem o atrasa mais que 20 s. A falha leva uma sonda: a linha fecha sozinha
+# quando o app e o login voltarem a responder.
+avisar() {
+  command -v notificar >/dev/null 2>&1 || return 0
+  local extra=()
+  [ -z "${4:-}" ] || extra=(--resolve-se "$4")
+  timeout 20 notificar --fonte "IAORG interna" --vaga "vigia-$PROJETO" --nivel "$1" ${extra[@]+"${extra[@]}"} -- "$2" "$3" >/dev/null 2>&1 || true
+}
+vigia_falhou() {
+  vigia_registrar "FALHOU: $*"
+  avisar atencao "IAORG interna ($PROJETO): o vigia não conseguiu" "$*. Veja scripts/interna.sh estado." \
+    "curl -fsS -m 5 $APP/healthz >/dev/null && curl -fsS -m 5 $KC/realms/iaorg/.well-known/openid-configuration >/dev/null"
+  return 1
+}
+# Um "parar" pedido durante a rodada grava a marca antes de esperar a trava (que está com o vigia): conferida logo antes
+# de cada ação, para o vigia não subir o que acabaram de mandar parar.
+parar_chegou() {
+  [ -f "$MARCA" ] || return 1
+  vigia_anotar "nada a fazer: $(head -n 1 "$MARCA") (chegou durante a rodada)"
+}
+# Faz a ação num subprocesso (o set -e vale lá dentro; um "erro" dela não derruba o vigia) e confere a instância inteira.
+vigia_agir() {
+  local oque="$1" porque="$2" rc=0
+  shift 2
+  vigia_anotar "agindo: $porque; vou $oque"
+  ( "$@" ) &
+  wait $! || rc=$?
+  if [ "$rc" = 0 ] && instancia_de_pe; then
+    vigia_registrar "agiu: $porque; $oque, e o app e o login respondem de novo"
+    avisar info "IAORG interna ($PROJETO): o vigia agiu" "$porque: $oque. Responde de novo desde $(date '+%H:%M')."
+    return 0
+  fi
+  vigia_falhou "$porque; tentou $oque, e a instância não voltou a responder"
+}
+# Sobe como o "subir", mas sem construir imagem nem gerar .env. Contêiner pausado volta (o jeito de parar é o "parar").
+vigia_subir() {
+  imagens_existem || erro "faltam as imagens da interna, e o vigia não constrói imagem: rode scripts/interna.sh subir"
+  conferir_portas
+  local id; for id in "$@"; do docker unpause "$id" >/dev/null; done
+  subir_tudo
+  esperar
+}
+vigia_reiniciar() {
+  local id; id="$(id_do_servico "$1")"
+  [ -n "$id" ] || erro "o serviço $1 não tem contêiner"
+  timeout 120 docker restart -t 10 "$id" >/dev/null
+  esperar_instancia
+}
+
+cmd_vigia() {
+  if [ -f "$MARCA" ]; then vigia_anotar "nada a fazer: $(head -n 1 "$MARCA")"; return 0; fi
+  if ! disco_da_instancia; then vigia_anotar "nada a fazer: o disco da instância não está montado (falta a cópia limpa em $PASTA)"; return 0; fi
+  [ -f "$PASTA/.env" ] || { vigia_falhou "a instância nunca subiu (sem .env em $PASTA): rode scripts/interna.sh subir"; return 1; }
+  mkdir -p "$ESTADO_DIR"
+  exec 9>>"$TRAVA"
+  if ! flock -n 9; then vigia_anotar "nada a fazer: outra operação desta instância está rodando ($(quem_trava))"; return 0; fi
+  TRAVADA=1
+  printf 'vigia · PID %s · desde %s\n' "$$" "$(date '+%d/%m %H:%M:%S')" > "$TRAVA.quem"
+  # De novo, já com a trava: um "parar" deixa a marca antes de esperar a trava.
+  if [ -f "$MARCA" ]; then vigia_anotar "nada a fazer: $(head -n 1 "$MARCA")"; return 0; fi
+  if instancia_de_pe; then vigia_anotar "ok: os quatro contêineres de pé, e o app ($APP/healthz) e o login ($KC) respondem"; return 0; fi
+  sleep 10 # um tropeço não vira reinício
+  if instancia_de_pe; then vigia_anotar "ok na segunda olhada: os quatro contêineres de pé, e o app e o login respondem"; return 0; fi
+  timeout 30 docker info >/dev/null 2>&1 || { vigia_falhou "a instância não responde e o Docker também não"; return 1; }
+  olhar_conteineres
+  if [ ${#FORA[@]} -gt 0 ]; then
+    parar_chegou && return 0
+    if ! volumes_existem; then
+      local u; u="$(ultima_copia)"
+      vigia_falhou "fora do ar e sem os volumes de dados (${PROJETO}_pg-data e ${PROJETO}_iaorg-data): não subo uma instância vazia. Volte uma cópia com scripts/interna.sh restaurar <pasta> (a última: ${u:-nenhuma})"
+      return 1
+    fi
+    vigia_agir "subir de novo" "fora do ar ($(IFS=,; printf '%s' "${FORA[*]}" | sed 's/,/, /g'))" vigia_subir ${PAUSADOS[@]+"${PAUSADOS[@]}"}
+    return
+  fi
+  if [ -n "$RECENTE" ]; then vigia_anotar "nada a fazer por ora: $RECENTE está de pé há menos de $((VIGIA_PARTIDA_S / 60)) min e pode estar acordando; confiro na próxima rodada"; return 0; fi
+  if ! app_responde_por_dentro; then
+    parar_chegou && return 0
+    vigia_agir "reiniciar só o app" "o contêiner do app está de pé, mas o app não responde nem por dentro" vigia_reiniciar iaorg; return
+  fi
+  if ! portaria_responde; then
+    parar_chegou && return 0
+    vigia_agir "reiniciar só a portaria" "o app responde por dentro, mas a portaria não" vigia_reiniciar portaria; return
+  fi
+  if ! kc_responde; then
+    parar_chegou && return 0
+    vigia_agir "reiniciar só o Keycloak" "o contêiner do Keycloak está de pé, mas o login não responde ($KC)" vigia_reiniciar keycloak; return
+  fi
+  vigia_falhou "os quatro contêineres de pé, e o app (por dentro), a portaria e o login respondem, mas $APP/healthz não"
+}
+
+# ---------------- as rotinas de usuário (systemd) ----------------
+# Três unidades em ~/.config/systemd/user, escritas aqui na hora de instalar e apontando para a cópia limpa da instância
+# (nenhum caminho desta máquina fica no repositório): <projeto>-vigia.timer, que roda <projeto>-vigia.service a cada 5
+# min, e <projeto>-mana.service, o coletor da mana, que reinicia sozinho. Só com o disco da instância montado: sem a
+# cópia limpa, o vigia nem começa a rodada, e o coletor tenta de novo a cada minuto.
+UNIDADES_DIR="${IAORG_ROTINAS_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}"
+SYSTEMCTL="${IAORG_ROTINAS_SYSTEMCTL:-systemctl}"
+U_VIGIA="$PROJETO-vigia"
+U_MANA="$PROJETO-mana"
+rotinas_instaladas() { [ -e "$UNIDADES_DIR/$U_VIGIA.timer" ] || [ -e "$UNIDADES_DIR/$U_VIGIA.service" ] || [ -e "$UNIDADES_DIR/$U_MANA.service" ]; }
+rotinas_resumo() {
+  if ! rotinas_instaladas; then printf 'não instaladas (scripts/interna.sh rotinas instalar)'; return; fi
+  printf 'vigia %s · coletor da mana %s' "$("$SYSTEMCTL" --user is-active "$U_VIGIA.timer" 2>/dev/null || true)" "$("$SYSTEMCTL" --user is-active "$U_MANA.service" 2>/dev/null || true)"
+}
+# O PATH das rotinas (o systemd do usuário não lê o perfil): as pastas do PATH de quem instala que têm algum comando que
+# elas usam, na mesma ordem, e as do sistema. Assim cada comando é o mesmo que o terminal acha.
+caminho_das_rotinas() {
+  local d c out="" pastas
+  IFS=: read -r -a pastas <<< "$PATH"
+  for d in "${pastas[@]}"; do
+    case "$d" in /*) ;; *) continue ;; esac
+    case ":$out:" in *":$d:"*) continue ;; esac
+    for c in notificar claude-orcamento docker git curl jq flock ss timeout wget; do
+      if [ -x "$d/$c" ]; then out="${out:+$out:}$d"; break; fi
+    done
+  done
+  for d in /usr/local/bin /usr/bin /bin; do case ":$out:" in *":$d:"*) ;; *) out="${out:+$out:}$d" ;; esac; done
+  printf '%s' "$out"
+}
+# Texto que vai numa linha de unidade sem escape: sem %, $, aspas, barra invertida nem quebra de linha.
+texto_de_unidade() { [[ "$1" =~ ^[][A-Za-z0-9._/@+:=,\ -]+$ ]]; }
+ambiente_das_rotinas() {
+  printf 'Environment="IAORG_INTERNA_PROJETO=%s"\n' "$PROJETO"
+  printf 'Environment="IAORG_INTERNA_PASTA=%s"\n' "$PASTA"
+  printf 'Environment="PATH=%s"\n' "$(caminho_das_rotinas)"
+  # A marca e a trava são lidas no mesmo lugar pelo terminal e pelas rotinas.
+  [ -z "${XDG_STATE_HOME:-}" ] || printf 'Environment="XDG_STATE_HOME=%s"\n' "$XDG_STATE_HOME"
+  [ -z "${IAORG_MANA_LEITOR:-}" ] || printf 'Environment="IAORG_MANA_LEITOR=%s"\n' "$IAORG_MANA_LEITOR"
+}
+escrever_unidade() { cat > "$UNIDADES_DIR/$1.novo" && chmod 644 "$UNIDADES_DIR/$1.novo" && mv -f "$UNIDADES_DIR/$1.novo" "$UNIDADES_DIR/$1"; }
+escrever_unidades() {
+  local cab="# Escrita por scripts/interna.sh rotinas instalar em $(date '+%d/%m/%Y %H:%M'). Não edite: rode de novo o instalar, ou rotinas tirar."
+  local amb; amb="$(ambiente_das_rotinas)"
+  escrever_unidade "$U_VIGIA.service" <<EOF
+$cab
+[Unit]
+Description=IAORG interna ($PROJETO): o vigia põe a instância de pé de novo se o app, o login ou um contêiner cair
+# Só com o disco da instância montado: sem a cópia limpa, a rodada nem começa.
+ConditionPathExists=$PASTA/scripts/interna.sh
+
+[Service]
+Type=oneshot
+$amb
+ExecStart="$PASTA/scripts/interna.sh" vigia
+TimeoutStartSec=15min
+Nice=10
+EOF
+  escrever_unidade "$U_VIGIA.timer" <<EOF
+$cab
+[Unit]
+Description=IAORG interna ($PROJETO): o vigia a cada 5 minutos
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
+EOF
+  escrever_unidade "$U_MANA.service" <<EOF
+$cab
+[Unit]
+Description=IAORG interna ($PROJETO): o coletor da mana (só a fração do orçamento de Claude e a hora, a cada 5 min)
+# Sem limite de tentativas: com o disco fora, tenta de novo a cada minuto até ele voltar.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+$amb
+ExecStart="$PASTA/scripts/interna.sh" mana --seguir=300
+Restart=always
+RestartSec=60
+Nice=10
+
+[Install]
+WantedBy=default.target
+EOF
+}
+
+# O coletor da mana ligado à mão (o "mana --seguir" de antes da unidade) desta instância: a linha de comando com
+# interna.sh, depois mana, depois --seguir, e o IAORG_INTERNA_PROJETO do ambiente dele (sem a variável, a principal).
+# Lido em /proc, um processo por vez, para encerrar pelo PID exato (nunca pkill -f). O da unidade fica de fora.
+e_coletor_a_mao() {
+  local p="/proc/$1"
+  [ -O "$p" ] || return 1
+  tr '\0' '\n' < "$p/cmdline" 2>/dev/null | awk '
+    e == 0 { if ($0 ~ /(^|\/)interna\.sh$/) e = 1; next }
+    e == 1 { if ($0 == "mana") { e = 2; next } exit }
+    e == 2 && $0 ~ /^--seguir(=|$)/ { e = 3; exit }
+    END { exit e == 3 ? 0 : 1 }' || return 1
+  local proj
+  proj="$(tr '\0' '\n' < "$p/environ" 2>/dev/null | sed -n 's/^IAORG_INTERNA_PROJETO=//p' | head -n 1)"
+  [ "${proj:-$PRINCIPAL}" = "$PROJETO" ] || return 1
+  ! grep -q "/$U_MANA\.service" "$p/cgroup" 2>/dev/null
+}
+coletores_a_mao() {
+  local p pid
+  for p in /proc/[0-9]*; do
+    pid="${p#/proc/}"
+    [ "$pid" != "$$" ] && [ "$pid" != "$BASHPID" ] || continue
+    e_coletor_a_mao "$pid" && printf '%s\n' "$pid"
+  done
+  return 0
+}
+encerrar_coletores_a_mao() {
+  local pid filhos f n=0
+  for pid in $(coletores_a_mao); do
+    e_coletor_a_mao "$pid" || continue # conferido de novo logo antes do sinal
+    # O sleep (ou a leitura) em que ele estava: sem o pai, ficaria até 5 min; sai junto, também pelo PID.
+    filhos="$(ps -o pid= --ppid "$pid" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ //; s/ $//')"
+    kill -TERM "$pid" 2>/dev/null || continue
+    for f in $filhos; do kill -TERM "$f" 2>/dev/null || true; done
+    n=$((n + 1))
+    diga "Coletor da mana ligado à mão encerrado: PID $pid${filhos:+ (e o filho $filhos)}."
+  done
+  [ "$n" -gt 0 ] || diga "Nenhum coletor da mana ligado à mão para esta instância."
+  sleep 1
+  for pid in $(coletores_a_mao); do diga "ATENÇÃO: o coletor ligado à mão PID $pid não saiu; encerre com: kill $pid"; done
+}
+
+rotinas_instalar() {
+  [ -d "$PASTA/.git" ] && [ -f "$PASTA/.env" ] || erro "a instância $PROJETO ainda não subiu ($PASTA): rode scripts/interna.sh subir antes"
+  grep -qE '^ +vigia\) ' "$PASTA/scripts/interna.sh" 2>/dev/null ||
+    erro "a cópia limpa ($PASTA) ainda não tem o vigia: grave estas mudanças no ramo e rode scripts/interna.sh atualizar antes de instalar"
+  local v
+  for v in "$PASTA" "$PROJETO" "$(caminho_das_rotinas)" "${XDG_STATE_HOME:-x}" "${IAORG_MANA_LEITOR:-x}"; do
+    texto_de_unidade "$v" || erro "a unidade do systemd não aceita sem escape o texto \"$v\" (%, \$, aspas ou barra invertida)"
+  done
+  command -v "$SYSTEMCTL" >/dev/null || erro "$SYSTEMCTL não encontrado"
+  # Fora do ar (o app, o login ou um dos quatro contêineres) e sem a marca, o vigia subiria a instância na primeira
+  # rodada, logo depois de instalar: a escolha é antes.
+  if [ ! -f "$MARCA" ] && ! instancia_de_pe; then
+    erro "a instância $PROJETO está fora do ar e sem a marca de parada: o vigia a subiria na primeira rodada. Escolha antes: scripts/interna.sh subir (no ar) ou scripts/interna.sh parar (parada de propósito; o vigia respeita)"
+  fi
+  mkdir -p "$UNIDADES_DIR"
+  escrever_unidades
+  # O verify lê também as outras unidades do usuário e reclama delas: da saída, só as linhas destas três.
+  if command -v systemd-analyze >/dev/null; then
+    local conferencia rc=0
+    conferencia="$(systemd-analyze --user verify "$UNIDADES_DIR/$U_VIGIA.service" "$UNIDADES_DIR/$U_VIGIA.timer" "$UNIDADES_DIR/$U_MANA.service" 2>&1)" || rc=$?
+    grep -F -e "$U_VIGIA." -e "$U_MANA." <<< "$conferencia" || true
+    [ "$rc" = 0 ] || erro "o systemd recusou as unidades (acima): nada foi ligado; tire os arquivos com scripts/interna.sh rotinas tirar"
+  fi
+  "$SYSTEMCTL" --user daemon-reload
+  "$SYSTEMCTL" --user enable --now "$U_VIGIA.timer" "$U_MANA.service"
+  sleep 2
+  "$SYSTEMCTL" --user is-active --quiet "$U_VIGIA.timer" || erro "o relógio do vigia não ficou ligado: systemctl --user status $U_VIGIA.timer"
+  "$SYSTEMCTL" --user is-active --quiet "$U_MANA.service" ||
+    erro "o coletor da mana não ficou de pé (o ligado à mão, se houver, continua): journalctl --user -u $U_MANA -n 30"
+  diga "Rotinas de $PROJETO ligadas, em $UNIDADES_DIR:"
+  diga "  $U_VIGIA.timer   o vigia a cada 5 min (a primeira rodada sai agora)"
+  diga "  $U_MANA.service  o coletor da mana, de 5 em 5 min; reinicia sozinho"
+  encerrar_coletores_a_mao
+  diga "Para ver: scripts/interna.sh rotinas estado. Para tirar: scripts/interna.sh rotinas tirar."
+}
+
+rotinas_tirar() {
+  travar rotinas-tirar # uma rodada do vigia que esteja agindo termina antes
+  if ! rotinas_instaladas; then diga "Nenhuma rotina de $PROJETO instalada em $UNIDADES_DIR."; return 0; fi
+  "$SYSTEMCTL" --user disable --now "$U_VIGIA.timer" "$U_MANA.service" >/dev/null 2>&1 || true
+  "$SYSTEMCTL" --user stop "$U_VIGIA.service" >/dev/null 2>&1 || true
+  rm -f -- "$UNIDADES_DIR/$U_VIGIA.service" "$UNIDADES_DIR/$U_VIGIA.timer" "$UNIDADES_DIR/$U_MANA.service"
+  "$SYSTEMCTL" --user daemon-reload
+  "$SYSTEMCTL" --user reset-failed "$U_VIGIA.service" "$U_MANA.service" >/dev/null 2>&1 || true
+  diga "Rotinas de $PROJETO tiradas: nem vigia nem coletor da mana. A marca de parada, se houver, fica."
+}
+
+rotinas_estado() {
+  diga "Rotinas de $PROJETO ($UNIDADES_DIR):"
+  if rotinas_instaladas; then
+    local u
+    for u in "$U_VIGIA.timer" "$U_VIGIA.service" "$U_MANA.service"; do
+      if [ -e "$UNIDADES_DIR/$u" ]; then
+        printf '  %-34s %s, %s\n' "$u" "$("$SYSTEMCTL" --user is-enabled "$u" 2>/dev/null || echo '?')" "$("$SYSTEMCTL" --user is-active "$u" 2>/dev/null || true)"
+      else
+        printf '  %-34s não instalada\n' "$u"
+      fi
+    done
+    diga "  próxima rodada do vigia: $("$SYSTEMCTL" --user show "$U_VIGIA.timer" -p NextElapseUSecRealtime --value 2>/dev/null || echo '?')"
+  else
+    diga "  não instaladas (scripts/interna.sh rotinas instalar)"
+  fi
+  if [ -f "$MARCA" ]; then diga "Marca:   $(head -n 1 "$MARCA")"; else diga "Marca:   nenhuma (o vigia cuida da instância)"; fi
+  if [ -e "$TRAVA" ] && ! ( exec 8>>"$TRAVA"; flock -n 8 ); then diga "Trava:   ocupada ($(quem_trava))"; else diga "Trava:   livre"; fi
+  diga "Vigia:   $(cat "$ESTADO_DIR/vigia.ultima" 2>/dev/null || echo 'nenhuma rodada ainda')"
+  [ ! -s "$ESTADO_DIR/vigia.log" ] || { diga "Quando agiu ou falhou (as últimas):"; tail -n 5 "$ESTADO_DIR/vigia.log" | sed 's/^/  /'; }
+  local pids; pids="$(coletores_a_mao | tr '\n' ' ' | sed 's/ $//')"
+  if [ -n "$pids" ]; then diga "Coletor ligado à mão: PID $pids (o instalar o encerra)"; else diga "Coletor ligado à mão: nenhum"; fi
+}
+
+cmd_rotinas() {
+  case "${1:-estado}" in
+    instalar) rotinas_instalar ;;
+    tirar) rotinas_tirar ;;
+    estado) rotinas_estado ;;
+    *) erro "uso: scripts/interna.sh rotinas instalar|tirar|estado" ;;
+  esac
+}
+
 case "${1:-}" in
-  subir) cmd_subir ;;
-  parar) cmd_parar ;;
+  subir) travar subir; tirar_marca; cmd_subir ;;
+  parar) marcar_parada; travar parar; marcar_parada; cmd_parar ;;
   estado) cmd_estado ;;
-  atualizar) cmd_atualizar ;;
+  atualizar) travar atualizar; tirar_marca; cmd_atualizar ;;
   registros) shift; cmd_registros "$@" ;;
-  copia) cmd_copia ;;
-  restaurar) shift; cmd_restaurar "$@" ;;
+  copia) travar copia; cmd_copia ;;
+  restaurar) shift; travar restaurar; cmd_restaurar "$@" ;;
   ensaio-volta) shift; cmd_ensaio_volta "$@" ;;
   remover) shift; cmd_remover "$@" ;;
   usuario-teste) shift; cmd_usuario_teste "$@" ;;
   campanha) shift; cmd_campanha "$@" ;;
   mana) shift; cmd_mana "$@" ;;
-  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  vigia) cmd_vigia ;;
+  rotinas) shift; cmd_rotinas "$@" ;;
+  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

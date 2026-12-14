@@ -88,7 +88,7 @@ const ler = async (p) => { const r = await pedir(p); return { r, j: r.headers.ge
 
 // um retrato e eventos válidos, no formato do corte do publicador (o arquétipo é o do catálogo, letra por letra)
 const ARQ = { ...F.CATALOGO.arquetipos.find((q) => q.id === 'arquimago') };
-const AG = (i, extra = {}) => ({ id: `v${String(i).padStart(10, '0')}`, nome: 'Arquimago', humano: true, online: true, cor: '#8f7fd0', look: { char: 'mage', parts: { Hat: true }, outfit: '', item: '', scale: 1 }, arquetipo: ARQ, estacao: { on: true, kind: 'editando', label: 'escrevendo código' }, status: 'working', nivel: 3, ...extra });
+const AG = (i, extra = {}) => ({ id: `v${String(i).padStart(10, '0')}`, nome: 'Arquimago', humano: true, online: true, cor: '#8f7fd0', look: { char: 'mage', parts: { Hat: true }, outfit: '', item: '', scale: 1 }, arquetipo: ARQ, estacao: { on: true, kind: 'editando', label: 'escrevendo código' }, status: 'working', nivel: null, ...extra });
 const RETRATO = { empresa: { nome: '' }, mundo: 'arena-das-tres-rotas', agentes: [AG(1), AG(2, { humano: false, nome: 'Agente de IA', arquetipo: null, estacao: null, look: null, nivel: null })], objetivo: { titulo: '', progresso: 0.5 }, aplausos: 0 };
 const EV = (i) => ({ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { tipo: 'commit', commit: { tipo: 'feat', tamanho: i % 3 === 0 ? 'g' : 'p' } } } });
 
@@ -172,6 +172,12 @@ const EV = (i) => ({ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { ti
     'caminho no rótulo da estação': { retrato: { ...RETRATO, agentes: [AG(1, { estacao: { on: true, kind: 'editando', label: 'editando /cofre/planilha.csv' } })] } },
     'id real em vez do opaco': { retrato: { ...RETRATO, agentes: [AG(1, { id: 'canarina' })] } },
     'nível fora de 1 a 60': { retrato: { ...RETRATO, agentes: [AG(1, { nivel: 99 })] } },
+    // o nível e o total de aplausos não saem da empresa (decisão do dono de 05/12/2026): só null e 0, e o evento de nível não passa
+    'nível de uma pessoa (3)': { retrato: { ...RETRATO, agentes: [AG(1, { nivel: 3 })] } },
+    'nível de um agente de IA (1)': { retrato: { ...RETRATO, agentes: [AG(2, { humano: false, nome: 'Agente de IA', arquetipo: null, estacao: null, look: null, nivel: 1 })] } },
+    'total de aplausos no retrato (4242)': { retrato: { ...RETRATO, aplausos: 4242 } },
+    'total de aplausos no evento de aplauso (7)': { eventos: [{ em: agora(), msg: { tipo: 'aplauso', total: 7, n: 1 } }] },
+    'evento de nível': { eventos: [{ em: agora(), msg: { tipo: 'evento', id: AG(1).id, ev: { tipo: 'nivel', nivel: 4 } } }] },
     'objetivo com caractere de controle': { retrato: { ...RETRATO, objetivo: { titulo: 'a\u0000b', progresso: 0.1 } } },
     // os oito formatos do ataque da auditoria (texto que não é de catálogo, com letras e espaços que a regra antiga aceitava)
     'nome de gente no nome do herói': { retrato: { ...RETRATO, agentes: [AG(1, { nome: 'Canarina Segredina' })] } },
@@ -199,6 +205,11 @@ const EV = (i) => ({ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { ti
   check(`formato errado recusado com 400 (${Object.keys(ruins).length} casos)`, falhos.length === 0 || (console.log('   passaram:', falhos), false));
   check('nada foi guardado depois das recusas', arm.mapa.size === 0);
   check('a resposta da recusa não repete o valor recusado', !(await (await postar(ruins['nome da empresa no retrato'])).text()).includes('Sigilosa'));
+  // o formato que o publicador manda passa: nivel null em cada agente, aplausos 0, o aplauso com total 0 e o n
+  const p3 = F.criarPonte({ armazenamento: memoria(), token: TOKEN, portaoAberto: true, slugs: ['arena'], agora });
+  const certo = { retrato: RETRATO, eventos: [{ em: agora(), msg: { tipo: 'aplauso', total: 0, n: 3 } }, { em: agora(), msg: { tipo: 'evento', id: AG(1).id, ev: { tipo: 'tarefa_concluida' } } }] };
+  const r3 = await p3(new Request('http://x/api/ponte/arena', { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(certo) }));
+  check('o formato do publicador passa: nivel null em cada agente, aplausos 0 no retrato e o aplauso com total 0 (só o n conta)', r3.status === 200);
 }
 
 // ---------------- 4. ordem, os últimos 200, cache curto ----------------
@@ -312,6 +323,17 @@ const EV = (i) => ({ em: agora(), msg: { tipo: 'estacao', id: AG(1).id, ev: { ti
   const rr = await p6(new Request('http://x/api/vitrine/arena'));
   const jr = await rr.json();
   check('o retrato que sai é a cópia campo a campo (chave estranha guardada não sai)', rr.status === 200 && Object.keys(jr).sort().join() === 'agentes,aplausos,empresa,intervalo,mundo,objetivo,retratoEm,seq,transporte');
+  // gravado antes da decisão de 05/12 (o nível e o total ainda passavam): o retrato não sai, e os eventos de nível e o
+  // aplauso com o total também não
+  const antigo = memoria();
+  await antigo.gravar('estado/arena', { v: 1, seq: 3, retrato: { ...RETRATO, agentes: [AG(1, { nivel: 31 })], aplausos: 4242 }, retratoEm: t0, ultimoSinal: t0,
+    eventos: [{ seq: 1, em: t0, msg: { tipo: 'evento', id: AG(1).id, ev: { tipo: 'nivel', nivel: 31 } } }, { seq: 2, em: t0, msg: { tipo: 'aplauso', total: 4242, n: 2 } }, { seq: 3, em: t0, msg: EV(1).msg }] }, null);
+  const p7 = F.criarPonte({ armazenamento: antigo, token: TOKEN, portaoAberto: true, slugs: ['arena'], agora });
+  const ra = await p7(new Request('http://x/api/vitrine/arena'));
+  check('retrato guardado com o nível e o total de aplausos (regra de antes de 05/12): a leitura responde 404', ra.status === 404 && !(await ra.text()).includes('4242'));
+  await antigo.gravar('estado/arena', { ...(await antigo.ler('estado/arena')).valor, retrato: { ...RETRATO } }, (await antigo.ler('estado/arena')).etag);
+  const ea = await (await p7(new Request('http://x/api/vitrine/arena/eventos?desde=0'))).json();
+  check('eventos guardados de nível e de aplauso com o total: saem da leitura, o válido fica', ea.eventos.length === 1 && ea.eventos[0].seq === 3 && !JSON.stringify(ea).includes('4242') && !JSON.stringify(ea).includes('"nivel"'));
 }
 
 // ---------------- 8. o publicador de verdade, com a empresa de segredos ----------------
@@ -331,7 +353,8 @@ store.state.agents.push(
   { id: 'agente-cofre', kind: 'ai', name: 'Agente do Projeto Cofre', role: 'Prompt sigiloso', prompt: 'Prompt sigiloso', color: '#8a3b5c', bubble: 'balão sigiloso' },
   { id: 'funcao-noturna', kind: 'function', name: 'funcao-noturna', role: 'função' },
 );
-store.state.estacoes = { canarina: { pausada: false, vitrine: true, nivel: 'detalhe', commits: { feat: 20, fix: 3 }, ultimo: { assunto: 'feat: cobrança sigilosa', repo: 'sigilosa/cofre-pagamentos', detalhe: 'planilha-sigilosa.csv' } } };
+// A Canarina aceitou aparecer com o primeiro nome (primeiroNome): a vitrine do servidor a mostra assim, e a ponte não.
+store.state.estacoes = { canarina: { pausada: false, vitrine: true, primeiroNome: true, nivel: 'detalhe', commits: { feat: 20, fix: 3 }, ultimo: { assunto: 'feat: cobrança sigilosa', repo: 'sigilosa/cofre-pagamentos', detalhe: 'planilha-sigilosa.csv' } } };
 store.state.messages.push({ id: 'm1', ts: Date.now() - 5000, from: 'canarina', to: 'agente-cofre', content: 'Projeto Cofre: migrar o cofre até sexta, planilha-sigilosa.csv' });
 store.state.tasks.push({ id: 'T1', title: 'Projeto Cofre', description: 'rm -rf /cofre', assigneeId: 'agente-cofre', creatorId: 'canarina', status: 'done', result: 'iaorg_tokenFalsoSigiloso123', createdAt: Date.now() - 4000, updatedAt: Date.now() });
 store.state.secrets.claudeKey = 'sk-ant-api03-FALSO';
@@ -377,7 +400,8 @@ await esperarEnvio();
   const bruto = recebidos.join('\n') + JSON.stringify(ret) + JSON.stringify(evs);
   check(`o envio do publicador chegou e foi aceito (${pub.estado().enviados} envio)`, pub.estado().enviados === 1 && pub.estado().recusados === 0);
   check('nada sensível chegou à ponte (corpo cru, retrato e eventos)', vazou(bruto).length === 0 || (console.log('   vazou:', vazou(bruto)), false));
-  check('nome da empresa vazio e nomes sempre a classe, mesmo com a vitrine em "primeiro nome"', ret.empresa.nome === '' && ret.agentes.map((a) => a.nome).join('|') === 'Arquimago|Aprendiz|Agente de IA');
+  const doServidor = V.retratoPublico(store).agentes.map((a) => a.nome).join('|');
+  check(`nome da empresa vazio e nomes sempre a classe, mesmo com a vitrine em "primeiro nome" e o aceite da pessoa (no servidor: ${doServidor})`, doServidor.startsWith('Canarina|') && ret.empresa.nome === '' && ret.agentes.map((a) => a.nome).join('|') === 'Arquimago|Aprendiz|Agente de IA');
   check('o título do objetivo que a empresa escreveu não sai (vazio até a lista aprovada)', ret.objetivo && ret.objetivo.titulo === '' && !bruto.includes('Abrir a Arena'));
   const meus = evs.eventos.filter((e) => e.seq > 0).slice(-6).map((e) => `${e.msg.tipo}:${e.msg.ev?.tipo || e.msg.status}`);
   check(`eventos saneados na mesma ordem dos avisos (${meus.join(', ')})`, meus.join() === 'agente:working,estacao:commit,estacao:pedido,estacao:teste,evento:tarefa_concluida,agente:thinking');

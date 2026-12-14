@@ -7,12 +7,13 @@ Para a direção. Fechar, abrir, ver antes, ligar o ao vivo e vigiar o gasto, ca
 - É o segundo site da hospedagem deste repositório (`iaorg-mundos`, endereço `https://iaorg-mundos.netlify.app`), com a pasta base `mundos/`, ligado ao ramo `feat/mundos-e-estacao-ao-vivo` (o ramo e o endereço também estão em `mundos/publica.json`, em `site`). Cada envio a esse ramo monta e publica sozinho: `node build.mjs`, como manda `mundos/netlify.toml`.
 - O portão é `mundos/portao.json`. Fechado (`"aberto": false`), a montagem sai com a página "Em obras" e o `robots.txt`, byte a byte como desde 30/11, e nenhuma função.
 - **O portão só vale para a produção.** Na hospedagem, o `build.mjs` lê o contexto da publicação: prévia de PR, rascunho de ramo ou contexto nenhum saem sempre com a página vazia, com o portão aberto ou não. Só a produção monta a Arena, e só ela liga a ponte (a loja da ponte leva o contexto no nome).
-- **O que ainda passa por fora do portão, até a direção mudar na hospedagem** (este documento não muda configuração; a leitura de 03/12/2026 está em `plataforma/r2/hospedagem.json`):
-  - as prévias de PR estão ligadas (hoje saem vazias pelo `build.mjs`, mas o robô da hospedagem escreve o endereço no PR, que é público): desligar em Site configuration → Build & deploy → Deploy Previews → "Don't deploy pull requests";
-  - a publicação de produção fora do Git está liberada: quem tem a conta publica qualquer pasta com `netlify deploy --prod --dir=…`, sem portão e sem guarda. Ligar o bloqueio de publicação de produção fora do Git (Site configuration → Build & deploy → Continuous deployment, "Prevent non-Git production deploys"; confira o nome na tela);
-  - nada que não é produção tem senha: ligar a proteção por senha (o plano inclui) só para o que não é produção.
+- **A hospedagem e o portão** (este documento não muda configuração; a leitura mais nova, de 14/12/2026, saiu de `node mundos/ferramentas/ler-hospedagem.mjs`):
+  - as prévias de PR estão desligadas desde 14/12/2026 ("Don't deploy pull requests"): o robô da hospedagem não escreve mais endereço no PR, que é público;
+  - a publicação de produção fora do Git está bloqueada desde 14/12/2026 ("Prevent non-Git production deploys"): `netlify deploy --prod --dir=…` não publica; a produção vem só do Git, pelo `build.mjs` e pelo portão;
+  - as duas publicações de 01/12 que ainda respondiam com a versão reprovada em 30/11 foram apagadas em 14/12/2026: nenhuma publicação anterior ao último fechamento responde com conteúdo;
+  - **ainda aberto, à espera do dono:** nada que não é produção tem senha. A senha é do dono: só ele a cria, na hospedagem, só para o que não é produção (Site configuration → Access & security → Password protection; confira o nome na tela). Sem ela, um rascunho publicado pela linha de comando (`netlify deploy` sem `--prod`) sai aberto no endereço próprio dele: o bloqueio de cima vale só para a produção.
 
-  O critério 12 de `criterios.mjs` lê essas três chaves e as publicações antigas pela API de leitura (`node mundos/ferramentas/ler-hospedagem.mjs --provas=<pasta>`, com `NETLIFY_AUTH_TOKEN` no ambiente) e fica vermelho enquanto uma delas estiver aberta.
+  O critério 12 de `criterios.mjs` lê essas três chaves e as publicações antigas pela API de leitura (`node mundos/ferramentas/ler-hospedagem.mjs --provas=<pasta>`, com `NETLIFY_AUTH_TOKEN` no ambiente) e fica vermelho enquanto uma delas estiver aberta: hoje, só a senha.
 - A montagem na máquina nunca escreve em `mundos/dist`: a prévia, os ensaios e os critérios montam em pastas fora do repositório (`--saida`, `--funcoes`, `--previa`). Na hospedagem, a montagem não aceita argumento nenhum.
 - A montagem confere o `mundos/netlify.toml` inteiro (só `[build]`, `[functions]` e `[[headers]]`, com `publish = "dist"`; nenhum redirecionamento, plugin ou função de borda, e nenhuma pasta `mundos/netlify/edge-functions/`). Fora disso, a montagem falha e o que está no ar continua.
 - Envio que não muda nada que o site usa (`mundos/`, `public/`, `package-lock.json`) não monta: a hospedagem cancela e o histórico mostra "Canceled build due to no content change". Isso é o esperado.
@@ -74,7 +75,7 @@ Fechar troca só a publicação de produção. Cada publicação anterior contin
 2. Apague cada uma na hospedagem (painel do site → Deploys → a publicação → apagar; ou `DELETE /api/v1/deploys/<id>` com o token da direção). Apagar não tem volta: é da direção, e a publicação no ar nunca está nessa lista.
 3. Leia de novo e confira que a lista ficou vazia. O critério 12 fica vermelho enquanto ela não estiver.
 
-Em 03/12/2026, a leitura achou duas publicações de 01/12 (UTC), anteriores ao fechamento, ainda servindo a versão que o dono reprovou: a direção decide apagá-las.
+Em 03/12/2026, a leitura achou duas publicações de 01/12 (UTC), anteriores ao fechamento, ainda servindo a versão que o dono reprovou. Com a confirmação do dono, a direção as apagou em 14/12/2026, e a leitura do mesmo dia achou a lista vazia.
 
 ### O ensaio
 
@@ -111,7 +112,7 @@ Em 03/12/2026, depois da auditoria: 10 conferências de 10, e do botão à pági
    - o capítulo aprovado;
    - o ensaio num site de teste;
    - o teto de gasto;
-   - a hospedagem (critério 12): prévias de PR ligadas, publicação fora do Git liberada, nada com senha e duas publicações antigas no ar.
+   - a hospedagem (critério 12): em 03/12, prévias de PR ligadas, publicação fora do Git liberada, nada com senha e duas publicações antigas no ar; desde 14/12, só a senha do que não é produção, que é do dono (seção 0).
 2. As provas que o script lê, cada uma com o seu comando (os relatórios ficam fora do repositório):
    - `node mundos/ferramentas/ensaio-montagem.mjs --gravacao=<gravação pública> --relatorio=<pasta>/ensaio-montagem.json` (tudo numa cópia de ensaio, numa pasta temporária: o repositório não é tocado)
    - `node mundos/build.mjs --previa=<pasta da prévia> --gravacao=<gravação pública>`, e então `node mundos/ferramentas/rede.mjs --pasta=<pasta da prévia> --fotos=<pasta das fotos> --relatorio=<pasta>/rede.json` (abre um navegador: só pela fila de captura)

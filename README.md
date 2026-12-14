@@ -932,19 +932,19 @@ Quem trabalha com o Claude Code pode ligar a própria estação. A partir daí, 
 A estação começa desligada, e só a própria pessoa liga, na própria máquina. São três níveis:
 - `presenca`: só que a estação está ligada, se a pessoa está ativa ou parada, e o gesto que ela pedir;
 - `atividade` (padrão): também o tipo de atividade, o commit (tipo, tamanho, arquivos e linhas), a assinatura de cada pedido (energia, escala, intenção e rajada, calculadas na máquina; o texto não sai), quantos subagentes começaram no último minuto e, uma vez por dia por repositório, a contagem de commits por tipo dos últimos 90 dias;
-- `detalhe`: também o foco do pedido (até três temas de uma lista fixa), o assunto do commit e o nome do repositório, que só ficam dentro da empresa.
+- `detalhe`: também o foco do pedido (até três temas de uma lista fixa) e o nome do repositório, que só ficam dentro da empresa.
 
-Quem ligou a estação numa versão anterior do plugin continua ligado, mas a assinatura, o paralelo e o gesto só saem depois de um aceite novo: rodar `/iaorg:estacao ligar` de novo.
+Quem ligou a estação numa versão anterior do plugin continua ligado, mas a assinatura, o paralelo e o gesto só saem depois de um aceite novo: rodar `/iaorg:estacao ligar` de novo. A versão 0.4.0 manda menos que a 0.3.0 (o `detalhe` deixou de mandar o assunto do commit) e não pede outro aceite.
 
-**Nunca sai, em nível nenhum:** o texto dos pedidos ao Claude, o conteúdo e o nome dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente. Para parar, use `/iaorg:estacao desligar`. **Pausar a estação**, em Minha mesa → Minha estação ao vivo, faz o IAORG recusar a sua atividade, mas os eventos ainda saem da máquina. O contrato completo está em [`docs/estacao/CONTRATO.md`](docs/estacao/CONTRATO.md).
+**Nunca sai, em nível nenhum:** o texto dos pedidos ao Claude, o assunto e a mensagem dos commits, o conteúdo e o nome dos arquivos, a saída dos comandos, caminhos completos e variáveis de ambiente. Para parar, use `/iaorg:estacao desligar`. **Pausar a estação**, em Minha mesa → Minha estação ao vivo, faz o IAORG recusar a sua atividade, mas os eventos ainda saem da máquina. O contrato completo está em [`docs/estacao/CONTRATO.md`](docs/estacao/CONTRATO.md).
 
 ### 14.4 Vitrine pública
 
 A vitrine é uma página sem login, em `/v/<endereço>`, que mostra a empresa trabalhando num mundo. Ela serve para mostrar a equipe sem expor estratégia.
 
-- **Mostra:** a classe de cada pessoa (ou o primeiro nome, se o dono escolher), o nível, o status, o tipo de cada evento e os gestos (com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits), o progresso do objetivo, o nome da empresa e o total de aplausos.
-- **Nunca mostra:** tarefas, mensagens, nomes de repositório ou de arquivo, assuntos de commit, o objetivo interno e qualquer texto livre. O título do objetivo só aparece se o dono escrever um texto público para ele.
-- **Configurar:** Ajustes → **Vitrine pública** (administradores). Cada pessoa decide, em Minha mesa, se aparece ou não.
+- **Mostra:** a classe de cada pessoa, o status, o tipo de cada evento e os gestos (com a energia, a escala, a intenção e a rajada dos pedidos, o paralelo e o tipo e o tamanho dos commits), o progresso do objetivo e o nome da empresa. O primeiro nome aparece no lugar da classe só se o dono escolher mostrar nomes e, de cada pessoa, só se ela mesma aceitar em Minha mesa.
+- **Nunca mostra:** o nível de cada um, o total de aplausos, tarefas, mensagens, nomes de repositório ou de arquivo, assuntos de commit, o objetivo interno e qualquer texto livre. O título do objetivo só aparece se o dono escrever um texto público para ele.
+- **Configurar:** Ajustes → **Vitrine pública** (administradores). Cada pessoa decide, em Minha mesa, se aparece ou não e se aparece com o primeiro nome.
 
 ### 14.5 Criar um mundo
 
