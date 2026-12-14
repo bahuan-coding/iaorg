@@ -112,6 +112,13 @@ export function projetoDe(c) {
  */
 export function gitParaEnvelopes(commits0, { fuso = -180, reverte = {}, versao = VERSAO_REGRAS, herois = [], etiquetas = [], objetivo = null } = {}) {
   const v3 = +versao >= 3;
+  // versão 4 (rodada 7): o push deduzido sai no fim de um bloco fixo de 2 h do relógio da empresa (por pessoa e
+  // projeto), e não no fim da leva: um commit novo, importado depois, nunca muda a hora de um push que já saiu. E o
+  // projeto vai com a forma de código da porta (sem ponto nem espaço: `.github` vira `github`)
+  const v4 = +versao >= 4;
+  const bloco = (em) => Math.floor((em + fuso * 60_000) / LEVA);
+  const fimDoBloco = (em) => (bloco(em) + 1) * LEVA - fuso * 60_000;
+  const naForma = (k) => (v4 ? String(k).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32) || 'raiz' : k);
   // os apelidos do elenco: o código opaco de cada e-mail (ou o código dado) leva ao herói
   const elenco = (Array.isArray(herois) ? herois : []).filter((h) => h && (h.quem != null || h.id != null)).slice(0, 200);
   const dono = {};
@@ -127,11 +134,12 @@ export function gitParaEnvelopes(commits0, { fuso = -180, reverte = {}, versao =
   const porHash = new Set(commits.map((c) => c.hash));
   const ultimoDe = {};
   // um push leva todos os commits da leva; na partida, ele cruza as ondas de cada rota que a leva tocou
-  const fecharLeva = (quem) => { const u = ultimoDe[quem]; if (u) for (const pj of u.projetos) brutos.push([u.em + 1000, quem, pj, { tipo: 'push', deduzido: 'push no fim da leva' }, u.hash]); };
+  const fecharLeva = (quem) => { const u = ultimoDe[quem]; if (u) for (const pj of u.projetos) brutos.push([v4 ? fimDoBloco(u.em) : u.em + 1000, quem, pj, { tipo: 'push', deduzido: v4 ? 'push no fim do bloco de 2 h' : 'push no fim da leva' }, u.hash]); };
+  const outraLeva = (em, u) => (v4 ? bloco(em) !== bloco(u.em) : em - u.em > LEVA);
   for (const c of commits) {
     const u = ultimoDe[c.quem];
-    if (u && c.em - u.em > LEVA) { fecharLeva(c.quem); delete ultimoDe[c.quem]; }
-    const projeto = projetoDe(c);
+    if (u && outraLeva(c.em, u)) { fecharLeva(c.quem); delete ultimoDe[c.quem]; }
+    const projeto = naForma(projetoDe(c));
     if (c.pais.length > 1) {
       if (/^Merge pull request #\d+/.test(c.assunto)) brutos.push([c.em, c.quem, projeto, { tipo: 'pr', estado: 'mesclado' }, c.hash]);
       continue; // merge sem PR: só junta ramos, não é trabalho novo
@@ -153,7 +161,7 @@ export function gitParaEnvelopes(commits0, { fuso = -180, reverte = {}, versao =
     const projetos = ultimoDe[c.quem]?.projetos || [];
     ultimoDe[c.quem] = { em: c.em, hash: c.hash, projetos: projetos.includes(projeto) ? projetos : projetos.concat(projeto) };
     // a leva continua; o push sai quando ela fecha
-    for (const q of Object.keys(ultimoDe)) if (q !== c.quem && c.em - ultimoDe[q].em > LEVA) { fecharLeva(q); delete ultimoDe[q]; }
+    for (const q of Object.keys(ultimoDe)) if (q !== c.quem && outraLeva(c.em, ultimoDe[q])) { fecharLeva(q); delete ultimoDe[q]; }
   }
   for (const q of Object.keys(ultimoDe)) fecharLeva(q);
   // as etiquetas de versão viram marco informado (versão 3 em diante: o marco é fato que a empresa informa)

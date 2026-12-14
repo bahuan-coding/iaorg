@@ -12,6 +12,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAPIDO = process.argv.includes('--rapido');
+const SO = (process.argv.find((a) => a.startsWith('--so=')) || '').slice(5).split(',').filter(Boolean);
+// --mutante=trecho,trecho: só os defeitos plantados cujo nome tem um dos trechos (roda mesmo com --rapido)
+const SO_MUT = (process.argv.find((a) => a.startsWith('--mutante=')) || '').slice(10).split(',').filter(Boolean);
 const MIN = 60_000, H = 60 * MIN, DIA = 24 * H;
 const T0 = Date.UTC(2026, 11, 7, 12); // segunda, 9h de Brasília
 
@@ -20,8 +23,14 @@ async function carregar(raiz) {
   return { M: await import(u('public/arena/partida/index.js')), S: await import(u('public/arena/partida/fonte-simulada.js')), G: await import(u('public/arena/partida/git.js')), T: await import(u('public/arena/partida/texto.js')), A: await import(u('public/arquetipos.js')) };
 }
 
+// o núcleo e o emissor do repasse, da pasta deste teste (só leitura): a carta da partida tem as listas e a ordem dele
+// e aceita tudo o que ele emite (rodada 7, a Carta Selada como ação). Sem eles, os testes da carta falham.
+const REPASSE = await (async () => {
+  try { const u = (f) => pathToFileURL(path.join(RAIZ, f)).href; return { N: await import(u('server/repasse/nucleo.js')), E: await import(u('server/repasse/envelopes.js')) }; } catch { return null; }
+})();
+
 // ---------------------------------------------------------------------------------------------------------------
-async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, so = null } = {}) {
+async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, so = null, raiz = RAIZ } = {}) {
   let falhas = 0;
   const nomes = [];
   const check = (nome, ok) => {
@@ -958,8 +967,9 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       && T.frase({ tipo: 'classe', heroi: 'h-ana', classe: 'arquimago' }, op) === 'Ana passa à classe Arquimago'
       && T.frase(l1, { nome: { 'h-ana': '  ' } }) === 'h-ana solta a SUPREMA: habilidade de criar' && T.nomeDoHeroi('__proto__', { nome: {} }) === '__proto__';
   });
-  caso('determinismo: o código das regras não usa Math.random, Date.now nem new Date', () => {
-    const fonte = ['motor.js', 'regras.js', 'index.js', 'fonte-simulada.js', 'git.js'].map((f) => fs.readFileSync(path.join(RAIZ, 'public/arena/partida', f), 'utf8').replace(/\/\/.*$/gm, '')).join('\n');
+  // rodada 7: lê também as ações e as frases, e da raiz que a bateria recebe (no mutante, a cópia com o defeito)
+  caso('determinismo: o código das regras não usa Math.random, Date.now nem new Date (motor, regras, ações, frases, fonte simulada, git)', () => {
+    const fonte = ['motor.js', 'regras.js', 'index.js', 'fonte-simulada.js', 'git.js', 'acoes.js', 'texto.js'].map((f) => fs.readFileSync(path.join(raiz, 'public/arena/partida', f), 'utf8').replace(/\/\/.*$/gm, '')).join('\n');
     return !/Math\.random|Date\.now|performance\.now|new Date\(\)/.test(fonte.replace(/new Date\(meiaNoite \+ 12 \* H\)|new Date\(mn \+ 12 \* H\)/g, ''));
   });
   caso('simulação marcada: todo envelope da fonte simulada leva sim e o retrato diz simulação', () => {
@@ -1265,10 +1275,13 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
     return ok && M.eAcao('teste', { passou: null, falhou: null, bateria: 'x' }) === false && ap.forca === 1 && ne.fila === 0 && ne.segundos === 3600 && depois.some((l) => l.tipo === 'acao' && l.canal === 'voz');
   });
   caso('ações: rajada absurda recusada (mais de 120 num minuto, ou 40 do mesmo tipo); o teto de lances por minuto nunca corta ação, nas versões 2, 3 e 4', () => {
+    // (na versão 4 a ação que passa do espaço do minuto sai junta no fim dele: conta-se cada uma, pelo `n`, quando o relógio passa)
+    const nAcoes = (ls) => ls.filter((l) => l.tipo === 'acao').reduce((s, l) => s + (l.n || 1), 0);
     const conta = (v, tipos, n) => {
       const r = roteiro({ versao: v });
       let a = 0;
-      for (let i = 0; i < n; i++) a += r.e(1 + i * 0.3, 'h-dir', null, { tipo: tipos[i % tipos.length], ...ACAO_VALIDA[tipos[i % tipos.length]], ...(tipos[i % tipos.length] === 'portao' ? { estado: i % 2 ? 'aberto' : 'fechado' } : {}) }).filter((l) => l.tipo === 'acao').length;
+      for (let i = 0; i < n; i++) a += nAcoes(r.e(1 + i * 0.3, 'h-dir', null, { tipo: tipos[i % tipos.length], ...ACAO_VALIDA[tipos[i % tipos.length]], ...(tipos[i % tipos.length] === 'portao' ? { estado: i % 2 ? 'aberto' : 'fechado' } : {}) }));
+      a += nAcoes(r.ate(65));
       const prox = r.e(70, 'h-dir', null, { tipo: 'ordem' }).filter((l) => l.tipo === 'acao').length;
       return [a, prox];
     };
@@ -1391,6 +1404,1306 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
     return h(M.tocar(g, fim)) === h(M.tocar(JSON.parse(JSON.stringify(g)), fim)) && h(M.tocar(g, fim)) === h(M.tocar(inv, fim)) && JSON.stringify(S.partidaDeAcoes()) === JSON.stringify(g);
   });
 
+  // ---------------- os defeitos que escaparam do júri da rodada 6: um teste para cada um ----------------
+  caso('ações: a volta sem frente tira a equipe de qualquer frente; o passo sem número acende o seguinte; o plano que fecha sai do retrato', () => {
+    const r = roteiro();
+    r.e(1, 'h-dir', null, { tipo: 'convocacao', equipe: 'mapa', frente: 'f-mapa' });
+    const volta = r.e(2, 'h-dir', null, { tipo: 'equipe_volta', equipe: 'mapa', resultado: 'entregou' }).find((l) => l.tipo === 'acao');
+    const campo = r.ret().acoes.emCampo;
+    r.e(3, 'h-dir', null, { tipo: 'plano', fase: 'abre', passos: 5 });
+    r.e(4, 'h-dir', null, { tipo: 'plano', fase: 'passo' });
+    r.e(5, 'h-dir', null, { tipo: 'plano', fase: 'passo' });
+    const aceso = r.ret().acoes.plano.aceso;
+    r.e(6, 'h-dir', null, { tipo: 'plano', fase: 'fecha' });
+    return volta.convocadaEm === 1 && !volta.semConvocacao && campo === 0 && aceso === 2 && r.ret().acoes.plano === null;
+  });
+  caso('ações: a rota da ação sem frente é a do projeto do envelope; a quinta frente vai à rota com menos frentes (empate: meio, cima, baixo)', () => {
+    const r = roteiro({ projetos: ['p-m', 'p-c'] });
+    const doProjeto = r.e(1, 'h-dir', 'p-c', { tipo: 'recado', natureza: 'status' }).find((l) => l.tipo === 'acao');
+    const s = roteiro();
+    const rotas = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((f, i) => s.e(1 + i, 'h-dir', null, { tipo: 'convocacao', equipe: 'e', frente: f }).find((l) => l.tipo === 'acao').rota);
+    return doProjeto.rota === 'cima' && rotas.join() === 'meio,cima,baixo,meio,cima,baixo';
+  });
+  caso('ações: o júri aprovado na contagem da vitória não derruba nada (as torres já caem pela vitória); a lista de notas é aparada à faixa de 0 a 10', () => {
+    const r = roteiro({ projetos: ['p-m'] });
+    r.e(1, 'h-a', 'p-m', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'c1' } });
+    r.e(2, 'h-a', 'p-m', { tipo: 'push' });
+    r.ate(400);
+    r.e(401, null, null, { tipo: 'objetivo', id: 'o1', fim: 'vitoria' });
+    const j = r.e(402, 'h-dir', null, { tipo: 'juri', fase: 'fecha', resultado: 'aprovado', frente: 'p-m' });
+    const a = j.find((l) => l.tipo === 'acao');
+    r.ate(900);
+    const n = r.e(901, 'h-dir', null, { tipo: 'juri', fase: 'fecha', notas: [12, 9.5, -3] }).find((l) => l.tipo === 'acao');
+    const s = roteiro();
+    const n2 = s.e(1, 'h-dir', null, { tipo: 'juri', fase: 'fecha', notas: [12, 9.5, -3] }).find((l) => l.tipo === 'acao');
+    return a.semTorre === true && a.marco === true && !r.todos.some((l) => l.tipo === 'torre_cai' && l.causa === a.causa) && r.ret().fim === 'vitoria' && !n
+      && JSON.stringify(n2.notas) === '[10,9.5,0]' && n2.resultado === 'refaz';
+  });
+  caso('ações: depois do fim da partida a ação não vira lance (a partida encerrada não muda)', () => {
+    const r = roteiro();
+    r.e(1, null, null, { tipo: 'objetivo', id: 'o1', fim: 'tregua' });
+    const ls = r.e(2, 'h-dir', null, { tipo: 'recado', natureza: 'status' });
+    return r.ret().fim === 'tregua' && ls.length === 0 && ls.absorvido === 'partida encerrada' && !r.ret().acoes;
+  });
+  caso('ações: o sentido de cada frase de veredito (a frase diz o que aconteceu, nunca o contrário)', () => {
+    const f = (l) => T.frase({ tipo: 'acao', causa: 1, em: 0, ...l });
+    // [lance, o que a frase tem de dizer, o que ela não pode dizer]
+    const casos = [
+      [{ acao: 'reacao', veredito: 'aprova' }, 'aprova a entrega', /reprova|pede mais/],
+      [{ acao: 'reacao', veredito: 'reprova' }, 'reprova a entrega', /aprova a entrega|pede mais/],
+      [{ acao: 'reacao', veredito: 'pede_mais' }, 'pede mais', /aprova|reprova/],
+      [{ acao: 'reacao', veredito: 'neutra' }, 'vê a entrega', /aprova|reprova|pede mais/],
+      [{ acao: 'juri', fase: 'fecha', resultado: 'aprovado' }, 'aprovado', /refaz/],
+      [{ acao: 'juri', fase: 'fecha', resultado: 'refaz', mediana: 9.1 }, 'a equipe refaz', /aprovad/],
+      [{ acao: 'juri', fase: 'fecha', resultado: 'refaz', juizes: 2, abaixoDoMinimo: true, mediana: 9.8, por: 'juri' }, 'abaixo do mínimo para aprovar', /aprovado[,;]|: aprovado/],
+      [{ acao: 'equipe_volta', equipe: 'x', resultado: 'entregou' }, ': entregou', /caiu|em parte/],
+      [{ acao: 'equipe_volta', equipe: 'x', resultado: 'caiu' }, ': caiu', /entregou/],
+      [{ acao: 'equipe_volta', equipe: 'x', resultado: 'parcial' }, 'entregou em parte', /caiu/],
+      [{ acao: 'ordem', canal: 'voz' }, 'por voz', /por texto/],
+      [{ acao: 'ordem', canal: 'texto' }, 'por texto', /por voz/],
+      [{ acao: 'medida', valor: 58, ok: true }, ', dentro', /fora/],
+      [{ acao: 'medida', valor: 58, ok: false }, ', fora', /dentro/],
+      [{ acao: 'teste', passou: 7, falhou: 2 }, '7 passam, 2 falham', /2 passam|7 falham/],
+      [{ acao: 'envio_git', ok: false }, 'o envio falha', /grava e envia/],
+      [{ acao: 'envio_git', ok: true, remotos: 2 }, 'grava e envia aos 2 remotos', /falha/],
+      [{ acao: 'portao', estado: 'fechado' }, 'fecha o portão', /abre/],
+      [{ acao: 'portao', estado: 'aberto' }, 'abre o portão ao público', /fecha|só para dentro/],
+      [{ acao: 'portao', estado: 'interno' }, 'abre o portão só para dentro', /ao público|fecha/],
+      [{ acao: 'reacao', veredito: 'aprova', marco: true, torre: 'eles-meio-1', por: 'dono' }, 'cai a torre', /nenhuma torre/],
+      [{ acao: 'reacao', veredito: 'aprova', marco: true, semPedra: true, por: 'dono' }, 'nenhuma torre cai', /cai a torre/],
+      [{ acao: 'interacao_negocio', lado: 'cliente', fase: 'aprovada', id: 'k', por: 'dono' }, 'O dono aprova a resposta', /envia|segura/],
+      [{ acao: 'interacao_negocio', lado: 'cliente', fase: 'enviada', id: 'k', por: 'dono' }, 'O dono envia a resposta', /aprova|segura/],
+      [{ acao: 'interacao_negocio', lado: 'cliente', fase: 'recusada', id: 'k', por: 'dono' }, 'O dono segura a resposta', /aprova|envia/],
+    ];
+    const errados = casos.filter(([l, tem, nao]) => { const x = f(l); return !x.includes(tem) || nao.test(x); });
+    if (errados.length && !silencioso) console.log('    frase com o sentido errado:', errados.map(([l]) => f(l)).join(' | '));
+    return !errados.length;
+  });
+
+  // ---------------- versão 4 (rodada 7): a camada das ações contra repetir e forjar, as pedras e o mesmo fato ----------------
+  // jogo4: um roteiro da versão 4 (ou da pedida em cfg.versao) com a recusa conferida: nenhum lance, o motivo escrito e a
+  // partida igual byte a byte (o relógio não andou e o seq não foi gasto)
+  const jogo4 = (cfg = {}) => {
+    const p = M.novaPartida({ inicioEm: T0, fuso: -180, objetivo: { id: 'o1' }, versao: 4, ...cfg });
+    let seq = 0;
+    const todos = [];
+    const env = (seg, quem, ev, projeto, s) => ({ seq: s, em: T0 + Math.round(seg * 1000), ...(quem ? { quem } : {}), ...(projeto ? { projeto } : {}), ev });
+    return {
+      p, todos,
+      e(seg, quem, ev, projeto) { const ls = M.aplicar(p, env(seg, quem, ev, projeto, ++seq)); todos.push(...ls); return ls; },
+      nao(seg, quem, ev, motivo, projeto) {
+        const antes = JSON.stringify(p);
+        const ls = M.aplicar(p, env(seg, quem, ev, projeto, seq + 1));
+        seq = Math.max(seq, p.ultimoSeq ?? 0);
+        const ok = ls.length === 0 && ls.absorvido === motivo && JSON.stringify(p) === antes;
+        if (!ok && !silencioso) console.log('    não recusou como devia:', JSON.stringify(ev), '→', ls.absorvido, ls.length, 'lance(s); esperado:', motivo);
+        return ok;
+      },
+      ate(seg) { const ls = M.avancar(p, T0 + Math.round(seg * 1000)); todos.push(...ls); return ls; },
+      ret() { return M.retrato(p); },
+    };
+  };
+  const acao1 = (ls) => ls.find((l) => l.tipo === 'acao');
+  // quantas ações os lances contam (versão 4: a que esperou o fim do minuto cheio sai junta, e o lance diz quantas em `n`)
+  const contaAcoes = (ls) => ls.filter((l) => l.tipo === 'acao').reduce((s, l) => s + (l.junto ? l.n || 1 : 1), 0);
+  caso('v4, ação repetida: o mesmo id, do mesmo tipo e na mesma fase, entra uma vez; a repetida é recusada antes de o relógio andar; outra fase, outro juiz ou outro tipo entram; a memória tem teto; na versão 3, como antes', () => {
+    const R = M.MOTIVOS_ACAO;
+    const j = jogo4();
+    let ok = !!acao1(j.e(10, 'h-dir', { tipo: 'convocacao', equipe: 'mapa', id: 'c1' })) && j.nao(20, 'h-dir', { tipo: 'convocacao', equipe: 'mapa', id: 'c1' }, R.repetida);
+    // outra fase do mesmo id: o plano que abre e os passos dele; o voto de cada juiz
+    ok = ok && !!acao1(j.e(30, 'h-dir', { tipo: 'plano', fase: 'abre', passos: 3, id: 'pl' })) && !!acao1(j.e(31, 'h-dir', { tipo: 'plano', fase: 'passo', id: 'pl' }))
+      && !!acao1(j.e(32, 'h-dir', { tipo: 'plano', fase: 'passo', id: 'pl' })) && j.nao(33, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 2, id: 'pl' }, R.repetida);
+    ok = ok && !!acao1(j.e(40, 'h-dir', { tipo: 'juri', fase: 'voto', juiz: 1, nota: 9.5, id: 'j1' })) && !!acao1(j.e(41, 'h-dir', { tipo: 'juri', fase: 'voto', juiz: 2, nota: 9.6, id: 'j1' }))
+      && j.nao(42, 'h-dir', { tipo: 'juri', fase: 'voto', juiz: 1, nota: 9.9, id: 'j1' }, R.repetida);
+    // o mesmo id em outro tipo é outro fato
+    ok = ok && !!acao1(j.e(50, 'h-dir', { tipo: 'equipe_volta', equipe: 'mapa', resultado: 'entregou', id: 'c1' }));
+    // a memória dos ids tem teto: 600 ações com ids novos entram, e ficam 500
+    const k = jogo4();
+    const tipos = ['captura', 'medida', 'recado'];
+    for (let i = 0; i < 600; i++) k.e(1 + i, 'h-dir', { tipo: tipos[i % 3], ...ACAO_VALIDA[tipos[i % 3]], id: `x${i}` });
+    k.ate(700); // (as que passaram do espaço do minuto saem juntas no fim dele: nenhuma some)
+    // na versão 3 a repetida entra (as gravações antigas tocam como antes)
+    const t = jogo4({ versao: 3 });
+    const v3 = [t.e(10, 'h-dir', { tipo: 'convocacao', equipe: 'mapa', id: 'c1' }), t.e(20, 'h-dir', { tipo: 'convocacao', equipe: 'mapa', id: 'c1' })].every((ls) => acao1(ls));
+    return ok && k.p.acoes.ids.length === 500 && contaAcoes(k.todos) === 600 && v3;
+  });
+  caso('v4, júri conferido: o júri é o id, ou a equipe e a frente; um voto por juiz e um fecho por júri, com ou sem id (sem a exceção da sessão); resultado, mediana ou notas que os votos desmentem e aprovação com menos de 3 juízes são recusados na porta; o fecho sem notas usa os votos; na versão 3, como antes', () => {
+    const R = M.MOTIVOS_ACAO;
+    const j = jogo4();
+    const voto = (s, juiz, nota, x) => j.e(s, 'h-dir', { tipo: 'juri', fase: 'voto', juiz, nota, ...x });
+    const fecha = (x) => ({ tipo: 'juri', fase: 'fecha', ...x });
+    // o júri A (sem id: a equipe e a frente dizem qual); o juiz 2 não vota duas vezes
+    const A = { equipe: 'mapa', frente: 'f-mapa' };
+    voto(1, 1, 9.5, A); voto(2, 2, 9.6, A);
+    let ok = j.nao(3, 'h-dir', { tipo: 'juri', fase: 'voto', juiz: 2, nota: 9.9, ...A }, R.juiz);
+    voto(4, 3, 9.5, A);
+    // o fecho que os votos desmentem: notas, mediana, resultado
+    ok = ok && j.nao(5, 'h-dir', fecha({ ...A, notas: [9.5, 9.6, 9.9] }), R.juri) && j.nao(6, 'h-dir', fecha({ ...A, mediana: 9.6 }), R.juri)
+      && j.nao(7, 'h-dir', fecha({ ...A, notas: [9.5, 9.6, 9.5], resultado: 'refaz' }), R.juri);
+    // o fecho certo, sem notas: os votos; o lance diz a mediana e quantos juízes; sem a volta da equipe julgada, nada muda no mapa
+    const fA = acao1(j.e(8, 'h-dir', fecha({ ...A, resultado: 'aprovado' })));
+    ok = ok && fA && fA.mediana === 9.5 && fA.juizes === 3 && fA.resultado === 'aprovado' && fA.semVolta === true && !('torre' in fA)
+      && T.frase(fA).includes('mediana 9,5 de 3 juízes, aprovado') && T.frase(fA).includes('sem a volta da equipe julgada, nada muda no mapa');
+    // um fecho por júri, com ou sem id (conserto da rodada 7: sem a exceção da sessão): depois do fecho do júri A (a mesma
+    // equipe e frente, sem id), nem outro fecho, com o mesmo resultado ou outro, nem voto novo
+    ok = ok && j.nao(9, 'h-dir', fecha({ ...A, notas: [9.5, 9.6, 9.5] }), R.juriFechado) && j.nao(10, 'h-dir', fecha({ ...A, resultado: 'refaz' }), R.juriFechado)
+      && j.nao(11, 'h-dir', { tipo: 'juri', fase: 'voto', juiz: 4, nota: 9.6, ...A }, R.juriFechado);
+    // a mesma frente julgada de novo é outro júri: outra equipe (como a gravação da nossa partida faz) ou outro id
+    const A2 = { equipe: 'mapa-r2', frente: 'f-mapa' };
+    voto(12, 1, 9.0, A2); voto(13, 2, 9.0, A2); voto(14, 3, 9.2, A2);
+    const fA2 = acao1(j.e(15, 'h-dir', fecha(A2)));
+    ok = ok && fA2 && fA2.resultado === 'refaz' && fA2.calculado === true && fA2.juizes === 3 && !fA2.registro;
+    // com id: depois do fecho, nem voto novo nem outro fecho
+    for (const [s, juiz] of [[20, 1], [21, 2], [22, 3]]) voto(s, juiz, 9.6, { id: 'j9' });
+    ok = ok && !!acao1(j.e(23, 'h-dir', fecha({ id: 'j9' }))) && j.nao(24, 'h-dir', { tipo: 'juri', fase: 'voto', juiz: 4, nota: 9.6, id: 'j9' }, R.juriFechado)
+      && j.nao(25, 'h-dir', fecha({ id: 'j9', notas: [9.6, 9.6, 9.6] }), R.repetida);
+    // menos de 3 juízes não aprova: o fecho que diz aprovado é recusado; sem resultado, sai "refaz", abaixo do mínimo
+    const B = { equipe: 'som', frente: 'f-som' };
+    voto(30, 1, 9.8, B); voto(31, 2, 9.9, B);
+    ok = ok && j.nao(32, 'h-dir', fecha({ ...B, resultado: 'aprovado' }), R.juriMinimo) && j.nao(33, 'h-dir', fecha({ ...B, notas: [9.8, 9.9], resultado: 'aprovado' }), R.juriMinimo);
+    const fB = acao1(j.e(34, 'h-dir', fecha(B)));
+    ok = ok && fB && fB.resultado === 'refaz' && fB.abaixoDoMinimo === true && fB.juizes === 2 && T.frase(fB).includes('abaixo do mínimo para aprovar') && T.frase(fB).includes('a equipe refaz');
+    // sem notas nem votos: o resultado tem de vir; "aprovado" sem juízes é recusado; "refaz" entra
+    ok = ok && j.nao(40, 'h-dir', fecha({ equipe: 'z' }), R.falta) && j.nao(41, 'h-dir', fecha({ equipe: 'z', resultado: 'aprovado' }), R.juriMinimo) && !!acao1(j.e(42, 'h-dir', fecha({ equipe: 'z', resultado: 'refaz' })));
+    // na versão 3: o fecho com o resultado só, duas vezes, entra e é marco (as gravações antigas tocam como antes)
+    const t = jogo4({ versao: 3 });
+    const a3 = acao1(t.e(1, 'h-dir', fecha({ equipe: 'x', resultado: 'aprovado' }))), b3 = acao1(t.e(2, 'h-dir', fecha({ equipe: 'x', resultado: 'aprovado' })));
+    return ok && !j.todos.some((l) => l.tipo === 'torre_cai') && a3 && b3 && a3.marco === true && !('juizes' in a3);
+  });
+  caso('v4, guarda do júri (ROTEIRO.md 1.18): o júri que refaz põe tropas de guarda na travessia da rota da frente, com força pela distância até 9,5; a onda para ali, do nosso lado, e se acumula; ninguém luta; refazer de novo com a guarda de pé é só registro; só o júri que passa, sobre a equipe que voltou, a desfaz, e o acumulado cruza; o Sol do dono derruba a torre de pedra e não abre a travessia; na versão 3, como antes', () => {
+    const R = M.MOTIVOS_ACAO;
+    const j = jogo4({ projetos: ['p-m', 'p-c'], objetivo: { id: 'o1', marcos: 4 }, herois: [{ quem: 'h-a' }] });
+    const F = { tipo: 'juri', fase: 'fecha', equipe: 'e', frente: 'p-c' };
+    const fecha = (s, x) => j.e(s, 'h-dir', { ...F, ...x });
+    j.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-c');
+    j.e(2, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'r1' } }, 'p-c'); j.e(3, 'h-a', { tipo: 'push' }, 'p-c');
+    // o júri refaz (mediana 8,5: 1 ponto até 9,5, duas tropas): a guarda sai do quartel deles e para na travessia da rota de cima
+    const r1 = fecha(10, { id: 'j1', notas: [8.4, 8.5, 8.6] });
+    const g1 = r1.find((l) => l.tipo === 'adversarias_surgem');
+    j.e(50, 'h-a', { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'm', ref: 'r2' } }, 'p-c'); j.e(51, 'h-a', { tipo: 'push' }, 'p-c');
+    j.e(95, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 }); // o marco finca as pedras da rota de cima (a única com trabalho)
+    j.ate(100);
+    const cima = () => j.ret().rotas.find((x) => x.id === 'cima');
+    const antes = cima();
+    // o júri de outra equipe refaz na mesma rota com a guarda de pé: só o registro (nenhuma tropa nova)
+    const r2 = fecha(110, { id: 'j2', equipe: 'e2', notas: [7.0, 7.5, 8.0] });
+    // o Sol do dono sobre um marco derruba a torre de pedra (a 1), e a guarda segue de pé
+    const sol = j.e(120, 'h-dono', { tipo: 'reacao', veredito: 'aprova', marco: true, frente: 'p-c' });
+    // a aprovação sem a volta da equipe julgada não muda o mapa; com a volta, a guarda se desfaz e a torre de pedra da rota cai
+    const sv = fecha(130, { id: 'j3', notas: [9.6, 9.7, 9.8] });
+    const guardaAntes = cima().adversarias.filter((x) => x.guarda).length;
+    j.e(140, 'h-dir', { tipo: 'equipe_volta', equipe: 'e', frente: 'p-c', resultado: 'entregou' });
+    const ap = fecha(141, { id: 'j4', notas: [9.6, 9.7, 9.8] });
+    j.ate(400);
+    const L = j.todos;
+    const cruzaCima = L.filter((l) => l.tipo === 'onda_cruza' && l.rota === 'cima');
+    const desfaz = ap.find((l) => l.tipo === 'adversarias_abatidas');
+    const ondaAntes = antes.ondas[0] || {};
+    let ok = acao1(r1).guarda === 2 && g1 && g1.guarda === true && g1.motivo === 'juri' && g1.forca === 2 && g1.rota === 'cima' && g1.causa === acao1(r1).causa
+      && T.frase(acao1(r1)).includes('tropas de guarda (força 2) param na travessia da rota de cima') && T.frase(g1).includes('param na travessia do rio da rota de cima')
+      // a guarda parou na travessia (do lado deles); as duas ondas, paradas do nosso lado, viraram uma só, com os dois commits
+      && antes.adversarias.length === 1 && antes.adversarias[0].guarda === true && antes.adversarias[0].estado === 'guarda' && Math.abs(antes.adversarias[0].pos - 0.53) < 1e-9
+      && antes.ondas.length === 1 && ondaAntes.estado === 'espera' && ondaAntes.commits === 2 && ondaAntes.cruzou === true && Math.abs(ondaAntes.pos - 0.46) < 1e-9
+      // ninguém luta: nenhuma onda em choque, nenhuma tropa abatida antes da aprovação, nenhuma onda cruzou enquanto a guarda estava de pé
+      && !L.some((l) => l.tipo === 'adversarias_abatidas' && l.em < T0 + 141_000) && cruzaCima.length >= 1 && cruzaCima.every((l) => l.em > T0 + 141_000)
+      && cruzaCima.reduce((s, l) => s + l.commits, 0) === 2
+      && acao1(r2).registro === true && !r2.some((l) => l.tipo === 'adversarias_surgem') && T.frase(acao1(r2)).includes('só o registro')
+      && sol.some((l) => l.tipo === 'torre_cai' && l.torre === 'eles-cima-1') && guardaAntes === 1
+      && acao1(sv).semVolta === true && !sv.some((l) => l.tipo === 'torre_cai' || l.tipo === 'adversarias_abatidas')
+      && acao1(ap).abre === true && desfaz && desfaz.guarda === true && desfaz.por === 'juri' && desfaz.motivo === 'juri' && desfaz.falha === g1.falha && desfaz.rota === 'cima'
+      && ap.indexOf(desfaz) > ap.indexOf(acao1(ap)) && ap.some((l) => l.tipo === 'torre_cai' && l.torre === 'eles-cima-2') && T.frase(desfaz).includes('se desfazem')
+      && !cima().adversarias.length && L.every((l) => l.tipo !== 'onda_chega' || l.em > T0 + 141_000 || l.rota !== 'cima');
+    // a força pela distância até 9,5 (meio ponto, uma tropa, de 1 a 6); sem rota (nem frente, nem projeto), nenhuma guarda
+    const forca = (notas) => jogo4().e(1, 'h-dir', { tipo: 'juri', fase: 'fecha', id: 'x', frente: 'f', notas }).find((l) => l.tipo === 'adversarias_surgem')?.forca;
+    const semRota = jogo4().e(1, 'h-dir', { tipo: 'juri', fase: 'fecha', id: 'x', notas: [8, 8, 8] });
+    ok = ok && forca([6.5, 6.75, 7]) === 6 && forca([8.9, 9.45, 9.5]) === 1 && forca([9, 9, 9]) === 1 && forca([8.0, 8.25, 8.5]) === 3 && !semRota.some((l) => l.tipo === 'adversarias_surgem');
+    // (conserto da rodada 8) com menos de 3 juízes o fecho sai "refaz" (`abaixoDoMinimo`) e não põe guarda, e a linha diz isso
+    const abaixo = (notas) => acao1(jogo4().e(1, 'h-dir', { tipo: 'juri', fase: 'fecha', id: 'x', frente: 'f', notas })) || {};
+    const linhaGuarda = M.VERSAO4.find((r) => r.id === 'guarda').regra;
+    ok = ok && forca([8, 8]) === undefined && forca([9.6, 9.8]) === undefined && [[8, 8], [9.6, 9.8]].every((n) => abaixo(n).abaixoDoMinimo === true && abaixo(n).resultado === 'refaz' && abaixo(n).guarda == null)
+      && /3 juízes/.test(linhaGuarda) && /só o lance/.test(linhaGuarda) && M.NAO_VIRA.some(([e, p]) => /menos de 3 juízes/.test(e) && /nenhuma guarda/.test(p));
+    // na versão 3: o júri que refaz não põe tropa nenhuma (as gravações antigas tocam como antes)
+    const t = jogo4({ versao: 3 });
+    const r3 = t.e(1, 'h-dir', { ...F, resultado: 'refaz' });
+    return ok && acao1(r3) && !r3.some((l) => l.tipo === 'adversarias_surgem') && !('guarda' in acao1(r3)) && !t.ret().rotas.some((x) => x.adversarias.length) && R.juriFechado;
+  });
+  caso('v4, pedra e queda: o marco finca a pedra numerada (de 11) nas rotas com trabalho, de fora para dentro, e nenhuma torre cai; cai só com aprovação (júri que passa ou o Sol do dono sobre um marco), e só a que tem pedra; a vitória derruba as de pedra, uma a cada 20 s, e o Núcleo por último; a rota vazia fica de pé', () => {
+    // o trabalho nas rotas do meio e de cima (uma onda em cada); a rota de baixo só tem o projeto declarado
+    const trabalho = (g) => { g.e(1, 'h-w', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'w1' } }, 'p-m'); g.e(2, 'h-w', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'w2' } }, 'p-c'); };
+    const j = jogo4({ projetos: ['p-m', 'p-c', 'p-b'], objetivo: { id: 'o1', marcos: 4 } });
+    trabalho(j);
+    const marco = (s, cumpridos) => j.e(s, null, { tipo: 'objetivo', id: 'o1', cumpridos });
+    const pedra = (ls) => ls.find((l) => l.tipo === 'marco');
+    const m1 = marco(10, 1), m2 = marco(20, 2), m3 = marco(30, 3), m4 = marco(40, 4);
+    const lista = (l, k) => JSON.stringify(l && l[k]);
+    let ok = lista(pedra(m1), 'torres') === '["eles-meio-1","eles-cima-1","eles-meio-2"]' && lista(pedra(m1), 'pedras') === '[1,2,3]' && pedra(m1).primeira === true && pedra(m1).de === 11
+      && lista(pedra(m2), 'torres') === '["eles-cima-2","eles-meio-3","eles-cima-3"]' && lista(pedra(m3), 'torres') === '["eles-nucleo-a","eles-nucleo-b"]' && !pedra(m2).primeira
+      // (conserto da rodada 8: o 4º marco conta 11 de 11, e as 3 pedras que faltam esperam a rota de baixo ganhar trabalho; o
+      // motivo diz isso, e não que a pedra espera a sua parte das 11)
+      && !pedra(m4) && m4.absorvido === M.MOTIVO_MARCO_SEM_TRABALHO
+      && T.frase(pedra(m1)).startsWith('Marco 1 de 4: pedras 1 a 3 de 11 fincadas ao pé de 3 torres') && T.frase(pedra(m1)).includes('espera a aprovação')
+      && !j.todos.some((l) => l.tipo === 'torre_cai') && j.ret().torres.filter((t) => t.pedra).length === 8 && j.ret().torres.every((t) => !t.caida && (t.rota !== 'baixo' || !t.pedra));
+    // o júri que passa, na frente p-c (a rota de cima), sobre a equipe que voltou: cai a torre de pedra da rota dele
+    const voto = (s, juiz, nota, frente) => j.e(s, 'h-dir', { tipo: 'juri', fase: 'voto', juiz, nota, equipe: 'e', frente });
+    j.e(49, 'h-dir', { tipo: 'equipe_volta', equipe: 'e', frente: 'p-c', resultado: 'entregou' });
+    voto(50, 1, 9.6, 'p-c'); voto(51, 2, 9.5, 'p-c'); voto(52, 3, 9.7, 'p-c');
+    const ja = j.e(53, 'h-dir', { tipo: 'juri', fase: 'fecha', equipe: 'e', frente: 'p-c' });
+    ok = ok && acao1(ja).torre === 'eles-cima-1' && ja.find((l) => l.tipo === 'torre_cai')?.torre === 'eles-cima-1' && T.frase(acao1(ja)).includes('cai a torre de fora deles na rota de cima');
+    // o júri que não passa, a reação sem marco e o marco reprovado não derrubam
+    voto(60, 1, 9.0, 'p-m'); voto(61, 2, 9.2, 'p-m'); voto(62, 3, 9.1, 'p-m');
+    const nada = [j.e(63, 'h-dir', { tipo: 'juri', fase: 'fecha', equipe: 'e', frente: 'p-m' }), j.e(70, 'h-dono', { tipo: 'reacao', veredito: 'aprova' }), j.e(71, 'h-dono', { tipo: 'reacao', veredito: 'reprova', marco: true })];
+    ok = ok && nada.every((ls) => !ls.some((l) => l.tipo === 'torre_cai') && !acao1(ls).torre);
+    // o Sol do dono sobre um marco, sem frente: cai a de pedra mais antiga (a 1, no meio); as outras, uma por aprovação
+    const sois = [80, 100, 120, 140, 160, 180].map((s) => j.e(s, 'h-dono', { tipo: 'reacao', veredito: 'aprova', marco: true }));
+    const caidas = sois.map((ls) => ls.find((l) => l.tipo === 'torre_cai')?.torre || null);
+    ok = ok && caidas.join() === 'eles-meio-1,eles-meio-2,eles-cima-2,eles-meio-3,eles-cima-3,' && acao1(sois[5]).semPedra === true && T.frase(acao1(sois[5])).includes('nenhuma torre cai')
+      && j.ret().torres.filter((t) => t.caida).every((t) => t.pedra) && !j.ret().torres.some((t) => t.rota === 'nucleo' && t.caida) && !j.ret().fim;
+    // a vitória: as torres de pedra de pé caem uma a cada 20 s (as das rotas, de fora para dentro; as do Núcleo por último), e o Núcleo; a rota vazia fica de pé
+    const v = jogo4({ projetos: ['p-m', 'p-c', 'p-b'], objetivo: { id: 'o1', marcos: 4 } });
+    trabalho(v);
+    v.e(10, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+    const fim = v.e(20, null, { tipo: 'objetivo', id: 'o1', fim: 'vitoria' });
+    v.ate(400);
+    const quedas = v.todos.filter((l) => l.tipo === 'torre_cai');
+    const nucleo = v.todos.find((l) => l.tipo === 'nucleo_cai');
+    ok = ok && quedas.map((q) => q.torre).join() === 'eles-meio-1,eles-cima-1,eles-meio-2,eles-cima-2,eles-meio-3,eles-cima-3,eles-nucleo-a,eles-nucleo-b'
+      && quedas[0].em === T0 + 20_000 && quedas.every((q, i) => !i || q.em - quedas[i - 1].em === 20_000) && nucleo?.em === quedas.at(-1).em + 20_000 && v.ret().fim === 'vitoria'
+      && v.ret().torres.filter((t) => t.rota === 'baixo').every((t) => !t.caida && !t.pedra) && lista(pedra(fim), 'pedras') === '[4,5,6,7,8]'
+      // (conserto da rodada 7) o marco da vitória não diz que as torres esperam a aprovação: elas caem com a vitória
+      && pedra(fim).vitoria === true && !T.frase(pedra(fim)).includes('espera') && T.frase(pedra(fim)).includes('com a vitória, as torres caem uma a uma');
+    // uma linha decide a torre do júri e a do marco: a regra 'pedra-e-queda' (a tabela pública a leva)
+    const linha = M.VERSAO4.find((r) => r.id === 'pedra-e-queda').regra;
+    return ok && /júri/.test(linha) && /marco/.test(linha) && /pedra/.test(linha) && !linha.includes('\n');
+  });
+  caso('v4, porta geral: quem e projeto de qualquer evento passam pela mesma forma de código da porta das ações; fora dela, recusa antes de o relógio andar; a configuração também; na versão 3, como antes', () => {
+    const vale = (q) => M.CODIGO_ACAO.test(q) && !['constructor', '__proto__', 'prototype', 'toString'].includes(q);
+    const forma = ['h-ana', 'g1a2b3', 'p_app', 'A9', 'x'.repeat(32), 'Ana Souza', 'a@b.com', 'arquivo.txt', 'a/b', '-x', ' x', 'x'.repeat(33), 'constructor', '.github', 'minha pasta'];
+    let ok = true;
+    for (const q of forma) {
+      // a mesma resposta nas duas portas: como quem de um evento de trabalho e como quem de uma ação; e como projeto
+      const a = jogo4(), b = jogo4(), c = jogo4();
+      const trab = a.e(1, q, { tipo: 'sessao_inicio' }, 'p-a'), ac = b.e(1, q, { tipo: 'recado', natureza: 'status' }), pj = c.e(1, 'h-ana', { tipo: 'sessao_inicio' }, q);
+      const entrou = trab.some((l) => l.causa === 1);
+      const certo = entrou === vale(q) && !!acao1(ac) === vale(q) && pj.some((l) => l.causa === 1) === vale(q) && (vale(q) || (trab.absorvido === 'quem inválido' && pj.absorvido === 'projeto inválido' && !a.p.ultimoSeq));
+      if (!certo) { ok = false; if (!silencioso) console.log('    porta geral ≠ porta das ações:', JSON.stringify(q), entrou, !!acao1(ac), trab.absorvido, pj.absorvido); }
+    }
+    // a configuração: herói, projeto e apelido fora da forma ficam de fora
+    const cfg = jogo4({ herois: [{ quem: 'Ana Souza' }, { quem: 'h-ana', apelidos: ['a@b.com', 'h-ana2'] }], projetos: ['meu projeto', 'p-ok'] });
+    ok = ok && cfg.ret().herois.map((h) => h.id).join() === 'h-ana' && JSON.stringify(cfg.p.rotaDe) === '{"p-ok":1}' && JSON.stringify(cfg.p.apelidos) === '{"h-ana2":"h-ana"}';
+    // na versão 3 a porta geral segue como antes: o nome com espaço entra (as gravações antigas tocam iguais)
+    const t = jogo4({ versao: 3 });
+    return ok && t.e(1, 'Ana Souza', { tipo: 'sessao_inicio' }, 'meu projeto').some((l) => l.tipo === 'heroi_entra');
+  });
+  caso('v4, pública sem código: na versão pública o lance da ação não leva id, frente, equipe, bateria, métrica, de, para, conta nem alvo; o retrato das ações só conta; a frase não quebra; na versão 3, como antes', () => {
+    const j = jogo4({ publica: true, projetos: ['f-mapa'] });
+    const evs = [
+      { tipo: 'convocacao', equipe: 'mapa', frente: 'f-mapa', papeis: 4, id: 'c1' },
+      { tipo: 'medida', metrica: 'fps', valor: 58, referencia: 60, unidade: 'fps', ok: false },
+      { tipo: 'teste', bateria: 'partida', passou: 3, falhou: 1 },
+      { tipo: 'troca_de_conta', de: 'c1', para: 'c2', motivo: 'cota_semanal' },
+      { tipo: 'recado', de: 'geral', para: 'partida', natureza: 'ordem' },
+      { tipo: 'reacao', veredito: 'reprova', alvo: 'e1' },
+      { tipo: 'energia', janela: 0.4, semanal: 0.9, conta: 'c2' },
+      { tipo: 'plano', fase: 'abre', passos: 3, id: 'pl' },
+      { tipo: 'interacao_negocio', lado: 'cliente', fase: 'chega', equipe: 'operacao', id: 'k1' },
+    ];
+    const ls = evs.map((ev, i) => acao1(j.e(10 + i, 'h-dir', ev)));
+    const CODIGOS = ['id', 'frente', 'equipe', 'bateria', 'metrica', 'de', 'para', 'conta', 'alvo'];
+    const r = j.ret().acoes;
+    const frases = ls.map((l) => (l ? T.frase(l) : 'undefined'));
+    const t = jogo4({ versao: 3, publica: true });
+    const l3 = acao1(t.e(1, 'h-dir', evs[0]));
+    return ls.every((l) => l && CODIGOS.every((k) => !(k in l))) && ls[0].rota === 'meio' && ls[0].papeis === 4 && ls[6].janela === 'meia' && ls[6].semanal === 'cheia'
+      && !r.frentes && r.porRota.meio === 1 && r.emCampo === 1 && !('conta' in (r.energia || {})) && r.contas.trocas === 1 && !('atual' in r.contas) && !('vistas' in r.contas) && !('id' in (r.plano || {}))
+      && !/f-mapa|"mapa"|"c1"|"c2"|"pl"|geral|operacao/.test(JSON.stringify(r)) && frases.every((f) => !/undefined|null|NaN/.test(f) && !f.startsWith('{'))
+      && l3.frente === 'f-mapa' && l3.equipe === 'mapa' && l3.id === 'c1';
+  });
+  caso('v4, presença por ação: a ação de um herói conhecido o põe em campo (entra, se estava fora; volta ao trabalho, se descansava); código que a partida não conhece não vira herói; na versão 3, como antes', () => {
+    const j = jogo4({ herois: [{ quem: 'h-dir' }] });
+    const est = () => j.ret().herois.find((h) => h.id === 'h-dir').estado;
+    const antes = est();
+    const a = j.e(10, 'h-dir', { tipo: 'recado', natureza: 'status' });
+    const entra = a.find((l) => l.tipo === 'heroi_entra');
+    const depois = est();
+    j.ate(5 * 60);
+    const desc = est();
+    const b = j.e(5 * 60 + 1, 'h-dir', { tipo: 'recado', natureza: 'status' });
+    const volta = est();
+    j.ate(30 * 60);
+    const fora = est();
+    const c = j.e(30 * 60 + 1, 'h-dir', { tipo: 'recado', natureza: 'status' });
+    const x = j.e(30 * 60 + 2, 'h-xyz', { tipo: 'recado', natureza: 'status' });
+    const t = jogo4({ versao: 3, herois: [{ quem: 'h-dir' }] });
+    const a3 = t.e(10, 'h-dir', { tipo: 'recado', natureza: 'status' });
+    return antes === 'fora' && entra && entra.causa === 1 && a.indexOf(entra) > a.findIndex((l) => l.tipo === 'acao') && depois === 'trabalha'
+      && desc === 'descansa' && volta === 'trabalha' && !b.some((l) => l.tipo === 'heroi_entra') && fora === 'fora' && c.some((l) => l.tipo === 'heroi_entra')
+      && acao1(x) && !x.some((l) => l.tipo === 'heroi_entra') && j.ret().herois.length === 1
+      && !a3.some((l) => l.tipo === 'heroi_entra') && t.ret().herois[0].estado === 'fora';
+  });
+  caso('v4, o mesmo fato: pedido e ordem, subagentes e convocação, push e envio, teste e bateria, do mesmo quem a menos de 10 s: a ação é o lance e o lance do gênero sai ao fundo, em qualquer ordem; fora da janela ou de outro quem, sai como sempre; nada some; qualquer cadência', () => {
+    const PED = { tipo: 'pedido', assinatura: { intencao: 'criar', escala: 'media', energia: 0.6, rajada: 1 } };
+    const ORD = { tipo: 'ordem', intencao: 'criar', canal: 'voz' };
+    const ECO = ['habilidade', 'suprema', 'invocacao', 'onda_cruza', 'adversarias_surgem', 'item'];
+    // (a fonte declara que manda as nossas ações, `acoes: true`: só ela segura o lance do jogo à espera da ação par)
+    const jogo = (passos, fim = 600, cadencia = 0) => {
+      const j = jogo4({ herois: [{ quem: 'h-a' }, { quem: 'h-b' }], projetos: ['p-a'], acoes: true });
+      j.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'); j.e(2, 'h-b', { tipo: 'sessao_inicio' }, 'p-a');
+      let ult = 2;
+      for (const [s, q, ev, pj] of passos) { if (cadencia) for (let x = ult + cadencia; x < s; x += cadencia) j.ate(x); j.e(s, q, ev, pj); ult = s; }
+      j.ate(fim);
+      return j.todos;
+    };
+    const ecos = (ls) => ls.filter((l) => ECO.includes(l.tipo));
+    // o jogo sem a ação: o mesmo multiconjunto de lances do gênero (sem a marca de fundo, sem a causa e sem a hora: o que
+    // esperou a ação sai com a hora em que sai, nunca atrás de um lance mais novo)
+    const jogoSo = (ls) => ls.filter((l) => l.tipo !== 'acao').map(({ fundo, causa, em, ...x }) => (void fundo, void causa, void em, JSON.stringify(x))).sort().join('\n');
+    // (até 100 s: a ação também é presença, e o descanso que ela adia não é o assunto aqui)
+    const so = jogo([[10, 'h-a', PED, 'p-a']], 100), so15 = jogo([[15, 'h-a', PED, 'p-a']], 100);
+    const depois = jogo([[10, 'h-a', PED, 'p-a'], [15, 'h-a', ORD]], 100);
+    const antes = jogo([[10, 'h-a', ORD], [15, 'h-a', PED, 'p-a']], 100);
+    const longe = jogo([[10, 'h-a', PED, 'p-a'], [25, 'h-a', ORD]], 100);
+    const outro = jogo([[10, 'h-a', PED, 'p-a'], [15, 'h-b', ORD]], 100);
+    // rodada 7, auditoria: a ação de outro quem que chega ANTES do trabalho também não leva o lance do gênero ao fundo
+    const outroAntes = jogo([[10, 'h-b', ORD], [15, 'h-a', PED, 'p-a']], 100);
+    const ok1 = ecos(so).length > 0 && ecos(so).every((l) => !l.fundo) && ecos(depois).length === ecos(so).length && ecos(depois).every((l) => l.fundo === true)
+      && depois.findIndex((l) => l.tipo === 'acao') < depois.findIndex((l) => ECO.includes(l.tipo)) && ecos(antes).length > 0 && ecos(antes).every((l) => l.fundo === true)
+      && ecos(longe).every((l) => !l.fundo) && ecos(outro).every((l) => !l.fundo) && ecos(outroAntes).length > 0 && ecos(outroAntes).every((l) => !l.fundo)
+      && jogoSo(depois) === jogoSo(so) && jogoSo(antes) === jogoSo(so15)
+      && T.frase(ecos(depois)[0]).startsWith('ao fundo: ');
+    // os outros três pares: subagentes e convocação, push e envio ao git, teste e bateria
+    const sub = jogo([[10, 'h-a', { tipo: 'agente', paralelo: 3 }, 'p-a'], [12, 'h-a', { tipo: 'convocacao', equipe: 'mapa', papeis: 3 }]], 100);
+    const env = jogo([[10, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'r1' } }, 'p-a'], [20, 'h-a', { tipo: 'push' }, 'p-a'], [24, 'h-a', { tipo: 'envio_git', remotos: 2 }]], 300);
+    const semEnv = jogo([[10, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'r1' } }, 'p-a'], [20, 'h-a', { tipo: 'push' }, 'p-a']], 300);
+    const tst = jogo([[10, 'h-a', { tipo: 'teste', ok: false }, 'p-a'], [11, 'h-a', { tipo: 'teste', bateria: 'unit', passou: 3, falhou: 1 }]], 100);
+    const marcado = (ls, tipo) => ls.some((l) => l.tipo === tipo) && ls.filter((l) => l.tipo === tipo).every((l) => l.fundo === true);
+    // (júri da rodada 7: o item do fato que a ação já conta também é eco e vai ao fundo, como a travessia que o deu)
+    const ok2 = marcado(sub, 'invocacao') && marcado(env, 'onda_cruza') && marcado(env, 'item') && semEnv.some((l) => l.tipo === 'onda_cruza') && !semEnv.some((l) => l.fundo) && marcado(tst, 'adversarias_surgem');
+    // a cadência de quem chama o relógio não muda nada
+    const passos = [[10, 'h-a', PED, 'p-a'], [30, 'h-a', PED, 'p-a'], [33, 'h-a', ORD], [50, 'h-a', { tipo: 'push' }, 'p-a']];
+    const c1 = JSON.stringify(jogo(passos, 600, 1)), c7 = JSON.stringify(jogo(passos, 600, 7)), c0 = JSON.stringify(jogo(passos, 600, 0));
+    return ok1 && ok2 && c1 === c7 && c1 === c0;
+  });
+  caso('v4, frente fixa: a ação que chega antes do projeto fixa a rota dele pela regra da linha 2, e o projeto que chega depois a segue; na versão 3, a frente tem conta própria', () => {
+    const j = jogo4();
+    const a = acao1(j.e(1, 'h-dir', { tipo: 'convocacao', equipe: 'mapa', frente: 'p-novo' }));
+    const b = acao1(j.e(2, 'h-dir', { tipo: 'convocacao', equipe: 'som', frente: 'p-dois' }));
+    j.e(3, 'h-a', { tipo: 'sessao_inicio' }, 'p-dois');
+    const c = acao1(j.e(4, 'h-dir', { tipo: 'recado', natureza: 'status' }, 'p-novo'));
+    const t = jogo4({ versao: 3 });
+    const a3 = acao1(t.e(1, 'h-dir', { tipo: 'convocacao', equipe: 'mapa', frente: 'f-x' }));
+    t.e(2, 'h-a', { tipo: 'sessao_inicio' }, 'p-b');
+    // júri da rodada 7: a quarta e a quinta frentes também têm rota (a de menos projetos; empate: meio, cima, baixo), e o
+    // projeto que chega depois com o nome de uma delas a segue
+    const q = jogo4();
+    const rotas = ['f-1', 'f-2', 'f-3', 'f-4', 'f-5'].map((f, i) => acao1(q.e(1 + i, 'h-dir', { tipo: 'recado', natureza: 'status', frente: f }))?.rota);
+    q.e(10, 'h-b', { tipo: 'sessao_inicio' }, 'f-5');
+    return a.rota === 'meio' && b.rota === 'cima' && j.ret().herois.find((h) => h.id === 'h-a').rota === 'cima' && c.rota === 'meio' && j.p.rotaDe['p-novo'] === 1
+      && a3.rota === 'meio' && t.ret().herois[0].rota === 'meio'
+      && rotas.join() === 'meio,cima,baixo,meio,cima' && q.ret().herois.find((h) => h.id === 'h-b').rota === 'cima';
+  });
+  caso('v4, em ordem: o plano anda com o plano aberto (o primeiro passo que traz o total o abre), adiante e até o total; a carta selada anda na ordem do repasse e só é enviada depois de aprovada pelo dono; a recusa sai antes de o relógio andar; na versão 3, como antes', () => {
+    const R = M.MOTIVOS_ACAO;
+    const j = jogo4({ dono: 'h-dono' });
+    const pl = (s, ev) => acao1(j.e(s, 'h-dir', { tipo: 'plano', ...ev }));
+    let ok = j.nao(1, 'h-dir', { tipo: 'plano', fase: 'passo' }, R.ordem) && j.nao(2, 'h-dir', { tipo: 'plano', fase: 'fecha' }, R.ordem);
+    const ab = pl(3, { fase: 'abre', passos: 3 }), p1 = pl(4, { fase: 'passo' });
+    ok = ok && ab && p1 && p1.passo === 1 && j.nao(5, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 1 }, R.ordem) && j.nao(6, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 4 }, R.ordem);
+    const p3 = pl(7, { fase: 'passo', passo: 3 }), novo = pl(8, { fase: 'abre', passos: 2 });
+    ok = ok && p3 && p3.passo === 3 && novo && novo.substitui === true && T.frase(novo).includes('no lugar do anterior') && j.ret().acoes.plano.aceso === 0 && j.ret().acoes.plano.passos === 2;
+    // a carta selada, na ordem do repasse: a convocadora recebe e leva, a equipe responde, o dono aprova e envia
+    const carta = (fase, id = 'k1') => ({ tipo: 'interacao_negocio', lado: 'cliente', fase, id });
+    for (const [s, q, f] of [[20, null, 'chega'], [21, null, 'triada'], [22, null, 'na_equipe'], [23, null, 'resposta'], [24, null, 'com_dono']]) ok = ok && !!acao1(j.e(s, q, carta(f)));
+    ok = ok && j.nao(25, 'h-dono', carta('enviada'), R.carta) && j.nao(26, 'h-dir', carta('aprovada'), R.dono);
+    ok = ok && !!acao1(j.e(27, 'h-dono', carta('aprovada'))) && !!acao1(j.e(28, 'h-dono', carta('enviada'))) && !!acao1(j.e(29, null, carta('arquivada')))
+      && j.nao(30, null, carta('chega'), R.ordem);
+    // outra carta: fora de ordem; a primeira fase vista nunca é do dono; sem id, não há ordem a conferir
+    ok = ok && !!acao1(j.e(31, null, carta('chega', 'k2'))) && j.nao(32, null, carta('resposta', 'k2'), R.ordem)
+      && j.nao(33, 'h-dono', carta('enviada', 'k3'), R.carta) && j.nao(34, 'h-dono', carta('aprovada', 'k3'), R.ordem)
+      && j.nao(35, null, { tipo: 'interacao_negocio', lado: 'cliente', fase: 'chega' }, R.falta);
+    // o envio incerto vem depois da aprovação, e o envio que confirma vem depois dele
+    for (const [s, q, f] of [[40, null, 'chega'], [41, null, 'triada'], [42, null, 'com_dono'], [43, 'h-dono', 'aprovada'], [44, 'h-dono', 'envio_incerto'], [45, 'h-dono', 'enviada']]) ok = ok && !!acao1(j.e(s, q, carta(f, 'k4')));
+    const fs4 = j.todos.filter((l) => l.tipo === 'acao' && l.acao === 'interacao_negocio');
+    ok = ok && T.frase(fs4[0]).startsWith('A convocadora recebe no postigo a carta selada de um cliente') && fs4.some((l) => l.fase === 'enviada' && T.frase(l).startsWith('O dono envia a resposta ao cliente'))
+      && fs4.some((l) => l.fase === 'resposta' && T.frase(l).startsWith('A equipe especialista escreve o rascunho da resposta ao cliente'));
+    // o repasse registra (quem `repasse`): a decisão do dono não vale de outro código; o envio que o repasse viu sair vale
+    // depois da aprovação do dono, e a frase é do dono, com a própria mão; o envio repetido é fora de ordem
+    for (const [s, f] of [[50, 'chega'], [51, 'triada'], [52, 'com_dono']]) ok = ok && !!acao1(j.e(s, 'repasse', carta(f, 'k5')));
+    ok = ok && j.nao(53, 'repasse', carta('aprovada', 'k5'), R.dono) && j.nao(54, 'repasse', carta('recusada', 'k5'), R.dono) && j.nao(55, 'repasse', carta('enviada', 'k5'), R.carta);
+    const ap5 = acao1(j.e(56, 'h-dono', carta('aprovada', 'k5'))), en5 = acao1(j.e(57, 'repasse', carta('enviada', 'k5')));
+    ok = ok && !!ap5 && ap5.por === 'dono' && !!en5 && en5.por === 'dono' && en5.quem === 'repasse' && T.frase(en5).startsWith('O dono envia a resposta ao cliente, com a própria mão')
+      && j.nao(58, 'repasse', carta('enviada', 'k5'), R.ordem) && j.nao(59, 'repasse', carta('aprovada', 'k5'), R.dono) && j.nao(60, 'h-dono', carta('aprovada', 'k5'), R.ordem);
+    // a primeira fase vista nunca é do dono nem de depois dele: recusada, envio incerto
+    ok = ok && j.nao(61, 'h-dono', carta('recusada', 'k6'), R.ordem) && j.nao(62, 'h-dono', carta('envio_incerto', 'k6'), R.carta) && !!acao1(j.e(63, 'repasse', carta('divergente', 'k6')));
+    // o plano visto do meio (a gravação pode começar com ele aberto): o primeiro passo que traz o total, e cabe nele, abre o
+    // plano; depois, adiante e até o total; fechar duas vezes, ou o passo acima do total sem plano, é fora de ordem
+    const k = jogo4();
+    const m6 = acao1(k.e(1, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 6, passos: 7 }));
+    ok = ok && m6 && m6.passo === 6 && k.ret().acoes.plano.passos === 7 && k.ret().acoes.plano.aceso === 6
+      && k.nao(2, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 5 }, R.ordem) && k.nao(3, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 8 }, R.ordem)
+      && !!acao1(k.e(4, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 7 })) && !!acao1(k.e(5, 'h-dir', { tipo: 'plano', fase: 'fecha' }))
+      && k.nao(6, 'h-dir', { tipo: 'plano', fase: 'fecha' }, R.ordem) && k.nao(7, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 9, passos: 7 }, R.ordem)
+      && k.nao(8, 'h-dir', { tipo: 'plano', fase: 'passo', passos: 7 }, R.ordem)
+      // júri da rodada 7: o passo atrasado que traz o total, depois do fecho, não reabre o plano fechado (é recusado); o plano
+      // novo abre com `abre`
+      && k.nao(9, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 2, passos: 7 }, R.ordem) && k.nao(10, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 7, passos: 7 }, R.ordem)
+      && !!acao1(k.e(11, 'h-dir', { tipo: 'plano', fase: 'abre', passos: 3 })) && !!acao1(k.e(12, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 1 }));
+    // a gravação que começa no meio do plano: o passo acima do total não abre plano nenhum; o que cabe nele abre
+    const k2 = jogo4();
+    ok = ok && k2.nao(1, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 9, passos: 7 }, R.ordem) && !!acao1(k2.e(2, 'h-dir', { tipo: 'plano', fase: 'passo', passo: 7, passos: 7 }));
+    // na versão 3: o passo sem plano e a carta enviada sem aprovação entram
+    const t = jogo4({ versao: 3 });
+    return ok && !!acao1(t.e(1, 'h-dir', { tipo: 'plano', fase: 'passo' })) && !!acao1(t.e(2, 'h-dono', { tipo: 'interacao_negocio', lado: 'cliente', fase: 'enviada' }));
+  });
+  caso('v4, só o dono: com dono na configuração, ordem, reação, troca de conta, portão e a decisão sobre a carta só valem vindos dele; código desconhecido nunca vira o dono; sem quem, o papel do tipo; na versão 3, como antes', () => {
+    const R = M.MOTIVOS_ACAO;
+    const j = jogo4({ dono: ['h-dono'] });
+    let ok = true;
+    for (const [i, ev] of [{ tipo: 'ordem', canal: 'voz' }, { tipo: 'reacao', veredito: 'aprova' }, { tipo: 'troca_de_conta', para: 'c2' }, { tipo: 'portao', estado: 'aberto' }].entries()) {
+      ok = ok && j.nao(10 + i, 'h-dir', ev, R.dono) && j.nao(20 + i, null, ev, R.dono);
+      const l = acao1(j.e(30 + i, 'h-dono', ev));
+      ok = ok && !!l && l.por === 'dono' && T.frase(l).startsWith('O dono');
+    }
+    // o resto não é do dono: a direção planeja e convoca
+    ok = ok && !!acao1(j.e(40, 'h-dir', { tipo: 'plano', fase: 'abre' })) && !!acao1(j.e(41, 'h-dir', { tipo: 'convocacao', equipe: 'mapa' }));
+    // sem a configuração: o código que a partida não conhece é alguém do time; sem quem, o papel do tipo
+    const s = jogo4();
+    const x = acao1(s.e(1, 'h-x', { tipo: 'ordem', canal: 'voz' })), sq = acao1(s.e(2, null, { tipo: 'ordem', canal: 'voz' }));
+    const t = jogo4({ versao: 3, dono: ['h-dono'] });
+    const l3 = acao1(t.e(1, 'h-x', { tipo: 'ordem', canal: 'voz' }));
+    return ok && x.por === 'time' && T.frase(x).startsWith('Alguém do time manda uma ordem por voz') && sq.por === 'dono' && T.frase(sq).startsWith('O dono manda') && l3 && !('por' in l3) && !t.p.dono;
+  });
+  caso('v4, quem fala: a direção convoca e a convocadora toca o sino; a convocadora recebe a carta; o herói pelo nome; o Guardião que se recolhe sem ninguém na cova diz quantos estão na arena, e não "sem herói na arena"', () => {
+    const j = jogo4({ herois: [{ quem: 'h-ana', nome: 'Ana' }] });
+    const op = { nome: { 'h-ana': 'Ana' } };
+    const conv = acao1(j.e(1, null, { tipo: 'convocacao', equipe: 'mapa' }));
+    const carta = acao1(j.e(2, null, { tipo: 'interacao_negocio', lado: 'fornecedor', fase: 'chega', id: 'k1' }));
+    const ana = acao1(j.e(3, 'h-ana', { tipo: 'convocacao', equipe: 'som' }));
+    j.e(10, 'h-ana', { tipo: 'sessao_inicio' }, 'p-a');
+    j.e(20, null, { tipo: 'incidente', fase: 'abre', id: 'i1' });
+    const g = j.e(30, null, { tipo: 'incidente', fase: 'fecha', id: 'i1' }).find((l) => l.tipo === 'guardiao_vencido');
+    const t = jogo4({ versao: 3 });
+    t.e(10, 'h-ana', { tipo: 'sessao_inicio' }, 'p-a'); t.e(20, null, { tipo: 'incidente', fase: 'abre', id: 'i1' });
+    const g3 = t.e(30, null, { tipo: 'incidente', fase: 'fecha', id: 'i1' }).find((l) => l.tipo === 'guardiao_vencido');
+    // na versão 3 a frase do chamado fica como era (sem o sino)
+    const c3 = acao1(jogo4({ versao: 3 }).e(1, null, { tipo: 'convocacao', equipe: 'mapa' }));
+    return conv.por === 'direcao' && T.frase(conv).startsWith('A direção convoca a equipe mapa') && T.frase(conv).includes('; a convocadora toca o sino') && !/A convocadora convoca/.test(T.frase(conv))
+      && carta.por === 'convocadora' && T.frase(carta).startsWith('A convocadora recebe no postigo a carta selada de um fornecedor')
+      && ana.por === 'heroi' && T.frase(ana, op).startsWith('Ana convoca a equipe som') && T.frase(ana, op).includes('a convocadora toca o sino') && !T.frase(ana).includes('h-ana')
+      && c3 && !('por' in c3) && T.fraseDaAcao(c3, null, { explicar: false }) === 'A direção convoca a equipe mapa'
+      && g && g.herois === 0 && g.naArena === 1 && T.frase(g).includes('ninguém foi à cova, 1 herói(s) na arena') && !T.frase(g).includes('sem herói na arena')
+      && g3 && !('naArena' in g3) && T.frase(g3).includes('sem herói na arena');
+  });
+  // ---------------- versão 4: a carta selada que o repasse emite (repasse-rodada-1.md, "As três correções", item 1) ----------------
+  const cartaDoRepasse = (fase, mais = {}) => ({ tipo: 'interacao_negocio', id: 'i0123456789abcdef', deduzido: false, lado: 'cliente', fase, entidade: 'e0123456789', classe: 'atendimento', canal: 'email', urgencia: 'normal', triagem: 'regra', nivel: 'conhecido', rodada: 0, marcas: [], ...mais });
+  caso('v4, o envelope do repasse: as listas e a ordem da carta são as do repasse (server/repasse/nucleo.js); a carta inteira que o emissor faz entra fase a fase, com todos os campos, e a frase dá a cada um o papel dele; tudo o que a porta do repasse aceita, a da partida aceita; campo plantado, opção de fora e texto num código são recusados pelas duas; na versão 3, como antes', () => {
+    if (!REPASSE) { if (!silencioso) console.log('    sem server/repasse/nucleo.js e envelopes.js na pasta do teste'); return false; }
+    const { N, E } = REPASSE;
+    const C = M.contratoDaAcao('interacao_negocio', true).campos;
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    // as listas, na mesma ordem; a ordem das fases, de cada fase para cada fase
+    const difere = [['lado', N.LADOS], ['fase', N.FASES], ['classe', [...N.CLASSES, N.SEM_CLASSE]], ['canal', N.CANAIS], ['urgencia', N.URGENCIAS], ['triagem', N.TRIAGENS], ['nivel', N.NIVEIS], ['gesto', N.GESTOS], ['motivo', N.MOTIVOS], ['marcas', N.MARCAS]]
+      .filter(([k, l]) => !C[k] || !igual(C[k].lista, l)).map(([k]) => k);
+    if (!igual(M.FASES_PUBLICAS_CARTA, N.FASES_PUBLICAS)) difere.push('fases públicas');
+    if (Object.keys(M.ORDEM_CARTA).sort().join() !== [...N.FASES].sort().join()) difere.push('fases da ordem');
+    for (const de of N.FASES) for (const para of N.FASES) if (N.podeIr(de, para) !== (M.ORDEM_CARTA[de] || []).includes(para)) difere.push(`${de}→${para}`);
+    if (difere.length && !silencioso) console.log('    difere do repasse:', difere.join(', '));
+    let ok = !difere.length;
+    // a carta inteira, como o emissor a faz (tocar, em server/repasse/envelopes.js): o repasse registra, o dono aprova
+    const passos = [['repasse', 'chega', { marcas: ['anexo', 'tardia'], espera_min: 0 }], ['repasse', 'triada', { prazo_h: 24 }], ['repasse', 'na_equipe', { equipe: 'clientes' }],
+      ['repasse', 'resposta', { equipe: 'clientes', espera_min: 40 }], ['repasse', 'com_dono', { rodada: 1 }], ['dono', 'aprovada', { rodada: 1, gesto: 'no_fio' }],
+      ['repasse', 'enviada', { rodada: 1, gesto: 'no_fio' }], ['repasse', 'arquivada', { motivo: 'propria' }]];
+    const papeis = ['convocadora', 'convocadora', 'convocadora', 'equipe', 'carta', 'dono', 'dono', 'carta'];
+    const inicios = ['A convocadora recebe no postigo a carta selada de um cliente', 'A convocadora lê o selo da carta do cliente', 'A convocadora toca o sino e entrega a carta do cliente à equipe clientes',
+      'A equipe clientes escreve o rascunho da resposta ao cliente', 'A resposta ao cliente espera o dono', 'O dono aprova a resposta ao cliente', 'O dono envia a resposta ao cliente, com a própria mão', 'A carta do cliente vai ao arquivo'];
+    const p = M.novaPartida({ inicioEm: T0, fuso: -180, versao: 4, dono: ['dono'] });
+    const p3 = M.novaPartida({ inicioEm: T0, fuso: -180, versao: 3 });
+    passos.forEach(([quem, fase, mais], i) => {
+      const env = { seq: i + 1, em: T0 + (i + 1) * 1000, quem, projeto: null, simulado: true, ev: cartaDoRepasse(fase, mais) };
+      const rep = E.validarEnvelope(env);
+      const ls = M.aplicar(p, env), l = acao1(ls);
+      const ok1 = rep === null && !!l && Object.entries(env.ev).every(([k, v]) => k === 'tipo' || igual(l[k], v)) && l.por === papeis[i] && T.frase(l).startsWith(inicios[i]) && !/i0123|e0123|repasse|clientes,/.test(T.frase(l));
+      if (!ok1 && !silencioso) console.log('    a carta do repasse não entrou como devia:', fase, rep, ls.absorvido, l && T.frase(l));
+      ok = ok && ok1;
+      // na versão 3 o contrato é o antigo: os campos novos do repasse são recusados, como antes
+      const l3 = M.aplicar(p3, env);
+      ok = ok && !acao1(l3) && /campo/.test(l3.absorvido || '');
+    });
+    // a decisão do dono vinda do repasse é recusada; o envio sem a aprovação também
+    const q = M.novaPartida({ inicioEm: T0, fuso: -180, versao: 4, dono: ['dono'] });
+    const um = (seq, quem, fase) => M.aplicar(q, { seq, em: T0 + seq * 1000, quem, projeto: null, ev: cartaDoRepasse(fase) });
+    um(1, 'repasse', 'chega'); um(2, 'repasse', 'triada'); um(3, 'repasse', 'com_dono');
+    ok = ok && um(4, 'repasse', 'aprovada').absorvido === M.MOTIVOS_ACAO.dono && um(5, 'repasse', 'enviada').absorvido === M.MOTIVOS_ACAO.carta;
+    // o que a porta do repasse aceita, a da partida aceita (marcas repetidas inclusive); o que é plantado, as duas recusam
+    const R = S.aleatorio(77);
+    const OP = { lado: N.LADOS, classe: [...N.CLASSES, N.SEM_CLASSE], canal: N.CANAIS, urgencia: N.URGENCIAS, triagem: N.TRIAGENS, nivel: N.NIVEIS, gesto: N.GESTOS, motivo: N.MOTIVOS };
+    const hex = (n) => Array.from({ length: n }, () => '0123456789abcdef'[R.entre(0, 15)]).join('');
+    let aceitos = 0, plantados = 0;
+    for (let i = 0; i < 400; i++) {
+      const ev = { tipo: 'interacao_negocio', id: `i${hex(16)}`, lado: R.um(N.LADOS), fase: R.um(N.FASES) };
+      for (const [k, l] of Object.entries(OP)) if (k !== 'lado' && R.chance(0.6)) ev[k] = R.um(l);
+      if (R.chance(0.7)) ev.deduzido = R.chance(0.5);
+      if (R.chance(0.7)) ev.entidade = `e${hex(10)}`;
+      if (R.chance(0.5)) ev.equipe = R.um(Object.values(N.EQUIPES));
+      if (R.chance(0.6)) ev.rodada = R.entre(0, 8);
+      if (R.chance(0.4)) ev.prazo_h = R.entre(0, 100_000);
+      if (R.chance(0.4)) ev.espera_min = R.entre(0, 10_000_000);
+      if (R.chance(0.7)) ev.marcas = Array.from({ length: R.entre(0, 25) }, () => R.um(N.MARCAS));
+      const plantado = R.chance(0.3) ? R.um([['assunto', 'Pedido de reembolso'], ['id', 'Ana Souza'], ['lado', 'banco'], ['fase', 'lida'], ['marcas', ['instrucao', 'texto livre']], ['equipe', 'a@b.com'], ['canal', 'carta']]) : null;
+      if (plantado) ev[plantado[0]] = plantado[1];
+      const rep = E.validarEnvelope({ seq: 1, em: T0, quem: 'repasse', projeto: null, ev });
+      const nosso = M.validarAcao('interacao_negocio', ev, true);
+      if (rep === null) { aceitos++; if (!nosso.ok) { ok = false; if (!silencioso) console.log('    o repasse aceita e a partida recusa:', JSON.stringify(ev), nosso.motivo); } }
+      if (plantado) { plantados++; if (rep === null || nosso.ok) { ok = false; if (!silencioso) console.log('    plantado que passou:', plantado[0], rep, nosso.ok); } }
+    }
+    return ok && aceitos > 150 && plantados > 60;
+  });
+  caso('v4, carta pública: na versão pública, a carta é a do lote público do repasse: só chega, na_equipe e enviada, uma por carta, sem ordem a conferir; o lance leva só lado e fase, e o órgão público vira "outro"; fase de dentro é recusada; na versão 3, como antes', () => {
+    if (!REPASSE) return false;
+    const { E } = REPASSE;
+    const R = M.MOTIVOS_ACAO;
+    const j = jogo4({ publica: true });
+    // o lote público que o repasse faz (envelopePublico), conferido por ele (validarPublico); a primeira vista pode ser a enviada
+    const pubs = [['enviada', 'cliente'], ['chega', 'orgao'], ['na_equipe', 'fornecedor']].map(([fase, lado], i) => E.envelopePublico({ ev: cartaDoRepasse(fase, { lado }) }, { id: `p0000000000${i}`, em: T0 + (i + 1) * 1000, seq: i + 1 }));
+    let ok = pubs.every((x) => E.validarPublico(x) === null);
+    const ls = pubs.map((x, i) => acao1(j.e(i + 1, null, x.ev)));
+    const SO = new Set(['tipo', 'em', 'causa', 'acao', 'lado', 'fase', 'por', 'primeira']);
+    ok = ok && ls.every((l) => l && Object.keys(l).every((k) => SO.has(k))) && ls[0].fase === 'enviada' && ls[1].lado === 'outro' && ls[2].lado === 'fornecedor'
+      && T.frase(ls[0]).startsWith('O dono envia a resposta ao cliente') && T.frase(ls[1]).startsWith('A convocadora recebe no postigo a carta selada de alguém de fora');
+    // a carta interna que chegue à versão pública: só lado e fase vão ao lance, e o órgão vira "outro"
+    const dentro = acao1(j.e(10, 'repasse', cartaDoRepasse('chega', { lado: 'orgao', equipe: 'clientes', marcas: ['anexo'] })));
+    ok = ok && !!dentro && dentro.lado === 'outro' && ['id', 'entidade', 'classe', 'canal', 'urgencia', 'triagem', 'nivel', 'rodada', 'marcas', 'equipe', 'deduzido'].every((k) => !(k in dentro));
+    // as fases de dentro: recusadas, antes de o relógio andar
+    let s = 20;
+    for (const f of M.FASES_CARTA.filter((x) => !M.FASES_PUBLICAS_CARTA.includes(x))) ok = ok && j.nao(s++, null, { tipo: 'interacao_negocio', id: `p${s}`, lado: 'cliente', fase: f }, R.publica);
+    ok = ok && !/i0123|e0123|clientes|orgao/.test(JSON.stringify(j.todos)) && !/i0123|e0123|clientes/.test(JSON.stringify(j.ret()));
+    // na versão 3: a fase de dentro não está na lista antiga, e a fase pública leva o que levava
+    const t = jogo4({ versao: 3, publica: true });
+    const l3 = acao1(t.e(1, null, { tipo: 'interacao_negocio', lado: 'cliente', fase: 'chega', equipe: 'x', id: 'k1' }));
+    const r3 = t.e(2, null, { tipo: 'interacao_negocio', lado: 'cliente', fase: 'triada', id: 'k2' });
+    return ok && !!l3 && l3.equipe === 'x' && l3.id === 'k1' && !acao1(r3) && r3.absorvido !== R.publica;
+  });
+  caso('v4, a saída depois da ação: a invocação que se desfaz quando o herói sai leva a causa do último trabalho, e só a saída leva a da ação; o trabalho depois da ação volta a ser a causa; na versão 3, como antes', () => {
+    const roda = (versao) => {
+      const j = jogo4({ versao, herois: [{ quem: 'h-a' }, { quem: 'h-b' }] });
+      j.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a');       // 1
+      j.e(2, 'h-a', { tipo: 'agente', paralelo: 3 }, 'p-a');  // 2: a invocação, trabalho
+      j.e(60, 'h-a', { tipo: 'recado', natureza: 'status' }); // 3: a ação renova a presença
+      j.e(61, 'h-b', { tipo: 'sessao_inicio' }, 'p-b');       // 4
+      j.e(62, 'h-b', { tipo: 'agente', paralelo: 2 }, 'p-b'); // 5
+      j.e(120, 'h-b', { tipo: 'recado', natureza: 'status' }); // 6: a ação
+      j.e(180, 'h-b', { tipo: 'agente', paralelo: 4 }, 'p-b'); // 7: trabalho depois da ação
+      j.ate(60 * 60);
+      const de = (h, tipo) => j.todos.filter((l) => l.tipo === tipo && l.heroi === h);
+      return { invA: de('h-a', 'invocacao').find((l) => l.n === 0), saiA: de('h-a', 'heroi_sai')[0], invB: de('h-b', 'invocacao').find((l) => l.n === 0), saiB: de('h-b', 'heroi_sai')[0] };
+    };
+    const v4 = roda(4), v3 = roda(3);
+    const c = (l) => (l ? l.causa : null);
+    const ok = c(v4.invA) === 2 && c(v4.saiA) === 3 && c(v4.invB) === 7 && c(v4.saiB) === 7 && c(v3.invA) === 2 && c(v3.saiA) === 2 && c(v3.invB) === 7 && c(v3.saiB) === 7;
+    if (!ok && !silencioso) console.log('    causas da saída:', JSON.stringify({ v4: Object.fromEntries(Object.entries(v4).map(([k, l]) => [k, c(l)])), v3: Object.fromEntries(Object.entries(v3).map(([k, l]) => [k, c(l)])) }));
+    return ok;
+  });
+  caso('v4, fonte com ações: a fonte simulada com as nossas ações (os três perfis, o time e a demonstração) não tem ação recusada antes do fim; a ação do par sai a menos de 10 s do fato, do mesmo quem; o trabalho simulado é o mesmo, com ou sem as ações; a carta passa pelas fases na ordem e o dono decide; a torre só cai com aprovação ou na vitória; na frente, mais da metade dos lances de jogo dos perfis são ações (a faixa de docs/arena/PARTIDA.md)', () => {
+    const PRESENCA = ['heroi_trabalha', 'heroi_descansa', 'heroi_entra', 'heroi_sai', 'mana', 'dia', 'noite', 'trabalho_longo'];
+    const PAR = { ordem: 'pedido', convocacao: 'agente', envio_git: 'push', teste: 'teste' };
+    const tocarContando = (g) => {
+      const p = M.novaPartida({ ...g.config, versao: g.regras, simulacao: true });
+      const r = { recusadas: [], acoes: 0, frente: 0, lances: [], porSeq: {} };
+      for (const env of g.envelopes) {
+        const fim = !!p.fim, ls = M.aplicar(p, env);
+        r.porSeq[env.seq] = env;
+        // recusa da porta: a ação sem lance que não foi o fim da partida (o relógio que anda até ela pode encerrar a partida);
+        // a que chegou com o minuto cheio não é recusa: sai junta no fim do minuto (conserto da rodada 7)
+        if (!fim && M.eAcao(env.ev.tipo, env.ev) && !ls.some((l) => l.tipo === 'acao' && l.causa === env.seq) && ![M.MOTIVO_JUNTA, 'partida encerrada'].includes(ls.absorvido)) r.recusadas.push(`${env.ev.tipo}:${ls.absorvido}`);
+        for (const l of ls) { r.lances.push(l); if (l.tipo === 'acao') r.acoes++; if (!PRESENCA.includes(l.tipo) && !l.fundo) r.frente++; }
+      }
+      return r;
+    };
+    // o par: a ação do mesmo fato sai a menos de 10 s depois do evento de trabalho, do mesmo quem
+    const semPar = (g) => g.envelopes.filter((e) => M.eAcao(e.ev.tipo, e.ev) && PAR[e.ev.tipo] && e.quem).filter((a) => !g.envelopes.some((w) => w.quem === a.quem && w.ev.tipo === PAR[a.ev.tipo] && !M.eAcao(w.ev.tipo, w.ev) && a.em - w.em >= 0 && a.em - w.em <= 10_000)).length;
+    const trabalho = (g) => JSON.stringify(g.envelopes.filter((e) => !M.eAcao(e.ev.tipo, e.ev)).map((e) => [e.em, e.quem ?? null, e.projeto ?? null, e.ev]));
+    let ok = true;
+    for (const perfil of ['pequenos', 'grandes', 'agente', null]) {
+      const perfis = perfil ? [{ perfil, quem: `h-${perfil}`, projeto: 'p-app' }] : undefined;
+      const com = S.simularTime({ dias: 10, semente: 5, perfis, versao: 4, acoes: true }), sem = S.simularTime({ dias: 10, semente: 5, perfis, versao: 4 });
+      const t = tocarContando(com);
+      const cartas = com.envelopes.filter((e) => e.ev.tipo === 'interacao_negocio');
+      const aprovadas = cartas.filter((e) => e.ev.fase === 'aprovada').map((e) => t.lances.find((l) => l.tipo === 'acao' && l.causa === e.seq)).filter(Boolean);
+      const okp = com.regras === 4 && com.config.acoes === true && trabalho(com) === trabalho(sem) && !t.recusadas.length && t.acoes / t.frente > 0.5 && semPar(com) === 0
+        && cartas.length >= 8 && aprovadas.length >= 1 && aprovadas.every((l) => l.por === 'dono');
+      if (!okp && !silencioso) console.log('    fonte com ações,', perfil || 'time', ': recusadas', t.recusadas.slice(0, 3).join(' '), '; parte', (t.acoes / t.frente).toFixed(2), '; sem par', semPar(com), '; trabalho igual', trabalho(com) === trabalho(sem));
+      ok = ok && okp;
+    }
+    // a demonstração com ações: a carta inteira, o plano e a energia; a torre cai só com o júri que passa, ou na vitória
+    const d = S.partidaDeDemonstracao({ acoes: true }), td = tocarContando(d);
+    const tipos = new Set(td.lances.filter((l) => l.tipo === 'acao').map((l) => l.acao));
+    const causaDaQueda = td.lances.filter((l) => l.tipo === 'torre_cai').map((l) => td.porSeq[l.causa]?.ev).map((ev) => (ev ? (ev.tipo === 'objetivo' && ev.fim ? 'vitoria' : ev.tipo) : '?'));
+    const fasesDaCarta = td.lances.filter((l) => l.tipo === 'acao' && l.acao === 'interacao_negocio').map((l) => l.fase).join();
+    const aprovados = td.lances.filter((l) => l.tipo === 'acao' && l.acao === 'juri' && l.fase === 'fecha' && l.resultado === 'aprovado');
+    // (conserto da rodada 7: a equipe da obra volta antes de cada júri, e o júri que passa derruba a torre de pedra antes da vitória)
+    const okd = d.regras === 4 && !td.recusadas.length && semPar(d) === 0 && ['plano', 'energia', 'interacao_negocio', 'juri', 'ordem', 'convocacao', 'envio_git', 'teste', 'equipe_volta'].every((x) => tipos.has(x))
+      && fasesDaCarta === 'chega,triada,na_equipe,resposta,com_dono,aprovada,enviada,arquivada' && causaDaQueda.length > 0 && causaDaQueda.every((c) => c === 'juri' || c === 'vitoria') && causaDaQueda.includes('juri') && aprovados.length > 0 && aprovados.every((l) => !l.semVolta)
+      && trabalho(d) === trabalho(S.partidaDeDemonstracao());
+    if (!okd && !silencioso) console.log('    demonstração com ações: recusadas', td.recusadas.join(' '), '; carta', fasesDaCarta, '; quedas', causaDaQueda.join());
+    return ok && okd;
+  });
+  caso('v4, git: o push deduzido fecha no fim do bloco de 2 h do relógio da empresa (o commit importado depois não muda a hora de um push que já saiu) e o projeto vira código; na versão 3, como antes', () => {
+    const h = (c) => c.repeat(40);
+    // 10h00 e 10h30 de Brasília (13h00 e 13h30 UTC) num bloco de 2 h (10h às 12h); o terceiro commit, às 11h50, chega numa importação mais tarde
+    const base = Date.UTC(2026, 11, 7, 13) / 1000;
+    const linha = (hash, s, pai, assunto, caminho) => [`@@${hash}|${base + s}|ana@x.com|${pai}|${assunto}`, `10\t2\t${caminho}`, ''];
+    const cedo = [...linha(h('a'), 0, '', 'feat: um', '.github/workflows/ci.yml'), ...linha(h('b'), 1800, 'aaaa', 'fix: dois', 'minha pasta/x.js')].join('\n');
+    const tarde = cedo + '\n' + linha(h('c'), 6600, 'bbbb', 'docs: tres', 'docs/a.md').join('\n');
+    const pushes = (texto, versao) => G.gitParaEnvelopes(G.lerGitLog(texto), { versao }).envelopes.filter((e) => e.ev.tipo === 'push').map((e) => `${e.projeto}@${(e.em / 1000 - base) / 60}`).join();
+    const proj = (texto, versao) => [...new Set(G.gitParaEnvelopes(G.lerGitLog(texto), { versao }).envelopes.map((e) => e.projeto))].join();
+    // versão 4: os dois pushes do bloco saem às 12h (120 min depois das 10h), antes e depois da importação nova
+    const v4cedo = pushes(cedo, 4), v4tarde = pushes(tarde, 4);
+    // versão 3: o push sai 1 s depois do último commit da leva; o commit novo o move
+    const v3cedo = pushes(cedo, 3), v3tarde = pushes(tarde, 3);
+    const g4 = G.gitParaEnvelopes(G.lerGitLog(tarde), { versao: 4 });
+    const tocada = M.tocar(M.gravar({ config: g4.config, envelopes: g4.envelopes, fonte: 'git' }));
+    // júri da rodada 7: o ponto no meio do nome (`minha.app`) também vira código, e o commit e o push entram na partida
+    const comPonto = [...linha(h('d'), 0, '', 'feat: um', 'minha.app/src/x.js'), ...linha(h('e'), 600, 'dddd', 'fix: dois', 'minha.app/src/y.js')].join('\n');
+    const gp = G.gitParaEnvelopes(G.lerGitLog(comPonto), { versao: 4 });
+    const pp = M.novaPartida({ ...gp.config, versao: 4 });
+    const lsp = gp.envelopes.map((e) => M.aplicar(pp, e));
+    const fimP = M.avancar(pp, gp.envelopes.at(-1).em + 10 * MIN);
+    const okPonto = gp.envelopes.every((e) => !e.projeto || e.projeto === 'minha-app') && lsp.every((ls) => !/inválido/.test(ls.absorvido || ''))
+      && lsp.flat().filter((l) => l.tipo === 'onda_sai').length === 2 && [...lsp.flat(), ...fimP].some((l) => l.tipo === 'onda_cruza' && l.deduzido === true);
+    return v4cedo === 'github@120,minha-pasta@120' && v4tarde === 'github@120,minha-pasta@120,docs@120' && v3cedo.endsWith('@30.016666666666666') && v3tarde !== v3cedo
+      && proj(tarde, 4) === 'github,minha-pasta,docs' && proj(tarde, 3) === '.github,minha pasta,docs' && tocada.lances.some((l) => l.tipo === 'onda_sai')
+      && g4.envelopes.every((e) => !e.projeto || M.CODIGO_ACAO.test(e.projeto)) && okPonto;
+  });
+
+  // ---------------- conserto da rodada 7 (o voto do júri da rodada 7), cada correção com o seu teste ----------------
+  // a gravação da nossa partida (local, fora do git: public/arena/local/nossa-partida/gravacao.json); sem ela, as partes que
+  // a usam ficam de fora e o teste diz isso. É dado, e não código: vem sempre da pasta do teste, também para os defeitos plantados
+  const NOSSA = (() => { try { return JSON.parse(fs.readFileSync(path.join(RAIZ, 'public/arena/local/nossa-partida/gravacao.json'), 'utf8')); } catch { return null; } })();
+  // toca uma gravação na versão 4 com a configuração dela mais `extra`; devolve a partida, os lances e as ações recusadas
+  const tocar4 = (g, extra = {}, fim = 30 * MIN) => {
+    const p = M.novaPartida({ ...g.config, ...extra, versao: 4 });
+    const ls = [], recusadas = [];
+    let choque = 0;
+    for (const env of g.envelopes) {
+      const fora = !!p.fim, out = M.aplicar(p, env);
+      if (!fora && M.eAcao(env.ev.tipo, env.ev) && !out.some((l) => l.tipo === 'acao' && l.causa === env.seq) && ![M.MOTIVO_JUNTA, 'partida encerrada'].includes(out.absorvido)) recusadas.push(out.absorvido);
+      ls.push(...out);
+      if (M.retrato(p).rotas.some((r) => r.ondas.some((o) => o.estado === 'choque'))) choque++;
+    }
+    ls.push(...M.avancar(p, g.envelopes.at(-1).em + fim));
+    return { p, ls, recusadas, choque };
+  };
+  const foraDeOrdem = (ls) => { let n = 0, ult = -Infinity; for (const l of ls) { if (l.tipo === 'aplauso' || l.tipo === 'marca') continue; if (l.em < ult) n++; else ult = l.em; } return n; };
+  // o que a seção 2 do roteiro tira do palco (o colosso do rio, a suprema como golpe, o item por rotina, a troca de classe,
+  // a reunião na praça, a pressão das falhas) e a tropa que não nasce do júri que refaz
+  const FORA_DO_PALCO = (l) => ['guardiao_surge', 'guardiao_vencido', 'suprema', 'item', 'classe', 'reuniao', 'pressao'].includes(l.tipo) || (l.tipo === 'heroi_trabalha' && l.modo === 'guardiao')
+    || (['adversarias_surgem', 'adversarias_abatidas'].includes(l.tipo) && !l.guarda);
+
+  caso('v4, roteiro da empresa: com roteiro: true, a nossa gravação (e a demonstração com as ações) não tem Guardião, cova, suprema, item, troca de classe, reunião, combate entre onda e tropa nem tropa que não nasça do júri que refaz; os três júris que refazem põem a guarda (o segundo na mesma rota é registro); sem a opção, tudo como antes', () => {
+    const d = S.partidaDeDemonstracao({ acoes: true });
+    const sem = tocar4(d), com = tocar4(d, { roteiro: true });
+    const tem = (r, f) => r.ls.some(f);
+    // sem a opção (as outras empresas): o gênero inteiro, como antes
+    let ok = ['guardiao_surge', 'suprema', 'item', 'reuniao'].every((t) => tem(sem, (l) => l.tipo === t)) && tem(sem, (l) => l.tipo === 'adversarias_surgem' && !l.guarda) && sem.choque > 0;
+    // com a opção: nada disso, nenhuma onda em choque; o fato fica: o pedido épico é habilidade épica, o teste que falha é trabalho
+    ok = ok && !com.ls.some(FORA_DO_PALCO) && com.choque === 0 && !com.recusadas.length && com.ls.filter((l) => l.tipo === 'habilidade' && l.escala === 'epica').length === sem.ls.filter((l) => l.tipo === 'suprema').length
+      && com.p.roteiro === true && !M.novaPartida({ versao: 3, roteiro: true }).roteiro && !M.novaPartida({ versao: 4 }).roteiro;
+    // cada fonte que o roteiro tira, num roteiro curto: tarefa travada, teste que falha, CI vermelho, reunião, pedido épico,
+    // incidente com alguém trabalhando, a troca de classe (três commits de um herói novo) e os itens (PR, travessia, publicação)
+    const rs = (roteiro) => {
+      const r = jogo4({ roteiro, herois: [{ quem: 'h-a' }], projetos: ['p-a'] });
+      for (const [s, q, ev, pj] of [[1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'], [5, 'h-a', { tipo: 'tarefa_bloqueada', id: 't1' }, 'p-a'], [10, 'h-a', { tipo: 'teste', ok: false }, 'p-a'],
+        [15, null, { tipo: 'ci', fase: 'fim', ok: false }, 'p-a'], [20, 'h-a', { tipo: 'reuniao' }, 'p-a'], [30, 'h-a', { tipo: 'pedido', assinatura: { intencao: 'lancar', escala: 'epica', energia: 0.9 } }, 'p-a'],
+        [40, null, { tipo: 'incidente', fase: 'abre', id: 'i1' }], [50, 'h-a', { tipo: 'lendo' }, 'p-a'], [60, null, { tipo: 'incidente', fase: 'fecha', id: 'i1' }],
+        [70, 'h-a', { tipo: 'commit', commit: { tipo: 'fix', tamanho: 'p', ref: 'c1' } }, 'p-a'], [71, 'h-a', { tipo: 'push' }, 'p-a'], [80, 'h-a', { tipo: 'pr', estado: 'mesclado' }, 'p-a'],
+        [90, 'h-a', { tipo: 'publicacao', ok: true }], [100, 'h-b', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'b1' } }, 'p-a'],
+        [140, 'h-b', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'b2' } }, 'p-a'], [180, 'h-b', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'b3' } }, 'p-a']]) r.e(s, q, ev, pj);
+      r.ate(600);
+      return r.todos;
+    };
+    const rCom = rs(true), rSem = rs(false);
+    const tipos = (ls) => new Set(ls.filter(FORA_DO_PALCO).map((l) => (l.tipo === 'heroi_trabalha' ? 'cova' : l.tipo === 'adversarias_surgem' ? `tropa:${l.motivo}` : l.tipo)));
+    ok = ok && !rCom.some(FORA_DO_PALCO) && rCom.some((l) => l.tipo === 'habilidade' && l.escala === 'epica')
+      && ['tropa:trava', 'tropa:teste', 'tropa:ci', 'reuniao', 'suprema', 'guardiao_surge', 'cova', 'item', 'classe'].every((t) => tipos(rSem).has(t));
+    if (!ok && !silencioso) console.log('    roteiro curto:', JSON.stringify({ com: [...tipos(rCom)], sem: [...tipos(rSem)] }));
+    // conserto da rodada 8: a classe de jogo sai do palco também na entrada e no retrato (a ficha); sem nome, a frase diz o
+    // código e nunca o título da classe; sem a opção, a entrada e o retrato seguem com ela
+    const classe = (roteiro) => {
+      const g = jogo4({ roteiro, herois: [{ quem: 'h-a', nome: 'Ana', historico: { feat: 10 } }, { quem: 'h-b' }] });
+      g.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'); g.e(2, 'h-b', { tipo: 'sessao_inicio' }, 'p-a'); g.e(3, 'h-b', { tipo: 'recado', natureza: 'status' });
+      const nomes = T.nomesDaGravacao({ config: { herois: [{ quem: 'h-a', nome: 'Ana' }] } }, () => g.ret());
+      return { ent: g.todos.filter((l) => l.tipo === 'heroi_entra'), ret: g.ret().herois, frases: g.todos.map((l) => T.frase(l, nomes)) };
+    };
+    const cc = classe(true), cs = classe(false);
+    ok = ok && cc.ent.length === 2 && cc.ent.every((l) => !('classe' in l)) && cc.ret.every((h) => !('classe' in h)) && !cc.frases.some((f) => /classe|Arquimago|Aprendiz/.test(f))
+      && cc.frases.includes('Ana entra na arena na rota do meio: nível 1') && cs.ent.every((l) => l.classe) && cs.ret.every((h) => h.classe) && cs.frases.some((f) => f.includes('classe Arquimago'));
+    if (!ok && !silencioso) console.log('    roteiro, a classe:', JSON.stringify({ com: cc.frases, sem: cs.frases }));
+    if (!NOSSA) { if (!silencioso) console.log('    (sem a gravação local da nossa partida: só a demonstração e o roteiro curto)'); return ok; }
+    // a nossa gravação, com a opção (e a fonte que declara as ações): a tropa nasce só dos júris que refazem
+    const n = tocar4(NOSSA, { roteiro: true, acoes: true }), n0 = tocar4(NOSSA);
+    const guardas = n.ls.filter((l) => l.tipo === 'adversarias_surgem');
+    const fechos = n.ls.filter((l) => l.tipo === 'acao' && l.acao === 'juri' && l.fase === 'fecha');
+    const ok2 = !n.ls.some(FORA_DO_PALCO) && n.choque === 0 && guardas.length >= 1 && guardas.every((g) => g.guarda && g.motivo === 'juri' && fechos.some((f) => f.causa === g.causa && f.resultado === 'refaz'))
+      // (conserto da rodada 8: nenhuma entrada diz a classe de jogo, e o retrato não a leva; o júri da rodada 8 achou 23 de 23)
+      && n.ls.filter((l) => l.tipo === 'heroi_entra').every((l) => !('classe' in l)) && M.retrato(n.p).herois.every((h) => !('classe' in h))
+      && fechos.filter((f) => f.resultado === 'refaz').every((f) => f.guarda != null || f.registro === true || !f.rota)
+      && !n.ls.some((l) => l.tipo === 'adversarias_abatidas') && n.recusadas.every((m) => m === M.MOTIVOS_ACAO.ordem)
+      // sem a opção, a mesma gravação na 4 ainda mostra o que o roteiro tira (o colosso, as tropas da tarefa travada): é a opção que tira
+      && n0.ls.some(FORA_DO_PALCO);
+    if (!ok2 && !silencioso) console.log('    nossa gravação com o roteiro:', JSON.stringify({ fora: n.ls.filter(FORA_DO_PALCO).map((l) => l.tipo).slice(0, 5), choque: n.choque, guardas: guardas.length, recusadas: [...new Set(n.recusadas)] }));
+    return ok && ok2;
+  });
+
+  caso('v4, o minuto das ações: a ação que chega com o minuto já cheio (6 lances) sai no fim dele, junta com as do mesmo tipo num lance só (n, causas), nunca cortada; a primeira de cada tipo e as que decidem saem na hora; o fim da partida não corta nenhuma; na versão 3, como antes', () => {
+    const j = jogo4();
+    // (o primeiro lance do minuto é o do relógio, `dia`; com ele e os cinco recados, o minuto fica cheio)
+    const evs = [];
+    for (let i = 0; i < 5; i++) evs.push([1 + i, 'h-dir', { tipo: 'recado', natureza: 'status' }]);
+    for (let i = 0; i < 10; i++) evs.push([10 + i, 'h-dir', { tipo: 'captura', fase: 'tira' }]);
+    for (let i = 0; i < 5; i++) evs.push([30 + i, null, { tipo: 'convocacao', equipe: `e${i}` }]);
+    for (let i = 0; i < 3; i++) evs.push([40 + i, 'h-dir', { tipo: 'teste', bateria: 'u', passou: 10 + i, falhou: i }]);
+    evs.push([50, 'h-dir', { tipo: 'ordem', canal: 'voz' }]);
+    evs.push([52, 'h-dir', { tipo: 'juri', fase: 'fecha', id: 'jm', equipe: 'x', resultado: 'refaz' }]);
+    const saidas = evs.map(([s, q, ev]) => j.e(s, q, ev));
+    const fim = j.ate(61);
+    const juntas = fim.filter((l) => l.tipo === 'acao' && l.junto);
+    const de = (t) => juntas.find((l) => l.acao === t);
+    const seqs = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+    let ok = saidas.slice(0, 5).every((ls) => acao1(ls)) && acao1(saidas[5]) && acao1(saidas[5]).primeira === true
+      && saidas.slice(6, 15).every((ls) => !ls.length && ls.absorvido === M.MOTIVO_JUNTA)
+      && acao1(saidas[15]) && saidas.slice(16, 20).every((ls) => ls.absorvido === M.MOTIVO_JUNTA) && acao1(saidas[20]) && saidas.slice(21, 23).every((ls) => ls.absorvido === M.MOTIVO_JUNTA)
+      && acao1(saidas[23]) && acao1(saidas[23]).acao === 'ordem' && acao1(saidas[24]) && acao1(saidas[24]).acao === 'juri'
+      && de('captura') && de('captura').n === 9 && JSON.stringify(de('captura').causas) === JSON.stringify(seqs(7, 15)) && de('captura').em === T0 + 59_999 && de('captura').fase === 'tira'
+      && de('convocacao') && de('convocacao').n === 4 && !('equipe' in de('convocacao'))
+      && de('teste') && de('teste').passou === 23 && de('teste').falhou === 3 && de('teste').n === 2
+      && contaAcoes([...j.todos]) === evs.length
+      && T.frase(de('captura')) === 'Captura: o drone fotografa a tela 9 vezes' && T.frase(de('convocacao')).startsWith('A direção convoca 4 equipes') && T.frase(de('convocacao')).includes('toca o sino 4 vezes')
+      && T.frase(de('teste')).includes('2 baterias (u), 23 passam, 3 falham');
+    // o fim da partida não corta ação: as que esperavam saem antes de o Núcleo cair (a vitória) e antes do fim (a trégua)
+    for (const fimDe of [{ fim: 'vitoria' }, { fim: 'tregua' }]) {
+      const v = jogo4();
+      for (let i = 0; i < 6; i++) v.e(1 + i, 'h-dir', { tipo: 'recado', natureza: 'status' });
+      for (let i = 0; i < 4; i++) v.e(10 + i, 'h-dir', { tipo: 'captura', fase: 'tira' });
+      v.e(15, null, { tipo: 'objetivo', id: 'o1', ...fimDe });
+      v.ate(300);
+      const iJ = v.todos.findIndex((l) => l.tipo === 'acao' && l.junto), iF = v.todos.findIndex((l) => l.tipo === 'partida_fim' || l.tipo === 'nucleo_cai');
+      ok = ok && iJ >= 0 && iJ < iF && contaAcoes(v.todos) === 10 && v.ret().fim === fimDe.fim;
+    }
+    // a volta da equipe que esperava o fim do minuto sai antes do fecho do júri que a julga (a cena: a equipe volta, depois o júri)
+    const w = jogo4({ projetos: ['p-c'], objetivo: { id: 'o1', marcos: 11 } });
+    w.e(1, 'h-w', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'w1' } }, 'p-c'); w.e(2, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+    w.e(3, 'h-dir', { tipo: 'equipe_volta', equipe: 'x', resultado: 'entregou' });
+    for (let i = 0; i < 3; i++) w.e(4 + i, 'h-dir', { tipo: 'recado', natureza: 'status' });
+    const voltaEspera = w.e(10, 'h-dir', { tipo: 'equipe_volta', equipe: 'e', frente: 'p-c', resultado: 'entregou' });
+    const fj = w.e(12, 'h-dir', { tipo: 'juri', fase: 'fecha', id: 'jw', equipe: 'e', frente: 'p-c', notas: [9.6, 9.7, 9.8] });
+    const iV = fj.findIndex((l) => l.tipo === 'acao' && l.acao === 'equipe_volta'), iJ2 = fj.findIndex((l) => l.tipo === 'acao' && l.acao === 'juri');
+    ok = ok && voltaEspera.absorvido === M.MOTIVO_JUNTA && iV >= 0 && iV < iJ2 && fj.some((l) => l.tipo === 'torre_cai');
+    // na versão 3, nada se junta (as gravações antigas tocam como antes)
+    const t = jogo4({ versao: 3 });
+    let n3 = 0; for (let i = 0; i < 20; i++) n3 += t.e(1 + i, 'h-dir', { tipo: 'captura', fase: 'tira' }).filter((l) => l.tipo === 'acao').length;
+    ok = ok && n3 === 20;
+    if (!NOSSA) return ok;
+    // a nossa gravação na 4: nenhuma ação some, e o pior minuto cai de 25 para no máximo 12 lances (o júri mediu 25 e 35 minutos acima de 6)
+    const n = tocar4(NOSSA);
+    const acoesDaFonte = NOSSA.envelopes.filter((e) => M.eAcao(e.ev.tipo, e.ev)).length;
+    const pm = Object.values(porMinuto(n.ls));
+    const ok2 = contaAcoes(n.ls) === acoesDaFonte - n.recusadas.length && Math.max(...pm) <= 12 && pm.filter((x) => x > 6).length < 35 && n.ls.some((l) => l.tipo === 'acao' && l.junto && l.n >= 10);
+    if (!ok2 && !silencioso) console.log('    nossa gravação, minuto das ações:', JSON.stringify({ acoes: contaAcoes(n.ls), daFonte: acoesDaFonte, recusadas: n.recusadas.length, max: Math.max(...pm), acima6: pm.filter((x) => x > 6).length }));
+    return ok && ok2;
+  });
+
+  caso('v4, sem atraso: nenhum lance sai atrás de um mais novo: o lance do jogo que esperou a ação sai logo depois dela, com a hora dela; o que não teve a ação sai no fim da espera; o mês do time com as ações e a nossa gravação não têm lance fora de ordem', () => {
+    const PED = { tipo: 'pedido', assinatura: { intencao: 'criar', escala: 'media', energia: 0.6 } };
+    const roda = (passos, fim = 120) => { const j = jogo4({ herois: [{ quem: 'h-a' }], projetos: ['p-a'], acoes: true }); j.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'); for (const [s, q, ev, pj] of passos) j.e(s, q, ev, pj); j.ate(fim); return j.todos; };
+    const com = roda([[10, 'h-a', PED, 'p-a'], [11, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'c1' } }, 'p-a'], [15, 'h-a', { tipo: 'ordem', canal: 'voz' }]]);
+    const semA = roda([[10, 'h-a', PED, 'p-a'], [12, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'c1' } }, 'p-a']]);
+    const hab = (ls) => ls.find((l) => l.tipo === 'habilidade');
+    let ok = foraDeOrdem(com) === 0 && foraDeOrdem(semA) === 0 && hab(com).fundo === true && hab(com).em === T0 + 15_000 && com.indexOf(hab(com)) > com.findIndex((l) => l.tipo === 'acao')
+      && hab(semA) && !hab(semA).fundo && hab(semA).em === T0 + 20_000 && semA.indexOf(hab(semA)) > semA.findIndex((l) => l.tipo === 'onda_sai');
+    // o mês do time com as ações (a ordem 2 s depois do pedido, o envio 3 s depois do push): nenhum lance fora de ordem
+    const mes = tocar4(S.simularTime({ dias: 10, semente: 5, versao: 4, acoes: true }));
+    ok = ok && foraDeOrdem(mes.ls) === 0 && mes.ls.some((l) => l.fundo);
+    // (conserto da rodada 8) o efeito de quem assiste fica fora da ordem dos fatos e a linha diz isso: o aplauso com a hora uma
+    // hora à frente sai com a hora dele, e não empurra a hora do commit que vem depois (nem o relógio da partida)
+    const ap = jogo4({ herois: [{ quem: 'h-a' }], projetos: ['p-a'] });
+    ap.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a');
+    const futuro = ap.e(2, null, { tipo: 'aplauso', n: 3 });
+    const adiantado = M.aplicar(ap.p, { seq: 99, em: T0 + 3600_000, ev: { tipo: 'aplauso', n: 3 } });
+    const depois = M.aplicar(ap.p, { seq: 100, em: T0 + 5000, quem: 'h-a', projeto: 'p-a', ev: { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'z' } } });
+    const tudo = [...ap.todos, ...futuro, ...adiantado, ...depois, ...M.avancar(ap.p, T0 + 120_000)];
+    const linha = M.VERSAO4.find((r) => r.id === 'sem-atraso').regra;
+    ok = ok && adiantado.length === 1 && adiantado[0].em === T0 + 3600_000 && depois.find((l) => l.tipo === 'onda_sai')?.em === T0 + 5000 && ap.p.agora === T0 + 120_000 && foraDeOrdem(tudo) === 0
+      && /aplauso, marca/.test(linha) && /fora dessa ordem/.test(linha);
+    if (!NOSSA) return ok;
+    const n = tocar4(NOSSA), nr = tocar4(NOSSA, { roteiro: true, acoes: true });
+    return ok && foraDeOrdem(n.ls) === 0 && foraDeOrdem(nr.ls) === 0;
+  });
+
+  // (conserto da rodada 8: o nome dizia "abaixo de 64 kB" para a hora inteira e a conta conferia 200 kB; o júri mediu 96,5 kB)
+  caso('v4, a espera do mesmo fato tem teto: cem pedidos de cem códigos em 5 s, com a fonte que declara as ações, soltam todas as habilidades e deixam o estado abaixo de 64 kB; a mesma rajada a cada minuto por uma hora para de crescer abaixo de 128 kB e nada fica preso; sem a declaração, nada espera', () => {
+    const PED = { tipo: 'pedido', assinatura: { intencao: 'revisar', escala: 'media', energia: 0.5 } };
+    const rajada = (acoes, minutos) => {
+      const j = jogo4({ acoes });
+      let pedidos = 0;
+      const tam = {};
+      for (let m = 0; m < minutos; m++) {
+        for (let i = 0; i < 100; i++) { const ls = j.e(m * 60 + i * 0.05, `h${i}`, PED, 'p-a'); if (ls.absorvido !== 'teto de lances por minuto') pedidos++; }
+        j.ate(m * 60 + 30); tam[m] = JSON.stringify(j.p).length;
+      }
+      j.ate(minutos * 60 + 30);
+      return { j, pedidos, tam, hab: j.todos.filter((l) => l.tipo === 'habilidade').length };
+    };
+    const um = rajada(true, 1), hora = rajada(true, 60), sem = rajada(false, 1);
+    const preso = (j) => (j.p.par ? j.p.par.ecos.length + j.p.par.pendentes.length : 0);
+    // a rajada de um minuto: todas as habilidades saem e o estado fica abaixo de 64 kB; a de uma hora: nada preso, e o estado para
+    // de crescer (o que sobra é a memória com teto de cada um dos cem heróis inventados: os 40 últimos pedidos, até 200 heróis)
+    const ok = um.hab === um.pedidos && um.pedidos === 100 && preso(um.j) === 0 && um.tam[0] < 64 * 1024
+      && hora.hab === hora.pedidos && preso(hora.j) === 0 && hora.tam[59] === hora.tam[45] && hora.tam[59] < 128 * 1024
+      && sem.hab === 100 && !(sem.j.p.par && sem.j.p.par.pendentes.length) && sem.j.todos.filter((l) => l.tipo === 'habilidade').every((l) => !l.fundo);
+    // no meio da rajada, a fila e os lances guardados nunca passam dos tetos
+    const k = jogo4({ acoes: true });
+    let maxP = 0, maxE = 0;
+    for (let i = 0; i < 150; i++) { k.e(i * 0.05, `h${i}`, PED, 'p-a'); maxP = Math.max(maxP, k.p.par.pendentes.length); maxE = Math.max(maxE, k.p.par.ecos.length); }
+    if (!ok && !silencioso) console.log('    espera do mesmo fato:', JSON.stringify({ um: [um.hab, um.pedidos, preso(um.j), um.tam[0]], hora: [hora.hab, hora.pedidos, preso(hora.j), hora.tam[45], hora.tam[59]], sem: sem.hab }));
+    return ok && maxP <= 64 && maxE <= 128;
+  });
+
+  caso('v4, o mesmo fato, um para um: a ação casa com um evento de trabalho só (o mais perto dela) e o evento com uma ação só; só a fonte que declara as ações faz o lance do jogo esperar (a configuração, ou uma ação já vista); o limite dos 10 s; o fim da partida solta o que esperava', () => {
+    const PED = { tipo: 'pedido', assinatura: { intencao: 'criar', escala: 'media', energia: 0.6 } };
+    const ORD = { tipo: 'ordem', canal: 'voz' };
+    const roda = (passos, cfg = { acoes: true }, fim = 200) => { const j = jogo4({ herois: [{ quem: 'h-a' }], projetos: ['p-a'], ...cfg }); j.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'); for (const [s, ev, q = 'h-a'] of passos) j.e(s, q, ev, ev.tipo === 'pedido' ? 'p-a' : undefined); j.ate(fim); return j; };
+    const habs = (j) => j.todos.filter((l) => l.tipo === 'habilidade').sort((a, b) => a.causa - b.causa);
+    // uma ordem e três pedidos do mesmo quem em 10 s: só um vai ao fundo (antes, os três)
+    const a = roda([[10, ORD], [12, PED], [14, PED], [16, PED]]);
+    // um pedido e duas ordens: o pedido casa com a primeira; a segunda serve ao pedido seguinte
+    const b = roda([[10, PED], [12, ORD], [13, ORD], [15, PED]]);
+    // sem a declaração (nenhuma ação antes, nada na configuração): o pedido não espera; a ordem que vem depois não o leva ao fundo
+    const c = roda([[10, PED], [12, ORD]], {});
+    // a declaração por fato: uma ação já vista (a energia) faz a fonte esperar
+    const dd = roda([[5, { tipo: 'energia', janela: 0.4 }], [10, PED], [12, ORD]], {});
+    // o limite: a ordem a 10 s do pedido casa; a 10,001 s, não (o lance do jogo já saiu na frente, no fim da espera)
+    const e10 = roda([[10, PED], [20, ORD]]), e11 = roda([[10, PED], [20.001, ORD]]);
+    // dois pedidos esperando e uma ordem: ela casa com o mais perto (o segundo); o primeiro sai na frente no fim da espera
+    const g2 = roda([[10, PED], [11, PED], [13, ORD]]);
+    // o fim da partida solta o que esperava, no próprio lance do fim (nada fica preso no estado)
+    const f = jogo4({ herois: [{ quem: 'h-a' }], projetos: ['p-a'], acoes: true });
+    f.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'); f.e(10, 'h-a', PED, 'p-a');
+    const noFim = f.e(12, null, { tipo: 'objetivo', id: 'o1', fim: 'tregua' });
+    const ok = habs(a).filter((l) => l.fundo).length === 1 && habs(a).length === 3 && habs(a)[0].fundo === true && habs(a).slice(1).every((l) => !l.fundo)
+      && habs(b).length === 2 && habs(b).every((l) => l.fundo === true)
+      && habs(g2).length === 2 && !habs(g2)[0].fundo && habs(g2)[1].fundo === true && habs(g2)[0].em === T0 + 20_000
+      && habs(c).length === 1 && !habs(c)[0].fundo && habs(c)[0].em === T0 + 10_000
+      && habs(dd).length === 1 && habs(dd)[0].fundo === true
+      && habs(e10)[0].fundo === true && !habs(e11)[0].fundo && habs(e11)[0].em === T0 + 20_000
+      && noFim.some((l) => l.tipo === 'habilidade') && noFim.some((l) => l.tipo === 'partida_fim') && f.ret().fim === 'tregua' && !(f.p.par.ecos.length || f.p.par.pendentes.length);
+    if (!ok && !silencioso) console.log('    um para um:', JSON.stringify({ a: habs(a).map((l) => !!l.fundo), b: habs(b).map((l) => !!l.fundo), g2: habs(g2).map((l) => !!l.fundo), c: habs(c).map((l) => [!!l.fundo, l.em - T0]), dd: habs(dd).map((l) => !!l.fundo), e: [habs(e10)[0]?.fundo, habs(e11)[0]?.fundo], f: noFim.map((l) => l.tipo) }));
+    return ok;
+  });
+
+  caso('v4, aprovação com a volta: o júri que passa só muda o mapa sobre a equipe que voltou antes (equipe_volta da mesma equipe e frente, entregou ou em parte); cada volta serve a um fecho; o júri forjado de nove juízes, sem a volta, não derruba nada', () => {
+    const base = () => {
+      const j = jogo4({ projetos: ['p-c'], objetivo: { id: 'o1', marcos: 11 } });
+      j.e(1, 'h-w', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'w1' } }, 'p-c');
+      j.e(2, null, { tipo: 'objetivo', id: 'o1', cumpridos: 3 }); // três pedras na rota de cima
+      return j;
+    };
+    const passa = (j, s, id, x = {}) => j.e(s, 'h-dir', { tipo: 'juri', fase: 'fecha', id, equipe: 'e', frente: 'p-c', notas: [9.6, 9.7, 9.8], ...x });
+    const caiu = (ls) => ls.some((l) => l.tipo === 'torre_cai');
+    const volta = (j, s, x = {}) => j.e(s, 'h-dir', { tipo: 'equipe_volta', equipe: 'e', frente: 'p-c', resultado: 'entregou', ...x });
+    const j = base();
+    const s0 = passa(j, 10, 'j0');
+    volta(j, 20); const s1 = passa(j, 21, 'j1');
+    const s2 = passa(j, 30, 'j2');                      // a volta já foi julgada: sem outra volta, nada cai
+    volta(j, 40, { resultado: 'caiu' }); const s3 = passa(j, 41, 'j3'); // a equipe que caiu não trouxe baú
+    volta(j, 50, { equipe: 'outra' }); const s4 = passa(j, 51, 'j4');   // outra equipe
+    volta(j, 60, { frente: 'p-x' }); const s5 = passa(j, 61, 'j5');     // outra frente
+    volta(j, 70, { resultado: 'parcial' }); const r6 = j.e(71, 'h-dir', { tipo: 'juri', fase: 'fecha', id: 'j6', equipe: 'e', frente: 'p-c', notas: [8, 8, 8] }); const s7 = passa(j, 72, 'j7'); // a refaz consome a volta
+    volta(j, 80, { resultado: 'parcial' }); const s8 = passa(j, 81, 'j8');
+    // o júri forjado: nove juízes votam e o fecho aprova, sem a volta da equipe
+    const k = base();
+    for (let i = 1; i <= 9; i++) k.e(10 + i, 'h-x', { tipo: 'juri', fase: 'voto', id: 'jx', juiz: i, nota: 10, equipe: 'e', frente: 'p-c' });
+    const sx = k.e(30, 'h-x', { tipo: 'juri', fase: 'fecha', id: 'jx', equipe: 'e', frente: 'p-c' });
+    // (o lance do júri: a volta que esperava o fim do minuto cheio sai antes dele, no mesmo lote)
+    const jr = (ls) => ls.find((l) => l.tipo === 'acao' && l.acao === 'juri') || {};
+    const ok = !caiu(s0) && jr(s0).semVolta === true && caiu(s1) && !jr(s1).semVolta && [s2, s3, s4, s5].every((ls) => !caiu(ls) && jr(ls).semVolta === true)
+      && jr(r6).resultado === 'refaz' && !caiu(s7) && jr(s7).semVolta === true && caiu(s8) && !jr(s8).semVolta
+      && !caiu(sx) && jr(sx).semVolta === true && jr(sx).juizes === 9 && !k.ret().torres.some((t) => t.caida);
+    return ok;
+  });
+
+  caso('v4, push deduzido: o push deduzido pela fonte cruza as ondas que esperavam e não faz ninguém entrar, voltar ao trabalho, trocar de rota, descansar nem sair; o push de verdade, sim; na importação do git, nenhuma entrada de herói em hora sem commit; na versão 3, como antes', () => {
+    const roda = (versao, deduzido) => {
+      const j = jogo4({ versao, herois: [{ quem: 'h-a' }], projetos: ['p-a', 'p-b'] });
+      j.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a');
+      j.e(2, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'r1' } }, 'p-a');
+      j.ate(30 * 60); // a onda espera na beira do rio; o herói descansa e sai
+      const antes = j.ret().herois[0];
+      const ded = deduzido ? { deduzido: 'push no fim do bloco de 2 h' } : {};
+      const outra = j.e(100 * 60, 'h-a', { tipo: 'push', ...ded }, 'p-b'); // de outra frente (outra rota): nada a cruzar
+      const ls = j.e(110 * 60, 'h-a', { tipo: 'push', ...ded }, 'p-a');
+      j.ate(130 * 60);
+      return { antes, outra, ls, depois: j.ret().herois[0], todos: j.todos };
+    };
+    const d4 = roda(4, true), v4 = roda(4, false), d3 = roda(3, true);
+    const entra = (r) => r.todos.filter((l) => l.tipo === 'heroi_entra').length;
+    const cruza = (r) => r.todos.find((l) => l.tipo === 'onda_cruza');
+    let ok = d4.antes.estado === 'fora' && d4.depois.estado === 'fora' && d4.depois.rota === d4.antes.rota && entra(d4) === 1 && ![...d4.outra, ...d4.ls].some((l) => /^heroi_/.test(l.tipo))
+      && cruza(d4) && cruza(d4).deduzido === true && cruza(d4).em > T0 + 110 * 60_000
+      && entra(v4) === 2 && v4.outra.some((l) => l.tipo === 'heroi_entra') && entra(d3) === 2;
+    // descansando, o push deduzido não o põe de pé
+    const r = jogo4({ herois: [{ quem: 'h-a' }] });
+    r.e(1, 'h-a', { tipo: 'sessao_inicio' }, 'p-a'); r.e(2, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'r1' } }, 'p-a');
+    r.ate(5 * 60);
+    r.e(5 * 60 + 1, 'h-a', { tipo: 'push', deduzido: 'x' }, 'p-a');
+    ok = ok && r.ret().herois[0].estado === 'descansa';
+    // a importação do git na 4: commits às 10h00 e às 10h05; o push deduzido sai às 12h, e o herói (que saiu às 10h20) não volta por ele
+    const h = (c) => c.repeat(40), b0 = Date.UTC(2026, 11, 7, 13) / 1000;
+    const linha = (hash, s, pai, assunto) => [`@@${hash}|${b0 + s}|ana@x.com|${pai}|${assunto}`, '30\t2\tsrc/a.js', ''];
+    const g = G.gitParaEnvelopes(G.lerGitLog([...linha(h('a'), 0, '', 'feat: a'), ...linha(h('b'), 300, 'aaaa', 'feat: b')].join('\n')), { versao: 4 });
+    const t = M.tocar(M.gravar({ config: g.config, envelopes: g.envelopes, fonte: 'git' }), g.envelopes.at(-1).em + 10 * MIN);
+    const commits = g.envelopes.filter((e) => e.ev.tipo === 'commit').map((e) => e.em);
+    ok = ok && t.lances.filter((l) => l.tipo === 'heroi_entra').every((l) => commits.some((c) => Math.abs(l.em - c) < 60_000)) && t.lances.some((l) => l.tipo === 'onda_cruza' && l.deduzido);
+    return ok;
+  });
+
+  caso('v4, pedra só com trabalho: a pedra só vai a rota com trabalho (onda que saiu ou ação com frente), nunca à que só tem projeto declarado; com três projetos e trabalho só no do meio, a vitória derruba só as torres do meio e do Núcleo; sem rota com trabalho, o marco espera; a ação com frente conta como trabalho', () => {
+    const j = jogo4({ projetos: ['p-m', 'p-c', 'p-b'], objetivo: { id: 'o1', marcos: 2 } });
+    j.e(1, 'h-w', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'w1' } }, 'p-m');
+    const m1 = j.e(10, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+    const fim = j.e(20, null, { tipo: 'objetivo', id: 'o1', fim: 'vitoria' });
+    j.ate(400);
+    const quedas = j.todos.filter((l) => l.tipo === 'torre_cai').map((l) => l.torre);
+    const pedras = (ls) => (ls.find((l) => l.tipo === 'marco') || {}).torres || [];
+    let ok = JSON.stringify(pedras(m1)) === '["eles-meio-1","eles-meio-2","eles-meio-3","eles-nucleo-a","eles-nucleo-b"]' && pedras(fim).every((t) => /meio|nucleo/.test(t))
+      && quedas.join() === 'eles-meio-1,eles-meio-2,eles-meio-3,eles-nucleo-a,eles-nucleo-b' && j.ret().fim === 'vitoria'
+      && j.ret().torres.filter((t) => t.rota === 'cima' || t.rota === 'baixo').every((t) => !t.caida && !t.pedra);
+    // sem rota com trabalho, o marco não finca nada (o motivo diz por quê); a ação com frente põe trabalho na rota dela
+    const k = jogo4({ projetos: ['p-m', 'p-c'], objetivo: { id: 'o1', marcos: 4 } });
+    const vazio = k.e(10, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+    k.e(20, 'h-dir', { tipo: 'captura', fase: 'tira', frente: 'p-c' });
+    const depois = k.e(30, null, { tipo: 'objetivo', id: 'o1', cumpridos: 2 });
+    ok = ok && !vazio.some((l) => l.tipo === 'marco') && vazio.absorvido === M.MOTIVO_MARCO_SEM_TRABALHO && pedras(depois).length > 0 && pedras(depois).every((t) => /cima|nucleo/.test(t));
+    // sem trabalho nenhum, a vitória ainda derruba o Núcleo (as torres dele com pedra, e ele por último)
+    const v = jogo4({ objetivo: { id: 'o1' } });
+    v.e(10, null, { tipo: 'objetivo', id: 'o1', fim: 'vitoria' });
+    v.ate(200);
+    return ok && v.ret().fim === 'vitoria' && v.todos.filter((l) => l.tipo === 'torre_cai').map((l) => l.torre).join() === 'eles-nucleo-a,eles-nucleo-b';
+  });
+
+  caso('v4, o sentido das frases da torre: a torre por um fio diz que só a aprovação a derruba (na versão 3, o marco); o marco da vitória não diz que as torres esperam a aprovação', () => {
+    const dano = (versao) => { const j = jogo4({ versao, objetivo: { id: 'o1', tarefas: 2 } }); return j.e(10, 'h-a', { tipo: 'tarefa_concluida', id: 't1' }, 'p-a').find((l) => l.tipo === 'torre_dano'); };
+    const d4 = dano(4), d3 = dano(3);
+    const v = jogo4({ objetivo: { id: 'o1', marcos: 11 } });
+    v.e(1, 'h-w', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'w1' } }, 'p-a');
+    const m = v.e(10, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 }).find((l) => l.tipo === 'marco');
+    const m2 = v.e(15, null, { tipo: 'objetivo', id: 'o1', cumpridos: 2 }).find((l) => l.tipo === 'marco');
+    const mv = v.e(20, null, { tipo: 'objetivo', id: 'o1', fim: 'vitoria' }).find((l) => l.tipo === 'marco');
+    return d4 && d4.vida === 0.1 && d4.queda === 'aprovacao' && T.frase(d4).includes('só a aprovação a derruba') && !T.frase(d4).includes('marco')
+      && d3 && !('queda' in d3) && T.frase(d3).includes('só o marco a derruba')
+      && m && !m.vitoria && T.frase(m).includes('espera a aprovação') && !/\bca(i|em)\b/.test(T.frase(m)) && m2 && !m2.primeira && T.frase(m2).includes('a torre espera a aprovação') && !/\bca(i|em)\b/.test(T.frase(m2)) && mv && mv.vitoria === true && !/espera/.test(T.frase(mv)) && T.frase(mv).includes('com a vitória');
+  });
+
+  // (conserto da rodada 8) os lances de herói que levam a causa de uma ação: por eles, a ação sem `quem` voltava a ter dono
+  const ligadosAAcao = (ls) => { const acoes = new Set(ls.filter((l) => l.tipo === 'acao').flatMap((l) => l.causas || [l.causa])); return ls.filter((l) => l.tipo !== 'acao' && l.heroi != null && [l.causa, ...(l.causas || [])].some((c) => acoes.has(c))); };
+  caso('v4, pública sem pessoa: na versão pública, o lance de ação não leva quem (o papel fica) e a ação não mexe na presença de ninguém: nenhum lance de herói leva a causa de uma ação (entrar, voltar ao trabalho, descansar, sair); a entrada e o retrato não levam o nível, e o lance nivel fica por dentro; na interna e na versão 3, como antes', () => {
+    const roda = (cfg) => {
+      const j = jogo4({ herois: [{ quem: 'h-a', nivel: 5 }, { quem: 'h-b' }], ...cfg });
+      const a = acao1(j.e(1, 'h-a', { tipo: 'recado', natureza: 'status' }));
+      const n = j.e(2, 'h-a', { tipo: 'nivel', nivel: 7 });
+      // b entra pelo trabalho, descansa e volta a agir (a ordem); depois descansa e sai
+      j.e(3, 'h-b', { tipo: 'sessao_inicio' }, 'p-a');
+      const e = j.todos.find((l) => l.tipo === 'heroi_entra' && l.heroi === 'h-b');
+      j.ate(5 * 60);
+      j.e(5 * 60 + 1, 'h-b', { tipo: 'ordem', canal: 'voz' });
+      j.ate(40 * 60);
+      return { a, e, n, h: j.ret().herois[0], dentro: j.p.herois['h-a'].nivel, ligados: ligadosAAcao(j.todos), estadoA: j.ret().herois[0].estado, todos: j.todos };
+    };
+    const pub = roda({ publica: true }), int = roda({}), p3 = roda({ versao: 3, publica: true });
+    let ok = pub.a && !('quem' in pub.a) && pub.a.por === 'heroi' && pub.e && !('nivel' in pub.e) && !('nivel' in pub.h) && !pub.n.length && pub.n.absorvido === M.MOTIVO_NIVEL_PUBLICO && pub.dentro === 7
+      && !/undefined|nível/.test(T.frase(pub.e)) && T.frase(pub.a).startsWith('h-a') === false
+      // a ação não põe ninguém em campo na pública: quem só agiu fica fora, e nenhum lance de herói leva a causa de uma ação
+      && pub.estadoA === 'fora' && !pub.ligados.length && !pub.todos.some((l) => l.tipo === 'heroi_trabalha' && l.modo === 'acao')
+      && int.a.quem === 'h-a' && int.todos.find((l) => l.tipo === 'heroi_entra' && l.heroi === 'h-a')?.nivel === 5 && int.h.nivel === 7 && int.n.some((l) => l.tipo === 'nivel')
+      && int.ligados.some((l) => l.tipo === 'heroi_entra') && int.ligados.some((l) => l.tipo === 'heroi_trabalha' && l.modo === 'acao')
+      && p3.a.quem === 'h-a' && p3.h.nivel === 7 && p3.n.some((l) => l.tipo === 'nivel');
+    // a demonstração com as ações e a nossa gravação (com roteiro e ações), públicas: nenhuma ação volta a ter dono pela causa
+    // (o júri da rodada 8 achou 22 na nossa gravação e 363 no mês do time)
+    const d = tocar4(S.partidaDeDemonstracao({ acoes: true }), { publica: true });
+    ok = ok && !ligadosAAcao(d.ls).length;
+    if (!NOSSA) return ok;
+    const n = tocar4(NOSSA, { publica: true, roteiro: true, acoes: true });
+    if (ligadosAAcao(n.ls).length && !silencioso) console.log('    nossa gravação pública: ações com dono pela causa', ligadosAAcao(n.ls).length);
+    return ok && !ligadosAAcao(n.ls).length;
+  });
+
+  caso('v4, estado em ordem fixa: o estado cru (as chaves e a ordem delas) é o mesmo, byte a byte, com o relógio chamado em cadências diferentes (16,667 ms, 1 s, 61 s, só no fim); na versão 3, como antes', () => {
+    const cadencia = (g, passo) => {
+      const p = M.novaPartida({ ...g.config, versao: g.regras, simulacao: g.simulacao });
+      const fim = g.envelopes.at(-1).em + 5 * MIN;
+      let i = 0;
+      if (passo) for (let t = g.config.inicioEm; t <= fim; t += passo) { while (i < g.envelopes.length && g.envelopes[i].em <= t) M.aplicar(p, g.envelopes[i++]); M.avancar(p, t); }
+      while (i < g.envelopes.length) M.aplicar(p, g.envelopes[i++]);
+      M.avancar(p, fim);
+      return JSON.stringify(p);
+    };
+    const demo = S.partidaDeDemonstracao({ acoes: true });
+    const dia = (() => { const g = S.diaComprimido(); return { ...g, regras: 4, config: { ...g.config, versao: 4 } }; })();
+    const d = [1000 / 60, 1000, 0].map((x) => cadencia(demo, x)), e = [61_000, 1000, 0].map((x) => cadencia(dia, x));
+    return d.every((x) => x === d[0]) && e.every((x) => x === e[0]) && Object.keys(JSON.parse(d[0])).includes('par');
+  });
+
+  caso('v4, quem volta a agir: quem descansava e volta a agir tem o lance de trabalho (modo acao), depois da ação, e não volta calado; na versão 3, como antes', () => {
+    const roda = (versao) => {
+      const j = jogo4({ versao, herois: [{ quem: 'h-dono' }] });
+      j.e(10, 'h-dono', { tipo: 'ordem', canal: 'voz' });
+      j.ate(5 * 60);
+      const estado = j.ret().herois[0].estado;
+      const ls = j.e(5 * 60 + 1, 'h-dono', { tipo: 'ordem', canal: 'texto' });
+      const fimDoMinuto = j.ate(6 * 60 + 1);
+      return { estado, ls, fimDoMinuto, depois: j.ret().herois[0].estado };
+    };
+    const v4 = roda(4), v3 = roda(3);
+    const trab = [...v4.ls, ...v4.fimDoMinuto].find((l) => l.tipo === 'heroi_trabalha');
+    return v4.estado === 'descansa' && trab && trab.modo === 'acao' && trab.heroi === 'h-dono' && trab.causa === acao1(v4.ls).causa && v4.depois === 'trabalha'
+      && v3.estado === 'fora' && ![...v3.ls, ...v3.fimDoMinuto].some((l) => l.tipo === 'heroi_trabalha');
+  });
+
+  // ---------------- conserto da rodada 8 (o voto do júri da rodada 8): cada defeito com o seu teste ----------------
+  caso('v4, quem volta a agir, com o minuto cheio (conserto da rodada 8): o lance de trabalho (modo acao) sai logo depois da ação, na hora dela, e nunca é cortado; a ação juntável que o traz também sai na hora', () => {
+    const roda = (cheio, acao) => {
+      const j = jogo4({ inicioEm: T0 - 10 * MIN, projetos: ['p-a'], herois: ['h-dono', 'h-b', 'h-c', 'h-d', 'h-e', 'h-f', 'h-g'].map((quem) => ({ quem })) });
+      j.e(-500, 'h-dono', { tipo: 'sessao_inicio' }, 'p-a');
+      j.ate(-100); // o dono descansa (3 min parado)
+      if (cheio) for (const [i, q] of ['h-b', 'h-c', 'h-d', 'h-e', 'h-f', 'h-g'].entries()) j.e(1 + i, q, { tipo: 'sessao_inicio' }, 'p-a');
+      // (o recado: a primeira vez do tipo sai sempre na hora; a segunda é juntável)
+      if (acao.tipo === 'recado') j.e(-90, 'h-x', { tipo: 'recado', natureza: 'status' });
+      const antes = j.ret().herois.find((h) => h.id === 'h-dono').estado;
+      const ls = j.e(20, 'h-dono', acao);
+      j.ate(130);
+      return { antes, ls, trab: j.todos.filter((l) => l.tipo === 'heroi_trabalha' && l.heroi === 'h-dono' && l.em >= T0) };
+    };
+    const casos = [roda(false, { tipo: 'ordem', canal: 'voz' }), roda(true, { tipo: 'ordem', canal: 'voz' }), roda(true, { tipo: 'recado', natureza: 'status' })];
+    return casos.every(({ antes, ls, trab }) => {
+      const a = acao1(ls);
+      return antes === 'descansa' && a && trab.length === 1 && trab[0].modo === 'acao' && trab[0].causa === a.causa && trab[0].em === T0 + 20_000 && ls.indexOf(trab[0]) > ls.indexOf(a);
+    });
+  });
+
+  // toca uma gravação com o relógio numa cadência: ms, 'fim' (só nos envelopes) ou uma função (k) → ms, para a irregular
+  const tocarCom = (g, passo, depois = 2 * MIN) => {
+    const p = M.novaPartida({ ...g.config, versao: g.regras, simulacao: g.simulacao });
+    const ls = [];
+    let t = g.envelopes[0].em, k = 0;
+    const prox = () => (typeof passo === 'function' ? passo(k++) : passo);
+    for (const env of g.envelopes) {
+      if (passo !== 'fim') for (let d = prox(); t + d < env.em; d = prox()) { t += d; ls.push(...M.avancar(p, t)); }
+      ls.push(...M.aplicar(p, env));
+    }
+    const fim = g.envelopes.at(-1).em + depois;
+    if (passo !== 'fim') for (let d = prox(); t + d < fim; d = prox()) { t += d; ls.push(...M.avancar(p, t)); }
+    ls.push(...M.avancar(p, fim));
+    return { p, ls };
+  };
+  const gravacaoDe = (envelopes, config) => ({ formato: 'iaorg-arena-gravacao', regras: 4, planta: 'arena-tres-rotas', fonte: 'teste', simulacao: true, config: { semente: 1, fuso: -180, simulacao: true, versao: 4, ...config }, envelopes });
+  caso('v4, a cadência com a fonte que declara as ações (conserto da rodada 8): a mesma gravação dá os mesmos lances e o mesmo estado com o relógio a cada 1 s, 250 ms, 7 s, 61 s, irregular ou só nos envelopes; o fim do minuto não guarda vaga para o eco que ainda espera a ação par (o roteiro de 8 envelopes do júri, e gravações sorteadas com as ações)', () => {
+    // o roteiro do júri: cinco entradas, um teste que passa (presença na fila do minuto) e um pedido aos 55 s, cujo eco espera a
+    // ordem par até os 65 s; a presença sai no fim do minuto em qualquer cadência (antes, só com o relógio nos envelopes)
+    const M0 = T0 + 10 * MIN;
+    const eco = (acoes) => gravacaoDe([[-60, 'h-a', { tipo: 'sessao_inicio' }], [-50, 'h-f', { tipo: 'sessao_inicio' }], ...[1, 2, 3, 4, 5].map((i) => [i, `h-${i}`, { tipo: 'sessao_inicio' }]),
+      [20, 'h-f', { tipo: 'teste', ok: true }], [55, 'h-a', { tipo: 'pedido', assinatura: { intencao: 'criar', escala: 'media', energia: 0.6 } }], [90, 'h-1', { tipo: 'ativo' }]]
+      .map(([s, quem, ev], i) => ({ seq: i + 1, em: M0 + s * 1000, quem, projeto: 'p-app', ev })), { inicioEm: M0 - 2 * MIN, projetos: ['p-app'], ...(acoes ? { acoes: true } : {}) });
+    const CAD = [1000, 250, 'fim', 7000, 61_000, ((R) => () => R.entre(1, 4000))(S.aleatorio(99))];
+    const iguais = (g) => { const r = CAD.map((c) => tocarCom(g, c, MIN)); return r.every((x) => JSON.stringify(x.ls) === JSON.stringify(r[0].ls) && JSON.stringify(x.p) === JSON.stringify(r[0].p)) ? r[0] : null; };
+    const com = iguais(eco(true)), sem = iguais(eco(false));
+    let ok = !!com && !!sem && com.ls.some((l) => l.tipo === 'heroi_trabalha' && l.heroi === 'h-f' && l.em === M0 + 59_999) && com.ls.some((l) => l.tipo === 'habilidade' && l.em === M0 + 65_000);
+    // gravações sorteadas (a versão 4 com a fonte que declara as ações): trabalho, presença e as ações, em minutos cheios
+    const R = S.aleatorio(808);
+    const N = nSeq >= 2000 ? 150 : 25;
+    let difere = 0;
+    for (let s = 0; s < N; s++) {
+      const t0 = T0 + R.entre(0, 59) * 1000 + R.entre(0, 999);
+      const herois = ['h-a', 'h-b', 'h-c', 'h-d', 'h-e', 'h-f', 'h-g'].slice(0, R.entre(2, 7));
+      const envs = [];
+      let t = t0;
+      for (let i = 0, n = R.entre(20, 90); i < n; i++) {
+        t += R.um([0, 1, 2, 5, 9, 15, 30, 55, 61, 120]) * 1000 + R.entre(0, 999);
+        const quem = R.um(herois), projeto = R.um(['p-1', 'p-2', 'p-3']);
+        const tipo = R.um(['commit', 'commit', 'push', 'pedido', 'pedido', 'ordem', 'teste', 'bateria', 'agente', 'convocacao', 'sessao_inicio', 'ativo', 'lendo', 'envio_git', 'captura', 'recado', 'objetivo', 'juri', 'equipe_volta', 'reacao']);
+        const ev = { commit: { tipo, commit: { tipo: R.um(['feat', 'fix', 'docs']), tamanho: R.um(['p', 'm', 'g']), ref: `r${s}-${i}` } }, push: { tipo },
+          pedido: { tipo, assinatura: { intencao: R.um(['criar', 'consertar']), escala: R.um(['pequena', 'epica']), energia: 0.5 } }, ordem: { tipo, intencao: 'criar', forca: 0.5 },
+          teste: { tipo, ok: R.chance(0.5) }, bateria: { tipo: 'teste', bateria: 'b1', passou: R.entre(0, 9), falhou: R.entre(0, 2) }, agente: { tipo, paralelo: R.entre(1, 5) },
+          convocacao: { tipo, equipe: R.um(['eq1', 'obra']), frente: projeto }, sessao_inicio: { tipo }, ativo: { tipo }, lendo: { tipo }, envio_git: { tipo, remotos: 2, commits: R.entre(0, 3), ok: R.chance(0.8) },
+          captura: { tipo, fase: R.um(['fila', 'tira', 'pronta']) }, recado: { tipo, natureza: 'status' }, objetivo: { tipo, id: 'obj', marcos: 6, cumpridos: R.entre(1, 6) },
+          juri: { tipo, fase: 'fecha', equipe: R.um(['eq1', 'obra']), notas: [R.um([8.5, 9.5, 9.8]), R.um([9, 9.5, 10]), 9.6], frente: projeto, ...(R.chance(0.5) ? { id: `j${s}-${i}` } : {}) },
+          equipe_volta: { tipo, equipe: R.um(['eq1', 'obra']), resultado: 'entregou', frente: projeto }, reacao: { tipo, veredito: R.um(['aprova', 'reprova']), marco: R.chance(0.3) } }[tipo];
+        envs.push({ seq: i + 1, em: t, quem: tipo === 'objetivo' ? undefined : quem, projeto, ev });
+      }
+      const g = gravacaoDe(envs, { semente: s, inicioEm: t0 - MIN, projetos: ['p-1', 'p-2', 'p-3'], objetivo: { id: 'obj', marcos: 6 }, acoes: true });
+      const a = tocarCom(g, 1000, 3 * MIN);
+      for (const c of ['fim', 7000, ((Q) => () => Q.entre(1, 4000))(S.aleatorio(s + 99))]) { const b = tocarCom(g, c, 3 * MIN); if (JSON.stringify(a.ls) !== JSON.stringify(b.ls) || JSON.stringify(a.p) !== JSON.stringify(b.p)) difere++; }
+    }
+    if (difere && !silencioso) console.log(`    gravações sorteadas com as ações: ${difere} de ${3 * N} diferem da cadência de 1 s`);
+    return ok && difere === 0;
+  });
+
+  caso('v4, júri conferido, sem id e na memória (conserto da rodada 8): sem id, a volta da equipe com o baú abre um júri novo no lugar do que fechou, e a equipe que refez pode passar (a guarda sai); a que caiu não abre; o júri aberto segue com os votos; nenhum júri sai da memória (setenta júris novos não fazem o primeiro fecho entrar de novo); o júri novo além de 128 é recusado', () => {
+    const R = M.MOTIVOS_ACAO;
+    // a cena do 1.7 sem id: a equipe volta, o júri refaz (a guarda sobe), a equipe volta de novo e o júri passa (a guarda sai,
+    // a torre de pedra cai); com id, o mesmo
+    const cena = (comId) => {
+      const j = jogo4({ projetos: ['p-a'], objetivo: { id: 'o1', marcos: 2 } });
+      const F = { tipo: 'juri', fase: 'fecha', equipe: 'mapa', frente: 'p-a' };
+      const volta = (s, x = {}) => j.e(s, null, { tipo: 'equipe_volta', equipe: 'mapa', frente: 'p-a', resultado: 'entregou', ...x });
+      j.e(1, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'a' } }, 'p-a');
+      j.e(2, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+      volta(10);
+      const refaz = acao1(j.e(20, null, { ...F, notas: [8, 8.5, 9], ...(comId ? { id: 'r1' } : {}) }));
+      // sem volta nova, o mesmo júri sem id fecha uma vez só; a equipe que caiu não traz baú e não abre júri novo
+      const repete = comId || j.nao(25, null, { ...F, notas: [8, 8.5, 9] }, R.juriFechado);
+      volta(30, { resultado: 'caiu' });
+      const caiu = comId || j.nao(35, null, { ...F, notas: [9.6, 9.7, 9.8] }, R.juriFechado);
+      volta(300);
+      const passa = j.e(310, null, { ...F, notas: [9.6, 9.7, 9.8], ...(comId ? { id: 'r2' } : {}) });
+      j.ate(3600);
+      return { refaz, repete, caiu, passa, acao: acao1(passa), guardas: j.p.guardas.length };
+    };
+    const s = cena(false), c = cena(true);
+    let ok = s.refaz.guarda === 2 && s.repete && s.caiu && s.acao.resultado === 'aprovado' && s.acao.abre === true && !s.acao.semVolta && s.passa.some((l) => l.tipo === 'torre_cai') && s.guardas === 0
+      && c.acao.abre === true && c.guardas === 0;
+    // o júri ainda aberto (dois votos) segue com os votos quando a equipe volta: o terceiro voto e o fecho sem notas usam os três
+    const a = jogo4({ projetos: ['p-a'] });
+    const A = { equipe: 'som', frente: 'p-a' };
+    a.e(1, null, { tipo: 'juri', fase: 'voto', juiz: 1, nota: 9.6, ...A }); a.e(2, null, { tipo: 'juri', fase: 'voto', juiz: 2, nota: 9.7, ...A });
+    a.e(3, null, { tipo: 'equipe_volta', ...A, resultado: 'entregou' });
+    a.e(4, null, { tipo: 'juri', fase: 'voto', juiz: 3, nota: 9.8, ...A });
+    const fa = acao1(a.e(5, null, { tipo: 'juri', fase: 'fecha', ...A }));
+    ok = ok && fa && fa.juizes === 3 && fa.resultado === 'aprovado' && !fa.semVolta;
+    // nenhum júri sai da memória: setenta júris novos (votos espaçados, abaixo da rajada) e o mesmo fecho sem id segue recusado
+    const k = jogo4({ projetos: ['p-a'] });
+    k.e(1, null, { tipo: 'juri', fase: 'fecha', equipe: 'obra', frente: 'p-a', notas: [8, 8, 8] });
+    let aceitos = 0;
+    for (let i = 0; i < 70; i++) if (acao1(k.e(3 + i * 2, null, { tipo: 'juri', fase: 'voto', id: `x${i}`, juiz: 1, nota: 9 }))) aceitos++;
+    ok = ok && aceitos === 70 && k.nao(150, null, { tipo: 'juri', fase: 'fecha', equipe: 'obra', frente: 'p-a', notas: [8, 8, 8] }, R.juriFechado);
+    // o teto: 128 júris na partida; o novo além disso é recusado na porta, e os que estão seguem valendo
+    for (let i = 70; i < 127; i++) k.e(300 + (i - 70) * 2, null, { tipo: 'juri', fase: 'voto', id: `x${i}`, juiz: 1, nota: 9 });
+    ok = ok && Object.keys(k.p.acoes.juris).length === 128 && k.nao(500, null, { tipo: 'juri', fase: 'voto', id: 'novo', juiz: 1, nota: 9 }, R.juris)
+      && !!acao1(k.e(501, null, { tipo: 'juri', fase: 'voto', id: 'x5', juiz: 2, nota: 9 })) && k.nao(502, null, { tipo: 'juri', fase: 'fecha', equipe: 'obra', frente: 'p-a', notas: [8, 8, 8] }, R.juriFechado);
+    return ok && M.VERSAO4.find((r) => r.id === 'juri-conferido').regra.includes('128');
+  });
+
+  caso('v4, a memória dos códigos novos (conserto da rodada 8): projetos novos sem fim não fazem o estado crescer (64 projetos com rota; o seguinte fica na rota em que o herói está, e o evento do time na do meio), nem objetivos de outro id (64 na fila; o seguinte é recusado com o motivo); na versão 3, como antes', () => {
+    const ataque = (versao, gerar, n) => {
+      const p = M.novaPartida({ versao, inicioEm: T0, herois: [{ quem: 'h-a' }], projetos: ['p-a'], objetivo: { id: 'o1', marcos: 5 } });
+      const tam = [];
+      let ultimo = null;
+      for (let k = 0; k < n; k++) { const [quem, projeto, ev] = gerar(k); ultimo = M.aplicar(p, { seq: k + 1, em: T0 + k * 1000, ...(quem ? { quem } : {}), ...(projeto ? { projeto } : {}), ev }); if (k + 1 === 1000 || k + 1 === n) tam.push(JSON.stringify(p).length); }
+      return { p, tam, ultimo };
+    };
+    const leitura = (k) => ['h-a', `p${k}`, { tipo: 'lendo' }], objetivo = (k) => [null, null, { tipo: 'objetivo', id: `o${k + 2}`, marcos: 3 }];
+    const l4 = ataque(4, leitura, 5000), o4 = ataque(4, objetivo, 5000), l3 = ataque(3, leitura, 1500), o3 = ataque(3, objetivo, 1500);
+    let ok = Object.keys(l4.p.rotaDe).length === 64 && l4.tam[1] - l4.tam[0] < 2048 && o4.p.fila.length === 64 && o4.tam[1] - o4.tam[0] < 256 && o4.ultimo.absorvido === M.MOTIVO_FILA_CHEIA
+      && M.retrato(o4.p).objetivo.fila === 64 && Object.keys(l3.p.rotaDe).length === 1501 && o3.p.fila.length === 1500;
+    // o projeto além do teto: a onda sai na rota em que o herói está (a de cima, a do projeto dele), e o herói fica nela; o CI, na do meio
+    const j = jogo4({ projetos: Array.from({ length: 64 }, (_, i) => `q${i}`) });
+    j.e(1, 'h-b', { tipo: 'sessao_inicio' }, 'q1');
+    const onda = j.e(2, 'h-b', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'p', ref: 'z1' } }, 'p-novo').find((l) => l.tipo === 'onda_sai');
+    const ci = j.e(3, null, { tipo: 'ci', fase: 'fim', ok: false }, 'p-outro').find((l) => l.tipo === 'adversarias_surgem');
+    ok = ok && onda && onda.rota === 'cima' && j.ret().herois.find((h) => h.id === 'h-b').rota === 'cima' && ci && ci.rota === 'meio' && !('p-novo' in j.p.rotaDe) && Object.keys(j.p.rotaDe).length === 64;
+    return ok;
+  });
+
+  caso('v4, o minuto das ações, a causa antes (conserto da rodada 8): com o minuto cheio, a ação que casa com o lance do jogo do mesmo fato sai na hora, e o lance do jogo vai ao fundo depois dela (também a travessia do push, que sai depois); a que esperava o fim do minuto e casa depois sai antes do lance do jogo; o mês do time e a nossa gravação não têm fundo antes da ação que o conta', () => {
+    const herois = ['h-a', 'h-b', 'h-c', 'h-d', 'h-e', 'h-f', 'h-g'].map((quem) => ({ quem }));
+    // o minuto enche com seis entradas, e as primeiras bateria e envio do minuto já saíram (as seguintes são juntáveis)
+    const cheio = () => {
+      const j = jogo4({ projetos: ['p-a'], herois, acoes: true });
+      for (const [i, q] of ['h-b', 'h-c', 'h-d', 'h-e', 'h-f', 'h-g'].entries()) j.e(1 + i, q, { tipo: 'sessao_inicio' }, 'p-a');
+      j.e(8, 'h-a', { tipo: 'sessao_inicio' }, 'p-a');
+      j.e(9, 'h-x', { tipo: 'teste', bateria: 'b', passou: 3, falhou: 0 }); j.e(10, 'h-x', { tipo: 'envio_git', remotos: 2 });
+      return j;
+    };
+    const fundoDepois = (ls, acao) => { const ia = ls.findIndex((l) => l.tipo === 'acao' && l.acao === acao && l.quem === 'h-a' && !l.junto); const f = ls.filter((l) => l.fundo); return ia >= 0 && f.length > 0 && f.every((l) => ls.indexOf(l) > ia && l.em >= ls[ia].em); };
+    // o trabalho primeiro: o teste que falha aos 30 s e a bateria aos 31 s; a bateria sai aos 31 s, e as tropas ao fundo depois dela
+    const a = cheio(); a.e(30, 'h-a', { tipo: 'teste', ok: false }, 'p-a'); a.e(31, 'h-a', { tipo: 'teste', bateria: 'b', passou: 1, falhou: 2 }); a.ate(120);
+    // a ação primeiro: a bateria aos 30 s espera o fim do minuto; o teste que falha aos 35 s casa com ela, e ela sai antes das tropas
+    const b = cheio(); b.e(30, 'h-a', { tipo: 'teste', bateria: 'b', passou: 1, falhou: 2 }); b.e(35, 'h-a', { tipo: 'teste', ok: false }, 'p-a'); b.ate(120);
+    // o push e o envio: a travessia sai depois (quando a onda passa o rio), ao fundo; o envio que casou sai na hora
+    const c = cheio(); c.e(11, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'c1' } }, 'p-a'); c.e(30, 'h-a', { tipo: 'push' }, 'p-a'); c.e(33, 'h-a', { tipo: 'envio_git', remotos: 2, commits: 1 }); c.ate(300);
+    const hora = (j, acao) => j.todos.find((l) => l.tipo === 'acao' && l.acao === acao && l.quem === 'h-a')?.em;
+    // (a bateria que esperava sai quando o teste casa com ela, aos 35 s, com a hora dela, 30 s: nenhum lance mais novo saiu no meio)
+    let ok = fundoDepois(a.todos, 'teste') && hora(a, 'teste') === T0 + 31_000 && fundoDepois(b.todos, 'teste') && hora(b, 'teste') === T0 + 30_000
+      && b.todos.findIndex((l) => l.tipo === 'acao' && l.acao === 'teste' && l.quem === 'h-a') === b.todos.findIndex((l) => l.fundo) - 1
+      && fundoDepois(c.todos, 'envio_git') && hora(c, 'envio_git') === T0 + 33_000 && c.todos.some((l) => l.tipo === 'onda_cruza' && l.fundo)
+      && [a, b, c].every((j) => !j.todos.some((l) => l.tipo === 'acao' && l.junto && l.quem === 'h-a'));
+    // nos dados: nenhum lance ao fundo antes de toda ação que poderia contá-lo (o mesmo quem, o tipo par, a até 10 s do fato)
+    if (nSeq < 2000) return ok;
+    const PAR = { pedido: 'ordem', agente: 'convocacao', push: 'envio_git', teste: 'teste' };
+    const antesDaAcao = (g, ls) => {
+      const pos = new Map(); ls.forEach((l, i) => { for (const x of l.causas || [l.causa]) if (!pos.has(`${l.tipo}|${x}`)) pos.set(`${l.tipo}|${x}`, i); });
+      const porSeq = new Map(g.envelopes.map((e) => [e.seq, e]));
+      return ls.filter((l, i) => {
+        const w = l.fundo && porSeq.get(l.causa);
+        if (!w || !PAR[w.ev.tipo]) return false;
+        const cand = g.envelopes.filter((x) => x.quem === w.quem && x.ev.tipo === PAR[w.ev.tipo] && M.eAcao(x.ev.tipo, x.ev) && Math.abs(x.em - w.em) <= 10_000).map((x) => pos.get(`acao|${x.seq}`)).filter((x) => x != null);
+        return cand.length && cand.every((x) => x > i);
+      }).length;
+    };
+    const mes = S.simularTime({ dias: 30, semente: 1, versao: 4, acoes: true });
+    const nm = antesDaAcao(mes, tocar4(mes).ls);
+    const nn = NOSSA ? antesDaAcao(NOSSA, tocar4(NOSSA).ls) : 0;
+    if ((nm || nn) && !silencioso) console.log('    fundo antes da ação que o conta:', JSON.stringify({ mes: nm, nossa: nn }));
+    return ok && !nm && !nn;
+  });
+
+  caso('v4, a pedra que espera o trabalho (conserto da rodada 8): o marco sem torre livre numa rota com trabalho deixa a pedra devida, e ela é fincada quando o trabalho chega (a onda que sai, a ação com frente), com a causa no marco e logo depois do trabalho, e não só no marco seguinte; o marco que ainda não fecha a parte de uma torre diz isso', () => {
+    const j = jogo4({ projetos: ['p-a', 'p-b', 'p-c'], herois: [{ quem: 'h-a' }], objetivo: { id: 'o1', marcos: 3 } });
+    const m1 = j.e(1, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 }); // nenhuma rota com trabalho ainda
+    const onda = j.e(10, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'x' } }, 'p-a');
+    const p1 = onda.find((l) => l.tipo === 'marco');
+    j.ate(3600);
+    const m2 = j.e(3601, null, { tipo: 'objetivo', id: 'o1', cumpridos: 2 }); // conta 7: o meio e o Núcleo só têm 5
+    const p2 = m2.find((l) => l.tipo === 'marco');
+    const outra = j.e(3700, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'y' } }, 'p-b'); // a rota de cima ganha trabalho
+    const p3 = outra.find((l) => l.tipo === 'marco');
+    let ok = !m1.some((l) => l.tipo === 'marco') && m1.absorvido === M.MOTIVO_MARCO_SEM_TRABALHO
+      && p1 && p1.causa === 1 && p1.em === T0 + 10_000 && p1.primeira === true && JSON.stringify(p1.pedras) === '[1,2,3,4]' && onda.indexOf(p1) > onda.findIndex((l) => l.tipo === 'onda_sai')
+      && p2 && JSON.stringify(p2.torres) === '["eles-nucleo-b"]' && p3 && p3.causa === 3 && JSON.stringify(p3.torres) === '["eles-cima-1","eles-cima-2"]' && JSON.stringify(p3.pedras) === '[6,7]'
+      && j.p.pedraDevida === null;
+    // a ação com frente também é trabalho: com o minuto cheio, ela sai na hora, e a pedra que esperava logo depois dela
+    const k = jogo4({ projetos: ['p-a'], objetivo: { id: 'o1', marcos: 2 } });
+    k.e(1, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+    for (let i = 0; i < 6; i++) k.e(2 + i, 'h-x', { tipo: 'recado', natureza: 'status' });
+    k.e(8, 'h-x', { tipo: 'captura', fase: 'fila' }); // (a primeira captura sai sempre na hora; a seguinte é juntável)
+    const cap = k.e(20, 'h-x', { tipo: 'captura', fase: 'tira', frente: 'p-a' });
+    const cap2 = k.e(21, 'h-x', { tipo: 'captura', fase: 'tira', frente: 'p-a' }); // a segunda, sem pedra a fincar: espera o fim do minuto
+    const pk = cap.find((l) => l.tipo === 'marco');
+    ok = ok && acao1(cap) && pk && pk.causa === 1 && cap.indexOf(pk) > cap.indexOf(acao1(cap)) && pk.em === T0 + 20_000 && cap2.absorvido === M.MOTIVO_JUNTA;
+    // o marco que não fecha a parte de uma torre (30 marcos: o primeiro vale 11/30 de torre) diz isso, com rota com trabalho
+    const c = jogo4({ projetos: ['p-a'], objetivo: { id: 'o1', marcos: 30 } });
+    c.e(1, 'h-a', { tipo: 'commit', commit: { tipo: 'feat', tamanho: 'm', ref: 'z' } }, 'p-a');
+    const mc = c.e(5, null, { tipo: 'objetivo', id: 'o1', cumpridos: 1 });
+    return ok && !mc.length && mc.absorvido === M.MOTIVO_MARCO_CONTADO && c.p.pedraDevida === null;
+  });
+
+  caso('v4, as frases das juntas (conserto da rodada 8): a junta do envio diz quantos falharam e soma só os commits dos que deram certo; a da captura de fases diferentes diz quantas em cada fase; a frase diz o que aconteceu, e nunca o contrário', () => {
+    const j = jogo4({ projetos: ['p-a'] });
+    for (let i = 0; i < 6; i++) j.e(1 + i, `h-${i}`, { tipo: 'sessao_inicio' }, 'p-a');
+    // o júri da rodada 8: as capturas (fila, fila, tira, pronta) e os envios (um que deu certo, dois que falharam)
+    for (const [s, ev] of [[10, { fase: 'fila', fila: 3 }], [11, { fase: 'fila', fila: 2 }], [12, { fase: 'tira', segundos: 20 }], [13, { fase: 'pronta' }]]) j.e(s, null, { tipo: 'captura', ...ev });
+    for (const [s, ok, commits] of [[20, true, 1], [21, false, 2], [22, false, 0]]) j.e(s, null, { tipo: 'envio_git', remotos: 2, commits, ok });
+    // e, no minuto seguinte (cheio com seis entradas), envios misturados: um falha
+    for (let i = 6; i < 12; i++) j.e(55 + i, `h-${i}`, { tipo: 'sessao_inicio' }, 'p-a');
+    for (const [s, ok, commits] of [[80, true, 2], [81, false, 1], [82, true, 3]]) j.e(s, null, { tipo: 'envio_git', remotos: 2, commits, ok });
+    j.ate(200);
+    const juntas = j.todos.filter((l) => l.tipo === 'acao' && l.junto && l.n > 1);
+    const cap = juntas.find((l) => l.acao === 'captura'), env = juntas.filter((l) => l.acao === 'envio_git');
+    const falhos = env.find((l) => l.ok === false), mistos = env.find((l) => l.falharam);
+    const ok = cap && cap.n === 3 && JSON.stringify(cap.fases) === '{"fila":1,"tira":1,"pronta":1}' && T.frase(cap) === 'Captura: 1 espera a vez; o drone fotografa a tela 1 vez; 1 pronta'
+      && falhos && falhos.n === 2 && !('commits' in falhos) && T.frase(falhos) === 'A direção tenta enviar ao git 2 vezes: os envios falham' && !/grava e envia/.test(T.frase(falhos))
+      && mistos && mistos.n === 3 && mistos.falharam === 1 && mistos.commits === 5 && T.frase(mistos) === 'A direção tenta enviar ao git 3 vezes: 2 dão certo (5 commits), 1 falha';
+    if (!ok && !silencioso) console.log('    juntas:', JSON.stringify(juntas.map((l) => [l.acao, l.n, l.fases, l.ok, l.falharam, l.commits, T.frase(l)])));
+    return ok;
+  });
+
   // ---------------- a verdade: propriedade em milhares de sequências ----------------
   caso(`verdade (propriedade, ${nSeq} sequências): todo lance tem um evento de trabalho por trás e nenhum evento coberto some sem motivo escrito`, () => {
     const R = S.aleatorio(2026);
@@ -1399,7 +2712,8 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       // as nossas ações (rodada 6): um de cada tipo, às vezes com texto livre ou campo estranho (a porta recusa)
       ...M.TIPOS_ACAO, 'juri', 'juri', 'convocacao', 'equipe_volta'];
     const FECHA = new Set(['teste', 'commit', 'ci', 'tarefa_concluida', 'tarefa_destravada']);
-    const PRESENCA_V4 = (l) => l.tipo === 'heroi_descansa' || l.tipo === 'classe' || (l.tipo === 'heroi_trabalha' && l.modo !== 'guardiao') || (l.tipo === 'sequencia' && l.fase === 'fecha');
+    // (conserto da rodada 8: o trabalho de quem volta a agir, modo `acao`, não espera o fim do minuto nem é cortado: sai com a ação)
+    const PRESENCA_V4 = (l) => l.tipo === 'heroi_descansa' || l.tipo === 'classe' || (l.tipo === 'heroi_trabalha' && l.modo !== 'guardiao' && l.modo !== 'acao') || (l.tipo === 'sequencia' && l.fase === 'fecha');
     const MOTIVOS = ['envelope inválido', 'seq repetido ou fora de ordem', 'partida encerrada', 'ci pendente', 'ci verde sem tropas de CI', 'ci sem resultado', 'evento sem herói', 'tipo desconhecido',
       'sessao_fim de quem nunca entrou', 'gesto de quem não está na partida', 'nível não sobe', 'gesto desconhecido', 'já fora', 'herói já em campo', 'ocioso sem invocações', 'já na praça',
       'teste sem resultado', 'frequente: o herói já trabalha ali', 'push sem onda esperando', 'desfeito sem onda nesta partida', 'tarefa já contada', 'fim de outro objetivo', 'objetivo novo na fila',
@@ -1412,13 +2726,23 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       // rodada 5: na versão 4 a presença espera o fim do minuto (e sai só no espaço que sobra)
       'presença: sai no fim do minuto',
       // rodada 6: a porta das ações
-      ...Object.values(M.MOTIVOS_ACAO)];
+      ...Object.values(M.MOTIVOS_ACAO),
+      // rodada 7: na versão 4, o eco que espera a ação par e o marco contado que não finca pedra nova
+      M.MOTIVO_PAR, M.MOTIVO_MARCO_CONTADO,
+      // conserto da rodada 7: a ação que sai junta no fim do minuto, a pedra que espera trabalho, o roteiro da empresa, o push
+      // deduzido de quem não está na partida e o nível que fica por dentro na versão pública
+      M.MOTIVO_JUNTA, M.MOTIVO_MARCO_SEM_TRABALHO, M.MOTIVO_ROTEIRO_GUARDIAO, M.MOTIVO_ROTEIRO_TROPA, M.MOTIVO_PUSH_DEDUZIDO, M.MOTIVO_NIVEL_PUBLICO,
+      // conserto da rodada 8: a fila de objetivos com teto
+      M.MOTIVO_FILA_CHEIA];
     const PORTA_SEM_SEQ = [...Object.values(M.MOTIVOS_ACAO).filter((m) => m !== M.MOTIVOS_ACAO.portao), 'em inválido', 'em salta demais à frente do relógio', 'seq inválido', 'seq salta demais', 'quem inválido', 'projeto inválido'];
     let ok = true, nLances = 0, nAbs = 0;
     const erro = (m) => { if (ok && !silencioso) console.log('   ', m); ok = false; };
     for (let s = 0; s < nSeq && ok; s++) {
-      // um terço das sequências em cada versão: a 2 (as gravações antigas), a 3 (a padrão) e a 4 (o minuto do time)
-      const p = M.novaPartida({ inicioEm: T0, fuso: -180, objetivo: { id: 'o', marcos: R.entre(0, 5), tarefas: R.entre(0, 8) }, publica: R.chance(0.5), versao: R.um([2, 3, 4]) });
+      // um terço das sequências em cada versão: a 2 (as gravações antigas), a 3 (a padrão) e a 4 (o minuto do time); na 4,
+      // às vezes com o roteiro da empresa, a fonte que declara as ações e o dono na configuração (conserto da rodada 7)
+      const versao = R.um([2, 3, 4]);
+      const extra = versao === 4 ? { roteiro: R.chance(0.3), acoes: R.chance(0.5), ...(R.chance(0.3) ? { dono: ['h0'] } : {}) } : {};
+      const p = M.novaPartida({ inicioEm: T0, fuso: -180, objetivo: { id: 'o', marcos: R.entre(0, 5), tarefas: R.entre(0, 8) }, publica: R.chance(0.5), versao, ...extra });
       const vidaVista = {};
       const porSeq = new Map();
       const todosDaSeq = [];
@@ -1449,6 +2773,12 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
           if (tipo === 'portao') ev.estado = R.um(['fechado', 'aberto', 'interno']);
           if (R.chance(0.08)) ev[R.um(Object.keys(ACAO_VALIDA[tipo]))] = 'texto livre de alguém';
           if (R.chance(0.04)) ev.mensagem = 'x';
+          // rodada 7 (a versão 4): a reação que aprova um marco, o voto de cada juiz, o júri com id, a carta com id e fase, ids que se repetem
+          if (tipo === 'reacao' && R.chance(0.5)) Object.assign(ev, { veredito: R.um(['aprova', 'reprova']), marco: R.chance(0.6) });
+          if (tipo === 'juri' && R.chance(0.4)) Object.assign(ev, { fase: 'voto', juiz: R.entre(1, 4), nota: R.entre(85, 100) / 10, notas: undefined, resultado: undefined, mediana: undefined });
+          if (tipo === 'juri' && R.chance(0.2)) ev.id = `j${R.entre(0, 2)}`;
+          if (tipo === 'interacao_negocio' && R.chance(0.6)) Object.assign(ev, { id: `k${R.entre(0, 2)}`, fase: R.um(['chega', 'triada', 'na_equipe', 'resposta', 'com_dono', 'aprovada', 'enviada', 'arquivada']) });
+          if (R.chance(0.15) && ev.id == null) ev.id = `x${R.entre(0, 3)}`;
         }
         const env = { seq: R.chance(0.03) ? i - 1 : i, em: t, quem: R.chance(0.9) ? `h${R.entre(0, 3)}` : undefined, projeto: R.chance(0.8) ? `p${R.entre(0, 4)}` : undefined, ev };
         // aplauso e marca são de quem assiste: ficam fora da ordem dos fatos (não gastam seq nem mudam a partida)
@@ -1464,19 +2794,32 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
         if (ls.absorvido) nAbs++;
         for (const l of ls) {
           nLances++;
-          if (!M.LANCES.includes(l.tipo)) erro(`lance fora do vocabulário: ${l.tipo}`);
+          if (!(p.versao >= 4 ? M.lanceConhecido(l.tipo) : M.LANCES.includes(l.tipo))) erro(`lance fora do vocabulário: ${l.tipo}`);
           if (l.causa === 'relogio') { if (l.tipo !== 'dia' && l.tipo !== 'noite') erro(`só dia e noite nascem do relógio: ${l.tipo}`); continue; }
           const e = porSeq.get(l.causa);
           if (!e) { erro(`lance sem evento: ${JSON.stringify(l)}`); continue; }
-          if (l.tipo === 'adversarias_abatidas' && !FECHA.has(e.ev.tipo)) erro(`tropa abatida sem fechamento: ${e.ev.tipo}`);
-          if (l.tipo === 'adversarias_surgem' && !['teste', 'ci', 'tarefa_bloqueada'].includes(e.ev.tipo)) erro(`tropa adversária sem falha: ${e.ev.tipo}`);
-          // a ação: lance `acao` só de envelope de ação, com o mesmo tipo; nenhum texto com espaço; a torre só do júri aprovado
+          // versão 4 (1.18): a guarda nasce do júri que refaz e se desfaz com o júri que passa; nenhuma outra tropa nasce do júri
+          const guardaDoJuri = p.versao >= 4 && e.ev.tipo === 'juri' && l.guarda === true && ['adversarias_surgem', 'adversarias_abatidas'].includes(l.tipo);
+          if (l.tipo === 'adversarias_abatidas' && !FECHA.has(e.ev.tipo) && !guardaDoJuri) erro(`tropa abatida sem fechamento: ${e.ev.tipo}`);
+          if (l.tipo === 'adversarias_surgem' && !['teste', 'ci', 'tarefa_bloqueada'].includes(e.ev.tipo) && !guardaDoJuri) erro(`tropa adversária sem falha: ${e.ev.tipo}`);
+          if (guardaDoJuri && l.tipo === 'adversarias_surgem' && porSeq.get(l.causa) !== e) erro('guarda sem o júri que refez');
+          // versão 4, roteiro da empresa: nada do que a seção 2 do roteiro tira do palco; a tropa só da Volta à Forja
+          if (p.roteiro && (['guardiao_surge', 'guardiao_vencido', 'suprema', 'item', 'classe', 'reuniao', 'pressao'].includes(l.tipo) || (l.tipo === 'heroi_trabalha' && l.modo === 'guardiao')
+            || (['adversarias_surgem', 'adversarias_abatidas'].includes(l.tipo) && !guardaDoJuri))) erro(`roteiro da empresa: ${l.tipo} no palco`);
+          // a ação: lance `acao` só de envelope de ação, com o mesmo tipo; nenhum texto com espaço; a torre só da aprovação
+          // (o júri aprovado; na versão 4, também o Sol do dono sobre um marco); na versão 4, quem age entra em campo
           const deAcao = M.eAcao(e.ev.tipo, e.ev);
+          const aprova = l.tipo === 'torre_cai' && deAcao && (e.ev.tipo === 'juri' || (p.versao >= 4 && e.ev.tipo === 'reacao' && e.ev.veredito === 'aprova' && e.ev.marco === true));
+          const presencaDaAcao = p.versao >= 4 && ['heroi_entra', 'heroi_descansa', 'heroi_sai', 'heroi_trabalha'].includes(l.tipo);
           if (l.tipo === 'acao' && (!deAcao || l.acao !== e.ev.tipo || l.causa !== e.seq)) erro(`acao sem envelope de ação: ${JSON.stringify(l)}`);
+          // versão 4 (conserto): a ação que saiu junta no fim do minuto: cada causa é uma ação do mesmo tipo, e `n` conta todas
+          if (l.tipo === 'acao' && l.junto && l.n > 1 && (!Array.isArray(l.causas) || l.causas.length !== l.n || l.causas.some((c) => { const x = porSeq.get(c); return !x || !M.eAcao(x.ev.tipo, x.ev) || x.ev.tipo !== l.acao; }))) erro(`ações juntas sem as suas causas: ${JSON.stringify(l)}`);
           if (l.tipo === 'acao' && Object.values(l).some((v) => typeof v === 'string' && /\s/.test(v))) erro(`texto livre no lance: ${JSON.stringify(l)}`);
-          if (deAcao && l.tipo !== 'acao' && !(l.tipo === 'torre_cai' && e.ev.tipo === 'juri')) erro(`ação virou mecânica do jogo: ${l.tipo} de ${e.ev.tipo}`);
-          const doJuri = l.tipo === 'torre_cai' && deAcao && e.ev.tipo === 'juri';
-          if (doJuri && l.rota === 'nucleo') erro('o júri derrubou torre do Núcleo');
+          if (deAcao && l.tipo !== 'acao' && !aprova && !presencaDaAcao && !guardaDoJuri) erro(`ação virou mecânica do jogo: ${l.tipo} de ${e.ev.tipo}`);
+          // conserto da rodada 8: na versão pública, nenhum lance de herói leva a causa de uma ação (a ação não volta a ter dono)
+          if (p.publica && p.versao >= 4 && l.heroi != null && [l.causa, ...(l.causas || [])].some((c) => { const x = porSeq.get(c); return x && M.eAcao(x.ev.tipo, x.ev); })) erro(`versão 4, pública: lance de herói com a causa de uma ação: ${JSON.stringify(l)}`);
+          const doJuri = aprova;
+          if (doJuri && l.rota === 'nucleo') erro('a aprovação derrubou torre do Núcleo');
           if ((l.tipo === 'torre_cai' || l.tipo === 'torre_dano') && !doJuri && !['tarefa_concluida', 'objetivo'].includes(e.ev.tipo)) erro(`torre sem tarefa ou objetivo: ${e.ev.tipo}`);
           if (l.tipo === 'onda_sai' && e.ev.tipo !== 'commit') erro('onda sem commit');
           if (l.tipo === 'nucleo_cai' && (l.lado !== 'eles' || !['tarefa_concluida', 'objetivo'].includes(e.ev.tipo))) erro('Núcleo caiu sem objetivo cumprido');
@@ -1487,8 +2830,13 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
           if ((l.tipo === 'habilidade' || l.tipo === 'suprema') && e.ev.tipo !== 'pedido') erro('habilidade sem pedido');
           if (l.em < e.em) erro('lance antes do fato');
           if (p.publica && l.tipo === 'mana' && l.fracao !== undefined) erro('fração da mana na pública');
+          // versão 4: a torre cai só com aprovação ou com a vitória informada (o marco finca a pedra e não derruba)
+          if (p.versao >= 4) {
+            if (l.tipo === 'torre_cai' && !doJuri && !(e.ev.tipo === 'objetivo' && e.ev.fim === 'vitoria')) erro(`versão 4: torre caiu sem aprovação nem vitória: ${e.ev.tipo}`);
+            if (l.tipo === 'marco' && e.ev.tipo !== 'objetivo') erro('versão 4: pedra de marco sem objetivo');
+          }
           if (p.versao >= 3) {
-            if (l.tipo === 'torre_cai' && !doJuri && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco');
+            if (p.versao === 3 && l.tipo === 'torre_cai' && !doJuri && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco');
             if (l.tipo === 'torre_cai' && !doJuri && e.ev.tipo !== 'objetivo') erro('versão 3: torre caiu sem objetivo informado');
             if (l.tipo === 'nucleo_cai' && !(e.ev.tipo === 'objetivo' && e.ev.fim === 'vitoria')) erro('versão 3: Núcleo caiu sem objetivo { fim: vitoria }');
             if (l.tipo === 'torre_dano') { if (vidaVista[l.torre] === l.vida) erro('versão 3: torre_dano sem efeito'); vidaVista[l.torre] = l.vida; }
@@ -1499,8 +2847,15 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       }
       const tail = M.avancar(p, t + 30 * 3600_000);
       for (const l of tail) if (l.causa !== 'relogio' && !porSeq.get(l.causa)) erro(`lance de tempo sem evento: ${JSON.stringify(l)}`);
-      for (const l of tail) if (p.versao >= 3 && l.tipo === 'torre_cai' && porSeq.get(l.causa)?.ev.tipo !== 'juri' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco (tempo)');
-      for (const l of tail) if (l.tipo === 'torre_cai' && porSeq.get(l.causa)?.ev.tipo === 'juri' && l.rota === 'nucleo') erro('o júri derrubou torre do Núcleo (tempo)');
+      for (const l of tail) if (p.publica && p.versao >= 4 && l.heroi != null && [l.causa, ...(l.causas || [])].some((c) => { const x = porSeq.get(c); return x && M.eAcao(x.ev.tipo, x.ev); })) erro(`versão 4, pública: lance de herói com a causa de uma ação (tempo): ${JSON.stringify(l)}`);
+      for (const l of tail) if (p.versao === 3 && l.tipo === 'torre_cai' && porSeq.get(l.causa)?.ev.tipo !== 'juri' && l.rota !== 'nucleo' && !p.trabalhoRota[M.ROTAS.indexOf(l.rota)]) erro('versão 3: torre caiu em rota sem onda no cerco (tempo)');
+      for (const l of tail) if (l.tipo === 'torre_cai' && ['juri', 'reacao'].includes(porSeq.get(l.causa)?.ev.tipo) && l.rota === 'nucleo') erro('a aprovação derrubou torre do Núcleo (tempo)');
+      for (const l of tail) { const ev = porSeq.get(l.causa)?.ev; if (p.versao >= 4 && l.tipo === 'torre_cai' && !(ev && (['juri', 'reacao'].includes(ev.tipo) || (ev.tipo === 'objetivo' && ev.fim === 'vitoria')))) erro('versão 4: torre caiu sem aprovação nem vitória (tempo)'); }
+      // versão 4 (conserto da rodada 7): nenhum lance sai atrás de um mais novo (o efeito de quem assiste fica fora da ordem dos fatos)
+      if (p.versao === 4) {
+        let ult = -Infinity;
+        for (const l of [...todosDaSeq, ...tail]) { if (l.tipo === 'aplauso' || l.tipo === 'marca') continue; if (l.em < ult) { erro(`versão 4: lance atrás de um mais novo: ${JSON.stringify(l)}`); break; } ult = l.em; }
+      }
       // versão 4: nenhum minuto passa de 6 lances quando os lances de jogo cabem (a presença só entra no espaço que sobra)
       if (p.versao === 4) {
         const tot = {}, jogo = {};
@@ -1510,6 +2865,8 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
       const r = M.retrato(p);
       if (r.nucleos.nos.caido || r.torres.some((x) => x.lado !== 'eles')) erro('o nosso lado caiu');
       if (r.fim && !['vitoria', 'tregua'].includes(r.fim)) erro('resultado inválido');
+      // versão 4: toda torre caída tinha a pedra de um marco
+      if (p.versao >= 4 && r.torres.some((x) => x.caida && !x.pedra)) erro('versão 4: torre caída sem pedra');
     }
     if (!silencioso) console.log(`    (${nLances} lances conferidos, ${nAbs} eventos absorvidos com motivo escrito)`);
     return ok;
@@ -1519,7 +2876,7 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
   caso('tabela pública: docs/arena/PARTIDA.md começa exatamente pelo que REGRAS gera, e toda regra tem teste com nome', () => {
     const doc = fs.readFileSync(path.join(RAIZ, 'docs/arena/PARTIDA.md'), 'utf8');
     const gerado = M.documento();
-    const semTeste = [...M.REGRAS, ...M.VERSAO3, ...M.ACOES_REGRAS].filter((r) => !nomes.some((n) => n.startsWith(r.teste)));
+    const semTeste = [...M.REGRAS, ...M.VERSAO3, ...M.VERSAO4, ...M.ACOES_REGRAS].filter((r) => !nomes.some((n) => n.startsWith(r.teste)));
     if (semTeste.length && !silencioso) console.log('    regras sem teste:', semTeste.map((r) => r.id).join(', '));
     const linhas = new Set(M.REGRAS.filter((r) => r.linha).map((r) => r.linha));
     // cabe numa linha: nenhuma regra traz fórmula (ela fica no exemplo), e as duas da linha 8 são curtas
@@ -1535,7 +2892,7 @@ async function bateria({ M, S, G, T, A }, { silencioso = false, nSeq = 10_000, s
 
 // ---------------------------------------------------------------------------------------------------------------
 const real = await carregar(RAIZ);
-const { falhas } = await bateria(real, { nSeq: RAPIDO ? 2000 : 10_000 });
+const { falhas } = await bateria(real, { nSeq: RAPIDO ? 2000 : 10_000, so: SO.length ? SO : null });
 
 // os testes antigos do RPG continuam passando (o nível de carreira vem dali)
 const rpg = spawnSync(process.execPath, [path.join(RAIZ, 'scripts/test-rpg.mjs')], { encoding: 'utf8' });
@@ -1544,12 +2901,12 @@ console.log(`${rpgOk ? 'OK  ' : 'FALHOU'} nível de carreira: scripts/test-rpg.m
 
 // ---------------- defeitos plantados: a bateria tem que pegar cada um ----------------
 let mutFalhas = 0;
-if (!RAPIDO) {
+if (!RAPIDO || SO_MUT.length) {
   const MUTANTES = [
     ['push ignorado: a onda cruza o rio sem push', 'if (!o.cruzou) return P.ESPERA_RIO;', 'if (false) return P.ESPERA_RIO;'],
     ['torre de dentro antes da de fora', 'const tier = Math.min(...de.map((t) => t.tier));', 'const tier = Math.max(...de.map((t) => t.tier));'],
     ['teste que passa abate a falha de outro herói', "f.rota === r && f.motivo === 'teste' && f.heroi === h.id, 'heroi', h, seq, em, out)) return null;", "f.rota === r && f.motivo === 'teste', 'heroi', h, seq, em, out)) return null;"],
-    ['pedido épico vira habilidade comum', "escala === 'epica' ? 'suprema'", "escala === 'epiquissima' ? 'suprema'"],
+    ['pedido épico vira habilidade comum', "escala === 'epica' && !p.roteiro ? 'suprema'", "escala === 'epiquissima' && !p.roteiro ? 'suprema'"],
     ['descanso com o dobro do tempo do contrato', "else if (h.estado !== 'descansa' && t > h.ultimo + P.OCIO) {", "else if (h.estado !== 'descansa' && t > h.ultimo + 2 * P.OCIO) {"],
     ['envelope repetido aceito', '(p.ultimoSeq != null && seq <= p.ultimoSeq)', '(p.ultimoSeq != null && seq < p.ultimoSeq)'],
     ['lance de enfeite: descansar abate tropas', "out.push({ tipo: 'heroi_descansa', em: t, causa: h.causaUltimo, heroi: h.id, rota: ROTAS[h.rota], onde });", "out.push({ tipo: 'heroi_descansa', em: t, causa: h.causaUltimo, heroi: h.id, rota: ROTAS[h.rota], onde }); out.push({ tipo: 'adversarias_abatidas', em: t, causa: h.causaUltimo, rota: 'meio', por: 'torre', n: 1 });"],
@@ -1597,7 +2954,7 @@ if (!RAPIDO) {
     ['git: os e-mails da mesma pessoa não se juntam', '  const commits = commits0.map((c) => (Object.prototype.hasOwnProperty.call(dono, c.quem) ? { ...c, quem: dono[c.quem] } : c));', '  const commits = commits0;', 'git.js'],
     ['texto: o nome volta a vir com a classe, "Nome (Classe)"', '  return nome || titulo || String(id);', '  return nome ? (titulo ? `${nome} (${titulo})` : nome) : titulo || String(id);', 'texto.js'],
     ['elenco: o retrato não leva o nome', '        ...(h.nome ? { nome: h.nome } : {}), ', '        '],
-    ['v4: quem foi à cova volta a "trabalhar na rota" no mesmo minuto', "    else if (l.tipo === 'heroi_trabalha' && M.cova && M.cova.includes(l.heroi)) continue;\n", ''],
+    ['v4: quem foi à cova volta a "trabalhar na rota" no mesmo minuto', "    else if (l.tipo === 'heroi_trabalha' && l.modo !== 'acao' && M.cova && M.cova.includes(l.heroi)) continue;\n", ''],
     // rodada 6: as nossas ações (direção de 01/12/2026, 21h20), cada defesa com o seu defeito
     ['ações: código aceita texto livre', "if (typeof v !== 'string' || !CODIGO_ACAO.test(v) || NOME_INTERNO(v)) return undefined;", "if (typeof v !== 'string') return undefined;", 'acoes.js'],
     ['ações: campo que o tipo não tem é aceito', "if (!Object.prototype.hasOwnProperty.call(specs, k)) return { ok: false, motivo: MOTIVOS_ACAO.campo", "if (false) return { ok: false, motivo: MOTIVOS_ACAO.campo", 'acoes.js'],
@@ -1619,12 +2976,152 @@ if (!RAPIDO) {
     ['ações: a frase põe o código no lugar do nome', "const Q = nome || QUEM_PADRAO[l.acao] || 'A direção';", "const Q = nome || l.quem || QUEM_PADRAO[l.acao] || 'A direção';", 'texto.js'],
     ['ações: a frente da ação toma a rota de um projeto', "if (Object.prototype.hasOwnProperty.call(p.rotaDe, k)) return p.rotaDe[k];", "return rotaDoProjeto(p, k);"],
     ['ações: o retrato ganha acoes sem ação', "...(p.acoes ? { acoes: retratoDasAcoes(p) } : {}),", "acoes: p.acoes ? retratoDasAcoes(p) : null,"],
+    // rodada 7: os treze defeitos que escaparam do júri da rodada 6, cada um agora com o teste que o pega
+    ['júri 6: a volta sem frente não tira a equipe', '(frente == null || x.frente === frente)', '(x.frente === frente)'],
+    ['júri 6: o passo do plano pula dois', 'aceso: c.passo ?? ((A.plano && A.plano.aceso) || 0) + 1', 'aceso: c.passo ?? ((A.plano && A.plano.aceso) || 0) + 2'],
+    ['júri 6: a ação ignora o projeto do envelope para a rota', "env.projeto != null && env.projeto !== '' ? curto(env.projeto) : null", 'null'],
+    ['júri 6: o júri derruba durante a contagem da vitória', 'if (p.vitoriaPendente || !torreDoJuri(p, rota))', 'if (!torreDoJuri(p, rota))'],
+    ['júri 6: a lista de notas não é aparada', 'out.push(r4(Math.max(spec.min, Math.min(spec.maxv, x))));', 'out.push(r4(x));', 'acoes.js'],
+    ['júri 6: reprova diz que aprova', "reprova: 'reprova a entrega: a obra volta para a forja'", "reprova: 'aprova a entrega'", 'texto.js'],
+    ['júri 6: a quarta frente vai sempre para o meio', 'const rota = R.n < 3 ? ORDEM_EMPATE[R.n] : ORDEM_EMPATE.reduce((m, r) => (R.porRota[r] < R.porRota[m] ? r : m), ORDEM_EMPATE[0]);', 'const rota = R.n < 3 ? ORDEM_EMPATE[R.n] : ORDEM_EMPATE[0];'],
+    ['júri 6: Math.random escondido em acoes.js (o teste de relógio escondido lê o arquivo)', 'export const NOTA_MINIMA = 9.5, VOTO_MINIMO = 9;', 'export const NOTA_MINIMA = 9.5 + (Math.random() < 0 ? 1 : 0), VOTO_MINIMO = 9;', 'acoes.js'],
+    ['júri 6: relógio escondido em texto.js (o teste de relógio escondido lê as frases)', "const TAM = { p: 'pequena', m: 'média', g: 'grande' };", "const TAM = { p: 'pequena', m: 'média', g: 'grande', z: Date.now() < 0 ? 'nunca' : 'grande' };", 'texto.js'],
+    ['júri 6: Math.random escondido em git.js (o teste de relógio escondido lê a importação)', 'const LEVA = 2 * 3600_000;', 'const LEVA = 2 * 3600_000 + (Math.random() < 0 ? 1 : 0);', 'git.js'],
+    ['júri 6: texto: o júri que refaz diz aprovado', ": 'a equipe refaz';", ": 'aprovado';", 'texto.js'],
+    ['júri 6: texto: a ordem por voz diz por texto', "l.canal === 'voz' ? ' por voz'", "l.canal === 'voz' ? ' por texto'", 'texto.js'],
+    ['júri 6: texto: a equipe que caiu diz que entregou', "caiu: ': caiu'", "caiu: ': entregou'", 'texto.js'],
+    ['júri 6: o plano que fecha não some do retrato', 'else A.plano = null;', 'else A.plano = A.plano;'],
+    ['júri 6: a ação depois do fim da partida vira lance', "if (p.fim) { saida.absorvido = 'partida encerrada'; return saida; }\n    const P = VERSOES[p.versao];\n    if (acao)", "const P = VERSOES[p.versao];\n    if (p.fim && !acao) { saida.absorvido = 'partida encerrada'; return saida; }\n    if (acao)"],
+    // rodada 7: a versão 4, cada defesa com o seu defeito
+    ['v4: a ação repetida entra de novo', "if (P.ACAO_UMA_VEZ && c.id != null && tipo !== 'interacao_negocio' && A && (A.ids || []).includes(chaveDaAcao(A, tipo, c))) return r(MOTIVOS_ACAO.repetida);", ''],
+    ['v4: a chave do id ignora a fase', 'return `${tipo}|${fase}|${c.id}`;', 'return `${tipo}||${c.id}`;'],
+    ['v4: o fecho do júri aceita notas que os votos desmentem', "if (proprias && votos.length && !mesmasNotas(proprias, votos)) return { motivo: MOTIVOS_ACAO.juri, campo: 'notas' };", ''],
+    ['v4: o júri aprova com menos de 3 juízes', "if (notas.length < P.JURI_MINIMO && c.resultado === 'aprovado') return { motivo: MOTIVOS_ACAO.juriMinimo };", ''],
+    ['v4: o juiz vota duas vezes', "return j && tem(j.votos, String(c.juiz)) ? { motivo: MOTIVOS_ACAO.juiz, campo: 'juiz' } : null;", 'return null;'],
+    ['conserto 7: o júri sem id fecha de novo (a exceção da sessão volta)', '  if (j && j.fechado) return { motivo: MOTIVOS_ACAO.juriFechado };', '  if (j && j.fechado && c.id != null) return { motivo: MOTIVOS_ACAO.juriFechado };'],
+    ['v4: o fecho aceita a mediana que as notas desmentem', "if (c.mediana != null && Math.abs(c.mediana - mediana(notas)) > 1e-9) return { motivo: MOTIVOS_ACAO.juri, campo: 'mediana' };", ''],
+    ['v4: o marco derruba a torre em vez de fincar a pedra', 'else fincar(p, seq, em, out, torresQueCaem(p)); }', 'else derrubar(p, seq, em, out, h); }'],
+    ['v4: a aprovação derruba torre sem pedra', 'const de = p.torres.filter((t) => t.pedra && !t.caida && t.rota >= 0 && !naFila.includes(t.id));', 'const de = p.torres.filter((t) => !t.caida && t.rota >= 0 && !naFila.includes(t.id));'],
+    ['v4: a pedra vai à rota vazia (conserto 7: à que só tem projeto declarado)', 'return new Set([0, 1, 2].filter((r) => p.comTrabalho[r]));', 'return new Set([0, 1, 2]);'],
+    ['v4: a vitória derruba as torres sem intervalo', '  INTERVALO_QUEDA: 20 * SEG,', '  INTERVALO_QUEDA: 0,', 'regras.js'],
+    ['v4: o Sol do dono sem marco derruba', "if (P.MARCO_FINCA && c.veredito === 'aprova' && c.marco === true) aprovar(", "if (P.MARCO_FINCA && c.veredito === 'aprova') aprovar("],
+    ['v4: o marco contado diz "sem mudança"', 'if (P.MARCO_FINCA && mudou) return P.PEDRA_SO_COM_TRABALHO && p.pedraDevida ? MOTIVO_MARCO_SEM_TRABALHO : MOTIVO_MARCO_CONTADO;', ''],
+    ['v4: a porta geral aceita quem fora da forma', "if (VERSOES[p.versao].PORTA_CODIGO && quem && !codigoDeAcao(quem)) { saida.absorvido = 'quem inválido'; return saida; }", ''],
+    ['v4: a porta geral aceita projeto fora da forma', "if (VERSOES[p.versao].PORTA_CODIGO && projeto && !codigoDeAcao(projeto)) { saida.absorvido = 'projeto inválido'; return saida; }", ''],
+    ['v4: a recusa da porta mexe na mesa do minuto', '  if (info.seq == null) return saida;\n', ''],
+    ['v4: a pública leva o código livre no lance', 'if (p.publica && P.PUBLICA_SEM_CODIGO) for (const k of CODIGO_LIVRE) delete l[k];', ''],
+    ['v4: o retrato público das ações leva as frentes', 'if (p.publica && VERSOES[p.versao].PUBLICA_SEM_CODIGO) {', 'if (false) {'],
+    ['v4: a ação não põe o herói em campo', 'if (P.PRESENCA_POR_ACAO && env.quem && p.herois[env.quem] && !semPessoa(p)) presencaPorAcao(p, p.herois[env.quem], seq, em, out);', ''],
+    ['v4: o par aceita outro quem', 'if (a.quem === quem && a.tipo === par && em - a.em <= P.PAR_JANELA) i = k;', 'if (a.tipo === par && em - a.em <= P.PAR_JANELA) i = k;'],
+    ['v4: o eco do mesmo fato sai na frente', 'soltar(p, R, x, out, em, true);', 'soltar(p, R, x, out, em, false);'],
+    ['v4: a frente não fixa a rota do projeto', 'if (VERSOES[p.versao].FRENTE_FIXA) return', 'if (false) return'],
+    ['v4: o passo do plano sem plano aberto entra', 'if (!pl && (!planoVistoDoMeio(c) || (A && A.planoVisto))) return r(MOTIVOS_ACAO.ordem);', ''],
+    ['v4: o plano visto do meio não abre (a gravação que começa no meio do plano perde os passos)', "const planoVistoDoMeio = (c) => c.fase === 'passo'", "const planoVistoDoMeio = (c) => false && c.fase === 'passo'"],
+    ['v4: o plano visto do meio aceita o passo acima do total', ' && c.passo >= 1 && c.passo <= c.passos;', ' && c.passo >= 1;'],
+    ['v4: o plano visto do meio não guarda o total', "passos: P.ACAO_EM_ORDEM ? c.passos ?? null : null, desde: em }", 'passos: null, desde: em }'],
+    ['v4: a carta enviada sem aprovação entra', "resposta: ['com_dono', 'superado'],", "resposta: ['com_dono', 'superado', 'enviada'],", 'acoes.js'],
+    ['v4: a carta pula fase', 'if (antes == null ? FASES_DEPOIS_DO_DONO.includes(c.fase) : !ORDEM_CARTA[antes].includes(c.fase))', 'if (antes == null ? FASES_DEPOIS_DO_DONO.includes(c.fase) : false)'],
+    ['v4: qualquer um faz a ação do dono', "if (P.ACAO_EM_ORDEM && p.dono && eDoDono(tipo, c) && !p.dono.includes(quem)) return r(MOTIVOS_ACAO.dono);", ''],
+    ['v4: o código desconhecido vira o dono na frase', 'const Quem = v4 ? nome ||', 'const Quem = v4 ? nome || Q ||', 'texto.js'],
+    ['v4: a convocação volta a ser da convocadora', "convocacao: 'direcao',", "convocacao: 'convocadora',", 'acoes.js'],
+    ['v4: o sino da convocadora some do chamado', "${v4 ? '; a convocadora toca o sino' : ''}", '', 'texto.js'],
+    // rodada 7: a carta do repasse, a carta pública e a saída depois da ação
+    ['v4: a carta pública mostra a fase de dentro', "return FASES_PUBLICAS_CARTA.includes(c.fase) ? null : r(MOTIVOS_ACAO.publica, 'fase');", 'return null;'],
+    ['v4: a carta pública leva os campos de dentro', 'for (const k of Object.keys(c)) if (!CARTA_PUBLICA.includes(k)) delete l[k];', ''],
+    ['v4: o órgão público aparece na versão pública', "if (l.lado === 'orgao') l.lado = 'outro';", ''],
+    ['v4: a primeira fase vista pode ser do dono', 'if (antes == null ? FASES_DEPOIS_DO_DONO.includes(c.fase) :', 'if (antes == null ? false :'],
+    ['v4: o envio que o repasse viu vira decisão do dono', "export const FASES_DO_DONO = Object.freeze(['aprovada', 'recusada']);", "export const FASES_DO_DONO = Object.freeze(['aprovada', 'recusada', 'enviada']);", 'acoes.js'],
+    ['v4: uma marca da carta some da lista', 'marcas: lo(64, MARCAS_CARTA)', 'marcas: lo(64, MARCAS_CARTA.slice(1))', 'acoes.js'],
+    ['v4: a marca repetida é recusada (o repasse a deixa passar)', '      return { v: [...v] };', "      return new Set(v).size === v.length ? { v: [...v] } : { erro: 'valor' };", 'acoes.js'],
+    ['v4: a ordem da carta perde um caminho do repasse', "  recusada: ['na_equipe', 'com_dono', 'arquivada'],", "  recusada: ['na_equipe', 'arquivada'],", 'acoes.js'],
+    ['v4: o envio repetido diz "sem aprovação"', "!['aprovada', 'envio_incerto', 'enviada', 'divergente', 'arquivada'].includes(antes)", "!['aprovada', 'envio_incerto'].includes(antes)"],
+    ['v4: a saída depois da ação leva a causa da ação para a mecânica', 'sair(p, h, h.causaUltimo, t, out, h.porAcao ? h.causaJogo : h.causaUltimo);', 'sair(p, h, h.causaUltimo, t, out);'],
+    ['v4, fonte: a carta sai antes da aprovação do dono', "['aprovada', dono, 14 * H], ['enviada', dono, 14 * H + 2 * MIN]", "['aprovada', dono, 14 * H + 3 * MIN], ['enviada', dono, 14 * H + 2 * MIN]", 'fonte-simulada.js'],
+    ['v4, fonte: a ordem sai longe do pedido', "add(em + 2 * SEG, quem, { tipo: 'ordem'", "add(em + 20 * SEG, quem, { tipo: 'ordem'", 'fonte-simulada.js'],
+    ['v4, fonte: as ações tiram um evento do trabalho', '  const saida = [...brutos];', '  const saida = brutos.slice(1);', 'fonte-simulada.js'],
+    ['v4, fonte: a carta da demonstração pula a resposta', "['resposta', null, 230, { equipe: EQUIPE_DO_LADO.cliente }],", '', 'fonte-simulada.js'],
+    ['v4: o trabalho depois da ação não volta a ser a causa', '  if (h.porAcao) { delete h.porAcao; delete h.causaJogo; }', '  if (false) { delete h.porAcao; delete h.causaJogo; }'],
+    ['v4: o Guardião volta a dizer "sem herói na arena"', 'if (!l.herois && l.naArena) return', 'if (false) return', 'texto.js'],
+    ['v4, git: o push volta a sair no fim da leva', 'brutos.push([v4 ? fimDoBloco(u.em) : u.em + 1000,', 'brutos.push([u.em + 1000,', 'git.js'],
+    ['v4, git: o projeto não vira código', 'const naForma = (k) => (v4 ?', 'const naForma = (k) => (false ?', 'git.js'],
+    // conserto da rodada 7 (o voto do júri da rodada 7): cada correção com o seu defeito
+    ['conserto 7: o júri que refaz não põe a guarda (a outra metade do 1.18 some)', "  if (l.resultado === 'refaz') { if (P.GUARDA && !l.abaixoDoMinimo) guardar(p, P, seq, em, out, l, rota); return; }", "  if (l.resultado === 'refaz') return;"],
+    ['conserto 7: a guarda não segura a onda (o trabalho cruza o rio com a reprovação aberta)', 'const limG = guarda ? limiteDaGuarda(p, o) : Infinity;', 'const limG = Infinity;'],
+    ['conserto 7: a força da guarda não sai da distância até 9,5', 'const forca = med == null ? P.FORCA_GUARDA : limita(Math.ceil((NOTA_MINIMA - med) * 2 - 1e-9), 1, P.FORCA_MAX);', 'const forca = P.FORCA_GUARDA;'],
+    ['conserto 7: refazer com a guarda de pé põe outra guarda (não é registro)', '  if (G.some((g) => g.rota === rota)) { l.registro = true; return; }\n', ''],
+    ['conserto 7: o júri que passa não desfaz a guarda', '  if (P.GUARDA) abrirTravessia(p, seq, em, out, l, rota);\n', ''],
+    ['conserto 7: o Sol do dono abre a travessia (só o júri abre)', "if (P.MARCO_FINCA && c.veredito === 'aprova' && c.marco === true) aprovar(p, seq, em, out, l, rota);", "if (P.MARCO_FINCA && c.veredito === 'aprova' && c.marco === true) { abrirTravessia(p, seq, em, out, l, rota); aprovar(p, seq, em, out, l, rota); }"],
+    ['conserto 7: a aprovação não pede a volta da equipe julgada', '  if (!voltou) { l.semVolta = true; return; }\n', ''],
+    ['conserto 7: a volta da equipe não é consumida pelo fecho', 'if (i >= 0) { A.voltas.splice(i, 1); voltou = true; }', 'if (i >= 0) { voltou = true; }'],
+    ['conserto 7: a equipe que caiu conta como volta', "if (P.VOLTA_DO_JURI && c.resultado !== 'caiu') {", 'if (P.VOLTA_DO_JURI) {'],
+    ['conserto 7, roteiro: o Guardião volta ao palco', 'return p.roteiro ? MOTIVO_ROTEIRO_GUARDIAO : guardiao(p, tipo, ev, seq, em, out);', 'return guardiao(p, tipo, ev, seq, em, out);'],
+    ['conserto 7, roteiro: a suprema volta ao palco', "escala === 'epica' && !p.roteiro ? 'suprema'", "escala === 'epica' ? 'suprema'"],
+    ['conserto 7, roteiro: o item volta ao palco', '  if (p.roteiro) return; // versão 4, roteiro da empresa: o item por rotina fica fora do palco\n', ''],
+    ['conserto 7, roteiro: a tarefa travada volta a dar tropa', "      if (p.roteiro) return trabalhar(p, h, 'tarefa', r, seq, em, out, true);\n", ''],
+    ['conserto 7, roteiro: o teste que falha volta a dar tropa', "      if (ev.ok === false && p.roteiro) return trabalhar(p, h, 'teste', r, seq, em, out, true);\n", ''],
+    ['conserto 7, roteiro: o CI vermelho volta a dar tropa', '    if (ev.ok === false && p.roteiro) return MOTIVO_ROTEIRO_TROPA;\n', ''],
+    ['conserto 7, roteiro: a troca de classe volta ao palco', "if (!p.roteiro) out.push({ tipo: 'classe'", "if (true) out.push({ tipo: 'classe'"],
+    ['conserto 7, roteiro: a reunião volta à praça', "      if (p.roteiro) return trabalhar(p, h, 'reuniao', r, seq, em, out);\n", ''],
+    ['conserto 7, roteiro: a opção vale também na versão 3', 'if (V.ROTEIRO && config.roteiro === true) p.roteiro = true;', 'if (config.roteiro === true) p.roteiro = true;'],
+    ['conserto 7: a ação passa do espaço do minuto (nada se junta)', "if (P.ACAO_JUNTA && l.tipo === 'acao' && !l.primeira && !comLance && ACOES_JUNTAVEIS.includes(l.acao) && M.n >= P.MINUTO_DO_TIME) { M.acoes.push(l); continue; }", 'if (false) { M.acoes.push(l); continue; }'],
+    ['conserto 7: o fim da partida corta as ações que esperavam o fim do minuto', "    if (M.acoes && M.acoes.length && (l.tipo === 'nucleo_cai' || l.tipo === 'partida_fim')) { for (const a of juntarAcoes(M.acoes, l.em)) { out.push(a); M.n++; } M.acoes = []; }\n", ''],
+    ['conserto 7: o júri entra nas ações que se juntam (a decisão sai atrasada)', "export const ACOES_JUNTAVEIS = Object.freeze(['captura',", "export const ACOES_JUNTAVEIS = Object.freeze(['juri', 'ordem', 'captura',"],
+    ['conserto 7: a volta da equipe que esperava sai depois do júri que a julga', "    if (M.acoes && M.acoes.length && l.tipo === 'acao' && l.acao === 'juri' && l.fase === 'fecha' && M.acoes.some((a) => a.acao === 'equipe_volta')) {", "    if (false) {"],
+    ['conserto 7: a ação junta perde a contagem', 'acao: tipo, ...iguais, n: g.length, causas: g.map((x) => x.causa), junto: true };', 'acao: tipo, ...iguais, n: 1, causas: g.map((x) => x.causa), junto: true };'],
+    ['conserto 7: o que esperou a ação sai com a hora velha', "const agora = VERSOES[p.versao].SEM_ATRASO;\n  for (const e of R.ecos)", "const agora = false;\n  for (const e of R.ecos)"],
+    ['conserto 7: lance atrás de um mais novo (sem o conserto da hora)', '  SEM_ATRASO: true,', '  SEM_ATRASO: false,', 'regras.js'],
+    ['conserto 7: o evento que sai da fila do par deixa os lances presos', 'if (R.pendentes.length > PENDENTES_MAX) soltar(p, R, R.pendentes.shift(), out, em, false);', 'if (R.pendentes.length > PENDENTES_MAX) R.pendentes.shift();'],
+    ['conserto 7: a fonte sem ações segura o lance do jogo', 'const fonteDeclara = (p) => !VERSOES[p.versao].PAR_SO_DECLARADO || !!(p.fonteComAcoes || p.acoes);', 'const fonteDeclara = (p) => true;'],
+    ['conserto 7: a ação casa com todos os eventos da janela', 'for (const x of umPraUm ? casam.slice(-1) : casam) {', 'for (const x of casam) {'],
+    ['conserto 7: a ação serve a mais de um evento', 'if (i >= 0) { info.parDe = R.acoes[i].seq; if (umPraUm) R.acoes.splice(i, 1); marcarFundo(R, seq); }', 'if (i >= 0) { info.parDe = R.acoes[i].seq; marcarFundo(R, seq); }'],
+    ['conserto 7: o fim da partida não solta o que esperava a ação', '  if (p.fim) todos(p.agora);\n', ''],
+    ['júri 7: a espera vencida solta no limite dos 10 s', 'while (R.pendentes.length && R.pendentes[0].ate < t)', 'while (R.pendentes.length && R.pendentes[0].ate <= t)'],
+    ['júri 7: a ação a 10 s exatos não casa', "const casam = R.pendentes.filter((y) => y.quem === quem && y.par === info.tipo && em - y.em <= P.PAR_JANELA);", "const casam = R.pendentes.filter((y) => y.quem === quem && y.par === info.tipo && em - y.em < P.PAR_JANELA);"],
+    ['júri 7: o item deixa de ser eco', "const ECO = ['habilidade', 'suprema', 'invocacao', 'onda_cruza', 'item', 'adversarias_surgem', 'adversarias_abatidas', 'pressao'];", "const ECO = ['habilidade', 'suprema', 'invocacao', 'onda_cruza', 'adversarias_surgem', 'adversarias_abatidas', 'pressao'];"],
+    ['conserto 7: o push deduzido volta a pôr o herói em campo', "  if (tipo === 'push' && ev.deduzido && P.PUSH_SEM_PRESENCA) {", '  if (false) {'],
+    ['conserto 7: o push deduzido acorda quem descansa', '  if (!semPresenca) volta(h); // versão 4: o push deduzido não põe ninguém de pé', '  volta(h);'],
+    ['conserto 7: a ação com frente não conta como trabalho na rota', '  if (rota != null) comTrabalhoNa(p, rota, em, out);\n', ''],
+    ['conserto 7: sem rota com trabalho, o marco finca no Núcleo', "  if (rs.size || comNucleo) ordem.push('eles-nucleo-a', 'eles-nucleo-b');", "  ordem.push('eles-nucleo-a', 'eles-nucleo-b');"],
+    ['conserto 7: o passo atrasado reabre o plano fechado', 'if (!pl && (!planoVistoDoMeio(c) || (A && A.planoVisto))) return r(MOTIVOS_ACAO.ordem);', 'if (!pl && !planoVistoDoMeio(c)) return r(MOTIVOS_ACAO.ordem);'],
+    ['conserto 7: a torre por um fio volta a dizer que o marco a derruba', "${l.queda === 'aprovacao' ? 'só a aprovação a derruba' : 'só o marco a derruba'}", "${false ? 'só a aprovação a derruba' : 'só o marco a derruba'}", 'texto.js'],
+    ['conserto 7: o dano por um fio não diz quem derruba', "...(P.MARCO_FINCA && t.vida <= P.VIDA_MIN + 1e-9 ? { queda: 'aprovacao' } : {})", '...({})'],
+    ['conserto 7: o marco da vitória diz que as torres esperam a aprovação', '  if (l.vitoria) return', '  if (false) return', 'texto.js'],
+    ['júri 7: a frase do marco diz que as torres caem', ": `${f}; ${um ? 'a torre espera' : 'as torres esperam'} a aprovação`;", ": `${f}; ${um ? 'a torre cai' : 'as torres caem'}`;", 'texto.js'],
+    ['conserto 7: o lance de ação público leva quem', '  if (semPessoa(p)) delete l.quem;\n', ''],
+    ['conserto 7: o retrato público leva o nível de cada herói', '      if (semPessoa(p)) delete x.nivel;\n', ''],
+    ['conserto 7: o lance nivel sai na versão pública', '    if (semPessoa(p)) return MOTIVO_NIVEL_PUBLICO;\n', ''],
+    ['conserto 7: as chaves do estado nascem quando usadas (a ordem muda com a cadência)', 'Object.assign(p, { teto: null, minuto: null, acoes: null, par: null, travessias: null, pausaCausa: null, guardas: [], ultimoEm: null });', 'Object.assign(p, { guardas: [], ultimoEm: null });'],
+    ['conserto 7: quem volta a agir volta calado', "  else if (h.estado !== 'trabalha' && VERSOES[p.versao].VOLTA_COM_LANCE) trabalhar(p, h, 'acao', h.rota, seq, em, out, true);\n", ''],
+    ['júri 7: o projeto do git guarda o ponto (minha.app perde commit e push)', "String(k).replace(/[^A-Za-z0-9_-]+/g, '-')", "String(k).replace(/[^A-Za-z0-9_.-]+/g, '-')", 'git.js'],
+    ['júri 7: só três projetos têm rota pela frente', '|| p.ordemProjetos < 64 ? rotaDoProjeto(p, k) : null;', '|| p.ordemProjetos < 3 ? rotaDoProjeto(p, k) : null;'],
+    ['conserto 7, fonte: a equipe da obra não volta antes do júri (a aprovação simulada não muda o mapa)', '        volta(t);\n', '', 'fonte-simulada.js'],
+    // conserto da rodada 8 (o voto do júri da rodada 8): cada defeito reproduzido com o seu defeito plantado
+    ['conserto 8 (D1): o fim do minuto guarda vaga para o eco que espera (os lances mudam com a cadência)', '  let vaga = Math.max(0, P.MINUTO_DO_TIME - M.n);\n', '  let vaga = Math.max(0, P.MINUTO_DO_TIME - M.n);\n  if (p.par && p.par.ecos.length) vaga = Math.max(0, vaga - p.par.ecos.filter((e) => Math.floor(e.em / MINUTO) === M.m).length);\n'],
+    ['conserto 8 (D2): na pública, a ação põe o herói em campo (o quem volta pela causa)', ' && !semPessoa(p)) presencaPorAcao(', ') presencaPorAcao('],
+    ['conserto 8 (D3): sem id, a volta não abre júri novo (a guarda fica até o fim)', '        if (A.juris && tem(A.juris, kj) && A.juris[kj].fechado) A.juris[kj] = { votos: {}, fechado: false };\n', ''],
+    ['conserto 8 (D4): projetos novos sem teto (a memória das rotas cresce)', '  if (T && p.ordemProjetos >= T) return null;\n', ''],
+    ['conserto 8 (D4): objetivos de outro id sem teto (a fila cresce)', 'if (P.TETO_FILA && p.fila.length >= P.TETO_FILA) return MOTIVO_FILA_CHEIA; ', ''],
+    ['conserto 8 (D5): a ação que casou espera o fim do minuto (o fundo sai antes dela)', '!l.primeira && !comLance && ACOES_JUNTAVEIS', '!l.primeira && ACOES_JUNTAVEIS'],
+    ['conserto 8 (D5): a ação que esperava o fim do minuto não sai antes do eco que casa com ela', '  if (iPar >= 0) { out.push(M.acoes.splice(iPar, 1)[0]); M.n++; }\n', ''],
+    ['conserto 8 (D5): o envio que casou com o push espera o fim do minuto (a travessia ao fundo sai antes dele)', '    if (casam.length) info.casou = true;\n', ''],
+    ['conserto 8 (D6): quem volta a agir com o minuto cheio volta calado (o lance espera o fim do minuto)', "(l.tipo === 'heroi_trabalha' && l.modo !== 'guardiao' && l.modo !== 'acao')", "(l.tipo === 'heroi_trabalha' && l.modo !== 'guardiao')"],
+    ['conserto 8 (D7): a pedra que esperava o trabalho só vem no marco seguinte', '  fincar(p, d.causa, em, out, torresQueCaem(p));\n', ''],
+    ['conserto 8 (D8): a junta do envio diz que grava e envia quando os envios falharam', '      if (l.ok === false) return', '      if (false) return', 'texto.js'],
+    ['conserto 8 (D8): a junta do envio soma os commits dos envios que falharam', "const somam = tipo === 'envio_git' ? g.filter((x) => x.ok !== false) : g;", 'const somam = g;'],
+    ['conserto 8 (D8): a junta da captura de fases diferentes diz que o drone fotografa a tela n vezes', "if (tipo === 'captura' && !('fase' in iguais)) iguais.fases", 'if (false) iguais.fases'],
+    ['conserto 8 (D9), roteiro: a entrada volta a dizer a classe de jogo', '  if (p.roteiro) delete l.classe;\n', ''],
+    ['conserto 8 (D9), roteiro: o retrato volta a mostrar a classe de jogo', '      if (p.roteiro) delete x.classe;\n', ''],
+    ['conserto 8 (D10): a memória de cada herói cresce à toa até passar de 128 kB na rajada de uma hora', '    h.pedidos.push(familia); if (h.pedidos.length > P.JANELA_CONJUNTO) h.pedidos.shift();', '    h.pedidos.push(familia); if (P.PAR_JANELA) { (h.lastro ||= []).push(String(seq).padStart(16, "0")); if (h.lastro.length > 40) h.lastro.shift(); } if (h.pedidos.length > P.JANELA_CONJUNTO) h.pedidos.shift();'],
+    ['conserto 8 (D11): o júri que refaz com menos de 3 juízes põe a guarda', 'if (P.GUARDA && !l.abaixoDoMinimo) guardar(', 'if (P.GUARDA) guardar('],
+    ['conserto 8 (D12): o aplauso adiantado empurra a hora dos fatos', '  if (info.efeito) { contarEfeito(p, saida); return saida; }', '  if (info.efeito) { semAtraso(p, saida); contarEfeito(p, saida); return saida; }'],
+    ['conserto 8 (D13): o júri mais velho sai da memória (o fecho esquecido entra de novo)', '  const J = j || (A.juris[k] = { votos: {}, fechado: false });', '  const J = j || (A.juris[k] = { votos: {}, fechado: false }); { const ks = Object.keys(A.juris); if (ks.length > 64) delete A.juris[ks[0]]; }'],
     // por último: este suja Object.prototype de propósito (a limpeza depois de cada mutante o desfaz)
     ['porta: nome interno do JavaScript aceito como quem e projeto', "return NOME_INTERNO(s) ? undefined : s;", "return s;"],
   ];
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'iaorg-mutantes-'));
   console.log(`\nDefeitos plantados (${MUTANTES.length}), cada um numa cópia do motor:`);
   for (const [i, [nome, de, para, arquivo = 'motor.js']] of MUTANTES.entries()) {
+    if (SO_MUT.length && !SO_MUT.some((x) => nome.includes(x))) continue;
     const dir = path.join(base, `m${i}`);
     fs.mkdirSync(path.join(dir, 'public/arena/partida'), { recursive: true });
     for (const f of fs.readdirSync(path.join(RAIZ, 'public/arena/partida'))) fs.copyFileSync(path.join(RAIZ, 'public/arena/partida', f), path.join(dir, 'public/arena/partida', f));
@@ -1636,7 +3133,7 @@ if (!RAPIDO) {
     fs.writeFileSync(arq, src.replace(de, para));
     const mod = await carregar(dir);
     const t0 = Date.now(), protoAntes = new Set(Object.getOwnPropertyNames(Object.prototype)), objAntes = new Set(Object.getOwnPropertyNames(Object));
-    const { falhas: f } = await bateria(mod, { silencioso: true, nSeq: 300, so: ['linha', 'push', 'Pull', 'CI', 'desfeito', 'frequentes', 'entrar', 'falha', 'pausa', 'itens', 'encontro', 'abuso', 'determinismo: a mesma', 'verdade', 'sem placar', 'torcida', 'onda chega', 'trabalho longo', 'quedas',
+    const { falhas: f } = await bateria(mod, { silencioso: true, nSeq: 300, raiz: dir, so: ['determinismo: o código', 'v4', 'linha', 'push', 'Pull', 'CI', 'desfeito', 'frequentes', 'entrar', 'falha', 'pausa', 'itens', 'encontro', 'abuso', 'determinismo: a mesma', 'verdade', 'sem placar', 'torcida', 'onda chega', 'trabalho longo', 'quedas',
       'marco informado', 'torre com', 'lance com', 'cerco por', 'git', 'v3', 'ondas que', 'teto de falhas', 'determinismo (versão 3)',
       'padrão', 'minuto do time', 'apelidos', 'etiqueta', 'elenco', 'nomes', 'demonstração: os mesmos', 'versão', 'ações'] });
     // o mutante da porta suja Object.prototype de propósito: limpa antes do próximo

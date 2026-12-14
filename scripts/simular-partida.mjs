@@ -18,6 +18,7 @@
 //   node scripts/simular-partida.mjs --assinatura            o sha256 do retrato final e dos lances (determinismo)
 //   node scripts/simular-partida.mjs --documento             reescreve docs/arena/PARTIDA.md
 //   --versao=4                                               as regras da versão 4 (a padrão é a VERSAO_REGRAS, a 3)
+//   --tocar=arq.json --versao=4 --roteiro --acoes            uma gravação na 4, com o roteiro da empresa e a fonte que declara as ações
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -91,6 +92,7 @@ function medir(g) {
   const lances = [];
   const vivas = [];
   let proxima = g.config.inicioEm;
+  let recusadas = 0; // as nossas ações que a porta recusa antes do fim da partida (a fonte simulada tem de dar zero)
   for (const env of g.envelopes) {
     while (proxima <= env.em && !p.fim) { // depois do fim da partida não há o que medir
       lances.push(...M.avancar(p, proxima));
@@ -100,8 +102,13 @@ function medir(g) {
       vivas.push({ em: proxima, presentes, trabalhando, porRota: r.rotas.map((x) => x.ondas.length + x.adversarias.length) });
       proxima += 5 * MIN;
     }
-    lances.push(...M.aplicar(p, env));
+    const antesDoFim = !p.fim, ls = M.aplicar(p, env);
+    // (a ação que chegou com o minuto cheio não é recusa: sai junta no fim do minuto, versão 4)
+    if (antesDoFim && M.eAcao(env.ev.tipo, env.ev) && !ls.some((l) => l.tipo === 'acao' && l.causa === env.seq) && ![M.MOTIVO_JUNTA, 'partida encerrada'].includes(ls.absorvido)) recusadas++;
+    lances.push(...ls);
   }
+  // versão 4: o fim do último minuto (as ações que esperavam o fim dele saem nele)
+  if (!p.fim && g.envelopes.length && p.versao >= 4) lances.push(...M.avancar(p, g.envelopes.at(-1).em + 2 * MIN));
   // por minuto e por janela de 10 min, só no tempo em que alguém está na arena
   const porMin = {}, jogoPor10 = {};
   for (const l of lances) { const m = Math.floor(l.em / MIN); porMin[m] = (porMin[m] || 0) + 1; if (DE_JOGO(l.tipo)) { const k = Math.floor(l.em / (10 * MIN)); jogoPor10[k] = (jogoPor10[k] || 0) + 1; } }
@@ -118,7 +125,15 @@ function medir(g) {
   const maxVivas = Math.max(0, ...vivas.map((v) => Math.max(...v.porRota)));
   const mediaVivas = ativas.length ? ativas.reduce((s, v) => s + Math.max(...v.porRota), 0) / ativas.length : 0;
   const c = contagem(lances);
-  return { lances, partida: p, c, total: lances.length, minutosAtivos, porHora: minutosAtivos ? lances.length / (minutosAtivos / 60) : 0,
+  // com as nossas ações: a parte delas na frente (sem o fundo do mesmo fato) e o gênero com a presença na frente, por minuto
+  // (a ação que saiu junta no fim do minuto conta pelo `n`: cada ação é uma; o lance que as junta é um lance)
+  const acoes = lances.filter((l) => l.tipo === 'acao').reduce((s, l) => s + (l.junto ? l.n || 1 : 1), 0), frente = lances.filter((l) => DE_JOGO(l.tipo) && !l.fundo).length;
+  const genero = {}; for (const l of lances) if (l.tipo !== 'acao' && !l.fundo) { const m = Math.floor(l.em / MIN); genero[m] = (genero[m] || 0) + 1; }
+  let atras = 0, ult = -Infinity; for (const l of lances) { if (l.tipo === 'aplauso' || l.tipo === 'marca') continue; if (l.em < ult) atras++; else ult = l.em; }
+  const comAcoes = { acoes, recusadas, fundo: lances.filter((l) => l.fundo).length, parteFrente: frente ? lances.filter((l) => l.tipo === 'acao').length / frente : 0, acoesHora: minutosAtivos ? acoes / (minutosAtivos / 60) : 0,
+    maxGenero: Math.max(0, ...Object.values(genero)), generoMais6: Object.values(genero).filter((n) => n > 6).length, tipos: new Set(lances.filter((l) => l.tipo === 'acao').map((l) => l.acao)).size,
+    juntas: lances.filter((l) => l.tipo === 'acao' && l.junto).length, atras };
+  return { lances, partida: p, c, total: lances.length, ...comAcoes, minutosAtivos, porHora: minutosAtivos ? lances.length / (minutosAtivos / 60) : 0,
     jogoPorHora: minutosAtivos ? lances.filter((l) => DE_JOGO(l.tipo)).length / (minutosAtivos / 60) : 0,
     desertos: trabalho10.size ? desertos / trabalho10.size : 0, mudos: ativos10.size ? mudos / ativos10.size : 0, ruidosos, maxMin, maxVivas, mediaVivas, bytes: JSON.stringify(p).length };
 }
@@ -160,6 +175,30 @@ function densidade() {
       linhas.push('', fora.length ? `**Versão ${v}, fora da faixa escrita em alguma das oito sementes:** ${fora.join('; ')}.` : `**Versão ${v}:** todos os perfis dentro da faixa nas oito sementes.`);
     }
   }
+  // com as nossas ações (rodada 7): a fonte simulada com as ações nos três perfis, no time e na demonstração
+  {
+    linhas.push('', `### Com as nossas ações (versão ${M.VERSAO_NOVA}, \`acoes: true\` na fonte simulada), oito sementes`, '');
+    linhas.push('Faixa escrita para as ações: nenhuma ação da fonte recusada pela porta antes do fim da partida; na frente (sem o fundo do mesmo fato), mais da metade dos lances de jogo são ações nossas; o gênero e a presença na frente, nenhum minuto com mais de 6 (as ações não entram nessa conta, e o fundo é o mesmo fato da ação); deserto até 25% para o time e até 40% para um herói sozinho; nenhum lance atrás de um mais novo. A ação que chega com o minuto já cheio sai junta com as do mesmo tipo no fim dele (conserto da rodada 7): nenhuma é cortada, e o lance que as junta diz quantas (`n`). O total do minuto, com as ações e o fundo, fica medido e escrito, sem faixa: a faixa do total é decisão da direção (a medida na gravação da nossa partida está no voto do conserto).', '');
+    linhas.push('| Perfil, um mês, sementes 1 a 8 | Ações por hora (menor a maior) | Tipos de ação | Ações recusadas (pior) | Ações na frente, parte dos lances de jogo (pior) | Gênero e presença na frente: máximo num minuto (pior) | Minutos do gênero com mais de 6 (pior) | Deserto (pior) | Total num minuto, com ações e fundo (pior) | Minutos com mais de 6 no total (pior) | Lances atrás de um mais novo (pior) | Torres | Resultado |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    const fora = [];
+    for (const [perfil, nome] of PERFIS) {
+      const xs = S8.map((sem) => medir(sim(perfil, sem, M.VERSAO_NOVA, { acoes: true })));
+      const max = (f) => Math.max(...xs.map(f)), min = (f) => Math.min(...xs.map(f));
+      const k = perfil || 'time', teto = perfil ? 0.4 : 0.25;
+      linhas.push(`| ${nome} | ${min((m) => m.acoesHora).toFixed(1)} a ${max((m) => m.acoesHora).toFixed(1)} | ${min((m) => m.tipos)} | ${max((m) => m.recusadas)} | ${(100 * min((m) => m.parteFrente)).toFixed(0)}% | ${max((m) => m.maxGenero)} | ${max((m) => m.generoMais6)} | ${(100 * max((m) => m.desertos)).toFixed(1)}% | ${max((m) => m.maxMin)} | ${max((m) => m.ruidosos)} | ${max((m) => m.atras)} | ${[...new Set(xs.map((m) => m.c.torre_cai || 0))].join(', ')} | ${[...new Set(xs.map((m) => m.partida.fim || 'em curso'))].join(', ')} |`);
+      if (max((m) => m.recusadas) > 0) fora.push(`${k}: ${max((m) => m.recusadas)} ação(ões) recusada(s)`);
+      if (max((m) => m.atras) > 0) fora.push(`${k}: ${max((m) => m.atras)} lance(s) atrás de um mais novo`);
+      if (min((m) => m.parteFrente) <= 0.5) fora.push(`${k}: ações em ${(100 * min((m) => m.parteFrente)).toFixed(0)}% da frente`);
+      if (max((m) => m.generoMais6) > 0) fora.push(`${k}: ${max((m) => m.generoMais6)} minuto(s) do gênero com mais de 6`);
+      if (max((m) => m.desertos) >= teto) fora.push(`${k}: ${(100 * max((m) => m.desertos)).toFixed(1)}% de deserto`);
+    }
+    // a demonstração: o gênero inteiro em sete minutos (já passa de 6 por minuto sem as ações); com elas, a mesma conta
+    const demo = medir(S.partidaDeDemonstracao({ acoes: true }));
+    const semAcoes = (() => { const g = S.partidaDeDemonstracao(); return medir({ ...g, regras: M.VERSAO_NOVA, config: { ...g.config, versao: M.VERSAO_NOVA } }); })();
+    linhas.push(`| demonstração com ações (uma sessão de minutos) | ${demo.acoes} ações | ${demo.tipos} | ${demo.recusadas} | ${(100 * demo.parteFrente).toFixed(0)}% | ${demo.maxGenero} (sem as ações: ${semAcoes.maxGenero}) | ${demo.generoMais6} (sem as ações: ${semAcoes.generoMais6}) | (curta demais) | ${demo.maxMin} | ${demo.ruidosos} | ${demo.atras} | ${demo.c.torre_cai || 0} | ${demo.partida.fim || 'em curso'} |`);
+    linhas.push('', fora.length ? `**Com as ações, fora da faixa escrita em alguma das oito sementes:** ${fora.join('; ')}.` : '**Com as ações:** os três perfis e o time dentro da faixa nas oito sementes.');
+    linhas.push('', `A demonstração não entra na faixa do mês: ela mostra o gênero inteiro em sete minutos e, sem as ações, já tem ${semAcoes.generoMais6} minuto(s) com mais de 6 (o pior com ${semAcoes.maxGenero}). Com as ações, ${demo.recusadas ? `${demo.recusadas} ação(ões) recusada(s)` : 'nenhuma ação recusada'}, o gênero na frente ${demo.maxGenero <= semAcoes.maxGenero && demo.generoMais6 <= semAcoes.generoMais6 ? 'não fica mais denso' : 'fica mais denso'}, e as ações são ${(100 * demo.parteFrente).toFixed(0)}% da frente: ${demo.parteFrente > 0.5 ? 'mais' : 'menos'} da metade.`);
+  }
   // cinco semanas do time: a memória não cresce sem limite (AR-DESE-022)
   const cinco = medir(S.simularTime({ dias: 35, semente: 9 }));
   linhas.push('', `Cinco semanas do time: ${cinco.total} lances, estado da partida com ${cinco.bytes} bytes (teto escrito: 64 kB).`);
@@ -191,8 +230,14 @@ if (arg('documento')) {
 if (arg('densidade')) { console.log(densidade().texto); process.exit(0); }
 
 let base;
-if (arg('tocar')) base = { g: JSON.parse(fs.readFileSync(arg('tocar'), 'utf8')), escala: 1 };
-else base = cenario(arg('cenario', 'dia'));
+if (arg('tocar')) {
+  // uma gravação de fora (a da nossa partida, por exemplo): --versao, --roteiro (o roteiro da empresa) e --acoes (a fonte
+  // declara as nossas ações) mudam só a configuração com que ela toca; a gravação no disco não muda
+  const g0 = JSON.parse(fs.readFileSync(arg('tocar'), 'utf8'));
+  const extra = { ...(arg('roteiro') ? { roteiro: true } : {}), ...(arg('acoes') ? { acoes: true } : {}) };
+  const g1 = arg('versao') ? comV(g0) : g0;
+  base = { g: { ...g1, config: { ...g1.config, ...extra } }, escala: 1 };
+} else base = cenario(arg('cenario', 'dia'));
 const { g, escala } = base;
 if (arg('gravar')) { fs.writeFileSync(arg('gravar'), JSON.stringify(g)); console.log(`gravação em ${arg('gravar')} (${g.envelopes.length} envelopes)`); }
 

@@ -154,8 +154,9 @@ export function envelopar(brutos, { sim = true } = {}) {
  * Um time simulado por `dias` dias. perfis: lista de { perfil, quem, projeto }. Devolve a gravação
  * (INTERFACES.md, seção 7), sempre com `simulacao: true`.
  */
-export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, perfis, tarefas, marcos = 0, comTime = true, extras = [], objetivoId = 'objetivo-simulado', versao } = {}) {
-  const v = versaoDe(versao);
+export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 11, 7, 3), fuso = -180, perfis, tarefas, marcos = 0, comTime = true, extras = [], objetivoId = 'objetivo-simulado', versao, acoes = false } = {}) {
+  // rodada 7: com `acoes`, as nossas ações por cima do mesmo trabalho (só na versão 4: a camada que as confere)
+  const v = acoes ? Math.max(4, versaoDe(versao)) : versaoDe(versao);
   const r = aleatorio(semente);
   const time = perfis || [{ perfil: 'pequenos', quem: 'h-pequenos', projeto: 'p-app' }, { perfil: 'grandes', quem: 'h-grandes', projeto: 'p-api' }, { perfil: 'agente', quem: 'h-agente', projeto: 'p-dados' }];
   const cont = { commits: 0, tarefas: 0, pushes: [] };
@@ -171,10 +172,12 @@ export function simularTime({ dias = 30, semente = 7, inicioEm = Date.UTC(2026, 
   if (v >= 3) brutos.push(...informarObjetivo(brutos, { id: objetivoId, tarefas: plano, marcos }));
   const historicos = Object.fromEntries(time.map((m) => [m.quem, HISTORICO[m.perfil] || {}]));
   brutos = comNiveis(brutos.sort((a, b) => a[0] - b[0]), historicos);
+  // as ações entram depois da experiência: o nível de carreira sai só do trabalho, igual com ou sem elas
+  if (acoes) brutos = comAcoes(brutos, { semente, inicioEm, fuso, dias });
   const envelopes = envelopar(brutos);
   return {
     formato: 'iaorg-arena-gravacao', regras: v, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
-    config: { semente, inicioEm, fuso, simulacao: true, projetos: [...new Set(time.map((m) => m.projeto))], herois: time.map((m) => ({ quem: m.quem, agente: m.perfil === 'agente', historico: HISTORICO[m.perfil], nivel: nivelDe(xpInicial(HISTORICO[m.perfil] || {})).nivel })),
+    config: { semente, inicioEm, fuso, simulacao: true, ...(acoes ? { acoes: true } : {}), projetos: [...new Set(time.map((m) => m.projeto))], herois: time.map((m) => ({ quem: m.quem, agente: m.perfil === 'agente', historico: HISTORICO[m.perfil], nivel: nivelDe(xpInicial(HISTORICO[m.perfil] || {})).nivel })),
       objetivo: { id: objetivoId, tarefas: plano, marcos }, versao: v },
     envelopes,
   };
@@ -363,7 +366,7 @@ export function dezMinutos({ semente = 11, inicioEm = Date.UTC(2026, 11, 7, 20, 
  * Cada lance tem um evento de trabalho por trás; tudo marcado como simulação; determinística (sem sorteio).
  */
 export const ESCALA_DEMONSTRACAO = 1;
-export function partidaDeDemonstracao({ inicioEm = Date.UTC(2026, 11, 9, 19, 0), fuso = -180 } = {}) {
+export function partidaDeDemonstracao({ inicioEm = Date.UTC(2026, 11, 9, 19, 0), fuso = -180, acoes = false } = {}) {
   const A = 'h-ana', D = 'h-davi', B = 'h-beto', E = 'h-eva', C = 'h-agente';
   const APP = 'p-app', API = 'p-api', DADOS = 'p-dados';
   const brutos = [];
@@ -465,15 +468,134 @@ export function partidaDeDemonstracao({ inicioEm = Date.UTC(2026, 11, 9, 19, 0),
     { quem: E, nome: 'Eva', historico: { test: 30, fix: 12, refactor: 6 } },
     { quem: C, nome: 'Agente de dados', agente: true, historico: {} },
   ].map((h) => ({ ...h, nivel: nivelDe(xpInicial(h.historico)).nivel }));
-  const niv = comNiveis(brutos.sort((a, b) => a[0] - b[0]), Object.fromEntries(herois.map((h) => [h.quem, h.historico])));
+  const niv0 = comNiveis(brutos.sort((a, b) => a[0] - b[0]), Object.fromEntries(herois.map((h) => [h.quem, h.historico])));
+  // rodada 7: com `acoes`, a mesma demonstração contada também pelas nossas ações (versão 4: o júri vem em segundos)
+  const niv = acoes ? comAcoes(niv0, { semente: 1, inicioEm, fuso, dias: 1, juriEm: [8 * SEG, 20 * SEG], diarias: false, sessao: true }) : niv0;
   return {
-    formato: 'iaorg-arena-gravacao', regras: 3, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
-    config: { semente: 1, inicioEm, fuso, simulacao: true, versao: 3, demonstracao: true, escala: ESCALA_DEMONSTRACAO,
+    formato: 'iaorg-arena-gravacao', regras: acoes ? 4 : 3, planta: 'arena-tres-rotas', fonte: 'simulada', simulacao: true,
+    config: { semente: 1, inicioEm, fuso, simulacao: true, versao: acoes ? 4 : 3, demonstracao: true, escala: ESCALA_DEMONSTRACAO, ...(acoes ? { acoes: true } : {}),
       projetos: [APP, API, DADOS],
       herois,
       objetivo },
     envelopes: envelopar(niv),
   };
+}
+
+// ---------------- as nossas ações por cima do trabalho simulado (rodada 7, versão 4) ----------------
+// a equipe especialista de cada lado da carta (a de server/repasse/nucleo.js, EQUIPES, pela classe do lado)
+const EQUIPE_DO_LADO = { cliente: 'clientes', fornecedor: 'fornecedores', operadora: 'operadoras' };
+const INTENCOES_SIM = ['criar', 'consertar', 'melhorar', 'explorar', 'planejar', 'revisar', 'ensinar', 'lancar', 'conversar', 'simples'];
+/**
+ * As nossas ações por cima do trabalho simulado, o mesmo fato pelos dois caminhos (cada ação a menos de 10 s do
+ * evento de trabalho, do mesmo quem): o pedido ganha a ordem do dono; os subagentes, a convocação da equipe (que volta
+ * no fim do turno); o push, o envio ao git; o teste, a bateria. Cada marco informado ganha um júri (o fecho com as
+ * notas de 3 a 5 juízes; às vezes pede para refazer, e o segundo júri passa): a aprovação derruba a torre de pedra. A
+ * publicação vira entrega, e o dono reage. Com `diarias`, um plano do time por dia (um passo por tarefa), a energia
+ * da manhã, a troca de conta quando a semana acaba e, uma vez por semana, uma carta selada que passa pela
+ * convocadora, pela equipe e pelo dono, na ordem do repasse (a equipe é a do lado, como no repasse). Com `sessao` (a
+ * demonstração, uma sessão de minutos), o plano da sessão, a energia no começo e uma carta inteira em minutos. Gerador
+ * próprio (semente + 1000): o trabalho simulado
+ * fica igual, byte a byte, com ou sem as ações. Os heróis do time simulado são pessoas e um agente: a ordem de cada
+ * um vem do próprio código (o pedido dele); as ações do dono (a reação, a troca de conta, a decisão sobre a carta)
+ * vêm sem `quem` (o papel diz "o dono"), ou do código `dono`, quando dado.
+ */
+export function comAcoes(brutos, { semente = 1, inicioEm = 0, fuso = -180, dias = 1, juriEm = [2 * MIN, 6 * MIN], diarias = true, sessao = false, dono = null } = {}) {
+  const r = aleatorio(((semente >>> 0) + 1000) >>> 0);
+  const saida = [...brutos];
+  const add = (em, quem, ev, projeto = null) => saida.push([Math.floor(em), quem, projeto, ev]);
+  const ord = [...brutos].map((b, i) => [b, i]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]).map(([b]) => b);
+  const projetoDe = {}, desdePush = {}, emCampo = {};
+  let juris = 0, equipes = 0;
+  const notas = (passa, n) => Array.from({ length: n }, (_, i) => (passa || i ? Math.round((9.5 + r() * 0.5) * 10) / 10 : Math.round((8.4 + r() * 0.5) * 10) / 10));
+  for (const [em, quem, projeto, ev] of ord) {
+    if (quem && projeto) projetoDe[quem] = projeto;
+    const frente = quem ? projetoDe[quem] || projeto || null : projeto;
+    const comFrente = frente ? { frente } : {};
+    switch (ev.tipo) {
+      case 'pedido': {
+        if (!quem) break;
+        const a = ev.assinatura || {};
+        add(em + 2 * SEG, quem, { tipo: 'ordem', intencao: INTENCOES_SIM.includes(a.intencao) ? a.intencao : 'simples', ...(typeof a.energia === 'number' ? { forca: Math.max(0, Math.min(1, a.energia)) } : {}),
+          tamanho: a.escala === 'epica' ? 'longa' : a.escala === 'media' ? 'media' : 'curta', canal: r.chance(0.6) ? 'voz' : 'texto', aparelho: r.chance(0.7) ? 'celular' : 'computador' });
+        break;
+      }
+      case 'agente': {
+        if (!quem) break;
+        const equipe = `equipe-${(equipes++).toString(36)}`;
+        (emCampo[quem] ||= []).push(equipe);
+        add(em + SEG, quem, { tipo: 'convocacao', equipe, papeis: Math.max(1, Math.min(12, ev.paralelo || 1)), modelo: r.um(['fable', 'opus', 'sonnet']), oficio: 'codigo', ...comFrente });
+        break;
+      }
+      case 'ocioso':
+        // o fim do turno: as equipes do herói voltam com o pré-voto delas
+        for (const equipe of emCampo[quem] || []) add(em + SEG, quem, { tipo: 'equipe_volta', equipe, resultado: r.chance(0.85) ? 'entregou' : r.chance(0.5) ? 'parcial' : 'caiu', nota: Math.round((8 + r() * 2) * 10) / 10, ...comFrente });
+        if (quem) emCampo[quem] = [];
+        break;
+      case 'commit': if (quem) desdePush[quem] = (desdePush[quem] || 0) + 1; break;
+      case 'push': if (quem) { add(em + 3 * SEG, quem, { tipo: 'envio_git', remotos: 2, commits: desdePush[quem] || 0 }); desdePush[quem] = 0; } break;
+      case 'teste':
+        if (quem && typeof ev.ok === 'boolean') add(em + SEG, quem, { tipo: 'teste', bateria: 'unidade', passou: r.entre(40, 400), falhou: ev.ok ? 0 : r.entre(1, 5) });
+        break;
+      case 'publicacao':
+        if (quem && ev.ok) { add(em + 30 * SEG, quem, { tipo: 'entrega', formato: 'pagina' }); add(em + r.entre(5, 40) * MIN, dono, { tipo: 'reacao', veredito: r.chance(0.7) ? 'aprova' : 'pede_mais', forca: Math.round(r() * 100) / 100 }); }
+        break;
+      case 'objetivo': {
+        if (ev.fim) break;
+        // o marco informado: o júri da frente de quem fechou a tarefa (às vezes pede para refazer; o segundo passa)
+        const t = em + r.entre(Math.round(juriEm[0] / SEG), Math.round(juriEm[1] / SEG)) * SEG;
+        const passa = r.chance(0.75), n = r.entre(3, 5);
+        // conserto da rodada 7: a equipe da obra volta com o baú antes de cada júri (o júri julga o que ela trouxe; a aprovação
+        // sem essa volta não muda o mapa); a que refez volta de novo antes do segundo júri
+        const volta = (s) => add(s - SEG, null, { tipo: 'equipe_volta', equipe: 'obra', resultado: 'entregou', ...comFrente });
+        volta(t);
+        add(t, null, { tipo: 'juri', fase: 'fecha', id: `juri-${(juris++).toString(36)}`, equipe: 'obra', notas: notas(passa, n), ...comFrente });
+        if (!passa) { const t2 = t + Math.max(juriEm[1], 20 * SEG) * 2; volta(t2); add(t2, null, { tipo: 'juri', fase: 'fecha', id: `juri-${(juris++).toString(36)}`, equipe: 'obra', notas: notas(true, r.entre(3, 5)), ...comFrente }); }
+        break;
+      }
+      default: break;
+    }
+  }
+  if (diarias || sessao) {
+    // o plano do time, um por dia da empresa: abre antes da primeira tarefa do dia (depois do fecho do anterior), acende
+    // um passo por tarefa, fecha depois da última
+    const local = (t) => t + fuso * MIN;
+    const porDia = {};
+    for (const [em, , , ev] of ord) if (ev.tipo === 'tarefa_concluida') (porDia[Math.floor((local(em) - local(inicioEm)) / DIA)] ||= []).push(em);
+    let fechou = -Infinity;
+    for (const d of Object.keys(porDia).map(Number).sort((a, b) => a - b)) {
+      const ts = porDia[d].sort((a, b) => a - b).slice(0, 99);
+      add(Math.max(ts[0] - 30 * SEG, fechou + SEG), null, { tipo: 'plano', fase: 'abre', passos: ts.length, id: `plano-${d}` });
+      ts.forEach((t, i) => add(t + 5 * SEG, null, { tipo: 'plano', fase: 'passo', passo: i + 1, id: `plano-${d}` }));
+      fechou = ts.at(-1) + 30 * SEG;
+      add(fechou, null, { tipo: 'plano', fase: 'fecha', id: `plano-${d}` });
+    }
+  }
+  if (sessao) {
+    // a demonstração (uma sessão de minutos): a energia no começo e uma carta selada inteira, na ordem do repasse, com
+    // os mesmos papéis da carta da semana (a convocadora recebe e entrega, a equipe escreve, o dono aprova e envia)
+    add(inicioEm + 20 * SEG, null, { tipo: 'energia', janela: 0.35, semanal: 0.62, ritmo: 'solta' });
+    const fases = [['chega', null, 40], ['triada', null, 70], ['na_equipe', null, 100, { equipe: EQUIPE_DO_LADO.cliente }], ['resposta', null, 230, { equipe: EQUIPE_DO_LADO.cliente }],
+      ['com_dono', null, 240], ['aprovada', dono, 330], ['enviada', dono, 345], ['arquivada', null, 430]];
+    for (const [fase, q, s, x] of fases) add(inicioEm + s * SEG, q, { tipo: 'interacao_negocio', id: 'carta-da-sessao', lado: 'cliente', fase, ...(x || {}) });
+  }
+  if (diarias) {
+    let semana = 0, conta = 1;
+    for (let d = 0; d < dias; d++) {
+      const mn = inicioEm + d * DIA, dia = new Date(mn + 12 * H).getUTCDay();
+      // a energia da manhã: a janela do dia e a cota da semana, que sobe até a troca de conta
+      semana = dia === 1 ? r() * 0.1 : Math.min(1, semana + 0.12 + r() * 0.08);
+      add(mn + 8 * H, null, { tipo: 'energia', janela: Math.round(r() * 60) / 100, semanal: Math.round(semana * 100) / 100, ritmo: semana > 0.9 ? 'segura' : 'solta' });
+      if (semana >= 0.97) { add(mn + 8 * H + MIN, dono, { tipo: 'troca_de_conta', de: `conta-${conta}`, para: `conta-${conta + 1}`, motivo: 'cota_semanal' }); conta++; semana = 0.02; }
+      // a carta selada da semana (quarta-feira): a convocadora recebe, a equipe responde, o dono aprova e envia
+      if (dia === 3) {
+        const id = `carta-${d}`, lado = r.um(['cliente', 'fornecedor', 'operadora']);
+        const fases = [['chega', null, 10 * H], ['triada', null, 10 * H + 5 * MIN], ['na_equipe', null, 10 * H + 10 * MIN, { equipe: EQUIPE_DO_LADO[lado] }], ['resposta', null, 11 * H + 30 * MIN, { equipe: EQUIPE_DO_LADO[lado] }],
+          ['com_dono', null, 11 * H + 35 * MIN], ['aprovada', dono, 14 * H], ['enviada', dono, 14 * H + 2 * MIN], ['arquivada', null, 16 * H]];
+        for (const [fase, q, h, x] of fases) add(mn + h, q, { tipo: 'interacao_negocio', id, lado, fase, ...(x || {}) });
+      }
+    }
+  }
+  return saida;
 }
 
 // ---------------- as nossas ações (direção de 01/12/2026, 21h20) ----------------

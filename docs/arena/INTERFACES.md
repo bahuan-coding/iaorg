@@ -79,11 +79,11 @@ O lance é a única coisa que o elenco, a interface, o narrador, o som e o diret
 
 | Lance | Nasce de | Campos principais |
 |---|---|---|
-| `heroi_entra`, `heroi_sai`, `heroi_descansa` | estação liga, desliga, fica ociosa | `heroi`; no descanso, `rota` e `onde` (`rota` com 3 minutos parado, `fonte` com 15) |
+| `heroi_entra`, `heroi_sai`, `heroi_descansa` | estação liga, desliga, fica ociosa | `heroi`; na entrada, `classe`, `nivel`, `agente` e `rota`; no descanso, `rota` e `onde` (`rota`: descansa onde está, com 3 minutos parado; `praca`: na reunião); com 15 minutos parado, `heroi_sai` (volta à fonte e sai da arena) |
 | `heroi_trabalha` | ler, buscar, escrever, terminal, web, pensar | `heroi`, `rota`, `modo` |
 | `onda_sai` | commit | `rota`, `tropa` (um dos sete tipos), `tamanho` (`p`, `m`, `g`), `heroi` |
 | `onda_cruza` | push | `rota` |
-| `cerco` | Pull Request aberto, em revisão, aprovado, mesclado | `rota`, `fase`, `commits` |
+| `cerco` | Pull Request aberto, em revisão, aprovado, mesclado, fechado sem mesclar | `heroi`, `rota`, `fase` (`aberto`, `revisao`, `aprovado`, `mesclado`, `fechado`), `ondas`, `commits`; no mesclado, `aCaminho` (as ondas que ainda marcham); no fechado, as ondas do herói recuam sem dano |
 | `onda_chega` | a onda entra no cerco, num compasso de 30 s; o cerco mostra no máximo 5 ondas e as seguintes o engrossam | `rota`, `ondas`, `n`, `commits`, `cerco`, `tropas`, `engrossa` |
 | `trabalho_longo` | pedido em andamento há mais de 5 minutos (uma vez por pedido, no máximo um a cada 5 minutos por herói) | `heroi`, `rota` |
 | `adversarias_surgem` | teste que falha, tarefa travada, CI vermelho | `rota`, `motivo`, `forca` |
@@ -91,7 +91,7 @@ O lance é a única coisa que o elenco, a interface, o narrador, o som e o diret
 | `habilidade`, `suprema` | pedido ao Claude; pedido épico | `heroi`, `familia` (a intenção), `escala`, `energia` |
 | `invocacao` | subagentes | `heroi`, `n` |
 | `sequencia` | vários commits ou pedidos seguidos | `heroi`, `n` |
-| `torre_dano`, `torre_cai` | tarefa concluída; marco cumprido | `rota`, `torre`, `lado` |
+| `torre_dano`, `torre_cai` | tarefa concluída; marco cumprido (na versão 4: a aprovação, que é o júri que passa ou o Sol do dono sobre um marco, e a vitória) | `rota`, `torre`, `lado` (`eles`); no dano, `vida` |
 | `nucleo_cai` | objetivo cumprido | `lado`, `fim` |
 | `guardiao_surge`, `guardiao_vencido` | auditoria ou incidente abre e fecha | `cova` |
 | `mensageiro` | publicação em produção | `ok` |
@@ -99,15 +99,20 @@ O lance é a única coisa que o elenco, a interface, o narrador, o som e o diret
 | `nivel` | o herói subiu de nível | `heroi`, `nivel` |
 | `dia`, `noite` | hora do dia | |
 | `gesto`, `aplauso`, `marca`, `chamado` | quem trabalha e quem assiste | conforme o caso |
-| `onda_recua` | Pull Request fechado sem mesclar; commit desfeito | `rota` |
-| `reuniao` | vários heróis parados ao mesmo tempo no horário de trabalho | `n` |
+| `onda_recua` | commit desfeito | `heroi`, `rota`, `onda` (a onda que marcha; `null` no quartel e no cerco), `commits` (na marcha e no quartel, os que sobram; no cerco, 1); fora da marcha, `de` (`quartel`: desfeito antes de a onda sair; `cerco`: já no cerco) |
+| `reuniao` | vários heróis parados ao mesmo tempo no horário de trabalho | `heroi` (um lance por herói que vai à reunião) |
 | `classe` | o herói mudou de classe pelo trabalho recente | `heroi`, `classe` |
 | `item` | um feito real, uma vez por partida | `heroi`, `item` |
-| `pressao` | falha aberta há muito tempo | `rota`, `forca` |
+| `pressao` | falha aberta há muito tempo | `rota`, `nivel` (1, 2 ou 3: aberta há 1 h, 4 h ou 24 h); a pressão que cai com o abate sai no próprio `adversarias_abatidas` (`pressao`, o nível novo) |
 | `pausa` | a empresa parou ou voltou | `fase` |
-| `partida_fim` | objetivo cumprido ou trégua | `fim` |
+| `partida_fim` | objetivo cumprido ou trégua | `resultado` (`vitoria` ou `tregua`) |
+| `acao` | as nossas ações (os tipos do contrato das ações) | `acao` (o tipo), os campos do tipo na ordem do contrato, `quem` (código opaco; não vem na versão pública da 4), `por` (o papel, na 4), `rota` (com frente ou projeto), `primeira` (a primeira vez do tipo); no fecho do júri, `mediana`, `resultado`, `calculado`, `juizes`, `abaixoDoMinimo`, `registro`, `guarda` (a força), `abre` e `semVolta`; no fecho do júri e no Sol do dono sobre um marco (`reacao` com `marco`), `torre` ou `semPedra` (na versão 3, o fecho aprovado leva `marco` e, sem torre para cair, `semTorre`); na volta da equipe, `convocadaEm` ou `semConvocacao`; a que esperou sozinha o fim do minuto sai com `junto` e a hora do fim do minuto, e as do mesmo tipo que saíram juntas, com `junto`, `n` e `causas` |
+| `marco` | só na versão 4: marco informado (`objetivo { cumpridos }`) | `torres`, `pedras`, `de` (11), `cumpridos`, `marcos`, `primeira`; na vitória, `vitoria` |
+| `adversarias_surgem`, `adversarias_abatidas` (a guarda) | só na versão 4: o júri que refaz põe, o júri que passa desfaz | `rota`, `motivo` (`juri`), `forca` (ao surgir) ou `n` (ao cair), `falha` (o id da guarda), `guarda: true`; ao desfazer, `por` (`juri`) |
 
 Campos que só existem na versão 3 das regras (01/12/2026, rodada 3 da partida): `deduzido` (o push foi deduzido do histórico), `entregue` e `aCaminho` (ondas no cerco), `de: quartel` (o commit desfeito saiu antes de a onda sair), `modo: guardiao` ou `cova` (o herói foi enfrentar o Guardião) e `inicio`. Da rodada 4: `onda_cruza.onda` (o lance sai quando a onda passa o meio do rio, não no push), `guardiao_surge.espera` e `fila` (o terceiro incidente ao mesmo tempo espera a vez no rio; nesse caso o lance vem sem `cova`) e `guardiao_vencido.espera`. Na versão 3 não existem `trabalho_longo` nem `torre_dano` sem efeito, e torre e Núcleo só caem com o evento `objetivo`.
+
+Campos da versão 4 (rodadas 7 e 8 da partida, pedida por configuração): `fundo` (o lance do jogo de um fato que uma ação já conta: pedido e ordem, subagentes e convocação, push e envio, teste e bateria), `por` (quem agiu, pelo papel), `passo` e `substitui` (plano), `juizes`, `abaixoDoMinimo` e `registro` (fecho do júri), `torre` ou `semPedra` (aprovação), `naArena` (o Guardião que se recolhe com a cova vazia) e `pedra` nas torres do retrato. O lance que junta vários heróis no fim do minuto leva `herois`, `n` e `causas`. `torre_dano` traz `queda: aprovacao` quando a torre fica por um fio; `heroi_trabalha` tem o modo `acao` (quem volta a agir: sai logo depois da ação e nunca é cortado); o marco da vitória leva `vitoria`. Na versão 4 a torre não cai pelo marco: o marco finca pedra, e a torre de pedra cai com a aprovação ou na vitória. Na versão pública da 4, o lance `acao` não leva `quem` nem código livre (`id`, `frente`, `equipe`, `bateria`, `metrica`, `de`, `para`, `conta`, `alvo`); a ação não mexe na presença de ninguém (nenhum lance de herói nasce dela nem leva a causa dela); `heroi_entra` vem sem `nivel` e o lance `nivel` não sai. `retrato().acoes` conta por tipo, nunca por pessoa (as equipes em campo por frente, a energia, as contas, o portão e o plano); a guarda fica nas `adversarias` da rota (`guarda: true`), e, na pública, os heróis vêm sem `nivel`.
 
 Todo lance leva `causa`: o `seq` do evento de trabalho que o gerou (ou `relogio`, para o que nasce só do tempo). Lance sem causa não existe.
 
@@ -177,7 +182,9 @@ A lista do que pode sair é a única regra: o que não está nela não sai. O sa
 
 ## 7. Gravação
 
-Uma partida guardada é um arquivo `{ formato, regras, planta, fonte, simulacao, config: { semente, inicioEm, fuso, publica, projetos, herois, objetivo }, envelopes }`: a versão do formato e das regras, a planta, de onde vieram os dados, a marca de simulação, a configuração (com o fuso gravado) e os envelopes da seção 2 em ordem. Tocar a gravação refaz a partida igual. A gravação pública só tem dados da fonte pública; a interna nunca vai para o site público nem para o repositório.
+Uma partida guardada é um arquivo `{ formato, regras, planta, fonte, simulacao, config: { semente, inicioEm, fuso, versao, publica, projetos, herois, objetivo }, envelopes }`: a versão do formato e das regras, a planta, de onde vieram os dados, a marca de simulação, a configuração (com o fuso gravado) e os envelopes da seção 2 em ordem. Tocar a gravação refaz a partida igual. A gravação pública só tem dados da fonte pública; a interna nunca vai para o site público nem para o repositório.
+
+Na versão 4 a configuração aceita também `dono` (os códigos do dono), `acoes` (a fonte declara que manda as nossas ações: o lance do jogo do mesmo fato espera a ação par) e `roteiro` (o roteiro da empresa, [`ROTEIRO.md`](ROTEIRO.md), seção 2: sem Guardião, suprema, item, troca de classe, reunião e tropa de falha, e a entrada sem classe; a tropa nasce só da Volta à Forja).
 
 ## 8. Como conferir
 

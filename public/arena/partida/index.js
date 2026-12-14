@@ -7,12 +7,16 @@
 //   avancar(partida, agora)   → os lances da passagem do tempo
 //   retrato(partida)          → o estado para desenhar
 //   tocar(gravacao, ate?)     → { partida, lances }: refaz uma partida guardada, igual, byte a byte
-export { novaPartida, aplicar, avancar, retrato, faixaDaMana, ROTAS, lanceConhecido, PORTA, codigo } from './motor.js';
-export { REGRAS, NAO_VIRA, LANCES, TROPAS, FAMILIAS, ITENS, VERSAO_REGRAS, VERSOES, VERSAO_NOVA, VERSAO3, VERSAO4, ABERTO_NA_V2, documento } from './regras.js';
+export { novaPartida, aplicar, avancar, retrato, faixaDaMana, ROTAS, lanceConhecido, PORTA, codigo, MOTIVO_PAR, MOTIVO_MARCO_CONTADO } from './motor.js';
+// o conserto da rodada 7 (versão 4): os motivos novos do que não vira lance e as ações que saem juntas no fim do minuto
+export { MOTIVO_JUNTA, MOTIVO_MARCO_SEM_TRABALHO, MOTIVO_ROTEIRO_GUARDIAO, MOTIVO_ROTEIRO_TROPA, MOTIVO_PUSH_DEDUZIDO, MOTIVO_NIVEL_PUBLICO, ACOES_JUNTAVEIS } from './motor.js';
+// o conserto da rodada 8 (versão 4): a fila de objetivos com teto
+export { MOTIVO_FILA_CHEIA } from './motor.js';
+export { REGRAS, NAO_VIRA, LANCES, LANCES_V4, TROPAS, FAMILIAS, ITENS, VERSAO_REGRAS, VERSOES, VERSAO_NOVA, VERSAO3, VERSAO4, ABERTO_NA_V2, documento } from './regras.js';
 // a partida de demonstração (rodada 4): sete minutos, versão 3 na configuração, tocada 1 para 1
 export { partidaDeDemonstracao, ESCALA_DEMONSTRACAO } from './fonte-simulada.js';
 // as nossas ações (direção de 01/12/2026, 21h20): o contrato de cada tipo, a porta e a sessão simulada contada por elas
-export { ACOES, TIPOS_ACAO, CAMPOS_COMUNS, MOTIVOS_ACAO, CODIGO_ACAO, eAcao, validarAcao, mediana, resultadoDoJuri } from './acoes.js';
+export { ACOES, TIPOS_ACAO, CAMPOS_COMUNS, MOTIVOS_ACAO, CODIGO_ACAO, eAcao, validarAcao, mediana, resultadoDoJuri, ACOES_V4, FASES_CARTA, LADOS_CARTA, ORDEM_CARTA, FASES_DO_DONO, FASES_DEPOIS_DO_DONO, FASES_PUBLICAS_CARTA, CARTA_PUBLICA, MOTIVOS_SO_V4, papelDaAcao, eDoDono, contratoDaAcao } from './acoes.js';
 export { ACOES_REGRAS } from './regras.js';
 export { partidaDeAcoes } from './fonte-simulada.js';
 import { novaPartida, aplicar, avancar, retrato } from './motor.js';

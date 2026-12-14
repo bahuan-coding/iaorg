@@ -73,6 +73,34 @@ const V1 = Object.freeze({
     // o que a versão 4 acrescentou (rodada 5: o ruído do minuto); nas versões 1, 2 e 3 fica desligado
     MINUTO_DO_TIME: 0,          // lances por minuto no time inteiro: a presença sai no fim do minuto, junta por tipo, no espaço que sobra
     ITEM_JUNTO: false,          // o mesmo item de vários heróis no mesmo instante sai num lance só, com `n` e a lista
+    // o que a rodada 7 acrescentou à versão 4 (o voto do júri da rodada 6); nas versões 1, 2 e 3 fica desligado
+    ACAO_UMA_VEZ: false,        // a ação com `id` já visto, do mesmo tipo e fase, é recusada (como o `ref` do commit)
+    JURI_MINIMO: 0,             // o fecho do júri é conferido (um por júri; o resultado e a mediana saem das notas) e aprova só com esse número de juízes
+    MARCO_FINCA: false,         // o marco informado finca uma pedra numerada ao pé da torre; a torre só cai com aprovação, e só a que tem pedra
+    PORTA_CODIGO: false,        // `quem` e `projeto` de todo envelope com a forma de código da porta das ações
+    PUBLICA_SEM_CODIGO: false,  // na versão pública, o lance da ação vai sem código livre (só opção de lista, número e a rota)
+    PRESENCA_POR_ACAO: false,   // a ação de um herói conta como presença dele: quem age está em campo
+    PAR_JANELA: 0,              // o mesmo fato pelos dois caminhos (ms): a ação é o lance, o eco do gênero vai ao fundo
+    FRENTE_FIXA: false,         // frente e projeto são o mesmo nome: a frente que chega antes fica com a rota que o projeto terá
+    ACAO_EM_ORDEM: false,       // o plano e a carta selada andam em ordem; a carta só é enviada depois de aprovada
+    TEXTO_FIEL: false,          // a frase diz quem age pelo papel certo e o que de fato aconteceu (o Guardião, a carta)
+    // o que o conserto da rodada 7 acrescentou à versão 4 (o voto do júri da rodada 7); nas versões 1, 2 e 3 fica desligado
+    GUARDA: 0,                  // júri que refaz: as tropas de guarda param nesta fração da rota (a travessia, do lado deles); 0 desliga
+    FORCA_GUARDA: 3,            // a força da guarda quando o fecho não traz a mediana
+    VOLTA_DO_JURI: false,       // a aprovação do júri só muda o mapa se a equipe julgada voltou antes (equipe_volta da mesma equipe e frente)
+    PEDRA_SO_COM_TRABALHO: false, // a pedra só vai a rota com trabalho (onda que saiu ou ação com frente), nunca à que só tem projeto declarado
+    PUSH_SEM_PRESENCA: false,   // o push deduzido pela fonte cruza as ondas e não faz ninguém entrar, descansar nem sair
+    PAR_SO_DECLARADO: false,    // o mesmo fato: só a fonte que manda ações (config.acoes, ou uma ação já vista) segura o lance do jogo; um para um
+    SEM_ATRASO: false,          // nenhum lance sai atrás de um mais novo: o que esperou sai com a hora em que sai
+    ACAO_JUNTA: false,          // a ação que passa do espaço do minuto sai junto com as do mesmo tipo, no fim dele, com `n`
+    ROTEIRO: false,             // config.roteiro (a seção 2 do roteiro): a partida não emite o que o roteiro tira do palco
+    PUBLICA_SEM_PESSOA: false,  // na versão pública, o lance de ação sem `quem`, e o nível de cada herói fora do retrato e dos lances
+    ESTADO_FIXO: false,         // as chaves do estado nascem em novaPartida: a mesma ordem em qualquer cadência
+    VOLTA_COM_LANCE: false,     // quem descansava e volta a agir tem lance de trabalho (não volta calado)
+    // o que o conserto da rodada 8 acrescentou à versão 4 (o voto do júri da rodada 8); nas versões 1, 2 e 3 fica desligado
+    TETO_PROJETOS: 0,           // projetos com rota na partida; do seguinte em diante, o projeto não ganha rota (0: sem teto)
+    TETO_FILA: 0,               // objetivos de outro id na fila; o seguinte é recusado (0: sem teto)
+    JURIS: 0,                   // júris que a partida lembra; nenhum sai da memória, e o júri novo além disso é recusado (0: sem teto)
 });
 
 export const VERSOES = {
@@ -121,6 +149,36 @@ VERSOES[4] = Object.freeze({
   ...VERSOES[3],
   MINUTO_DO_TIME: 6,
   ITEM_JUNTO: true,
+  // rodada 7 (o voto do júri da rodada 6): a camada das ações contra repetir e forjar, uma história só, a torre do roteiro
+  ACAO_UMA_VEZ: true,
+  JURI_MINIMO: 3,
+  MARCO_FINCA: true,
+  PORTA_CODIGO: true,
+  PUBLICA_SEM_CODIGO: true,
+  PRESENCA_POR_ACAO: true,
+  PAR_JANELA: 10 * SEG,
+  FRENTE_FIXA: true,
+  ACAO_EM_ORDEM: true,
+  TEXTO_FIEL: true,
+  // as torres que caem juntas (a vitória, as aprovações seguidas): uma a cada 20 s, no máximo 3 por minuto, para o
+  // minuto caber em 6 lances com o resto do jogo (com 15 s, a semente 8 do time de agentes chegou a 7 num minuto)
+  INTERVALO_QUEDA: 20 * SEG,
+  // o conserto da rodada 7 (o voto do júri da rodada 7): a outra metade do 1.18, o roteiro da empresa, o minuto das ações
+  GUARDA: 0.53,               // a travessia do lado deles: o meio do rio (0,5) mais a folga de quem se encara
+  VOLTA_DO_JURI: true,
+  PEDRA_SO_COM_TRABALHO: true,
+  PUSH_SEM_PRESENCA: true,
+  PAR_SO_DECLARADO: true,
+  SEM_ATRASO: true,
+  ACAO_JUNTA: true,
+  ROTEIRO: true,
+  PUBLICA_SEM_PESSOA: true,
+  ESTADO_FIXO: true,
+  VOLTA_COM_LANCE: true,
+  // o conserto da rodada 8 (o voto do júri da rodada 8): a memória com teto também para códigos novos de projeto, objetivo e júri
+  TETO_PROJETOS: 64,          // como as frentes (a frente é o projeto)
+  TETO_FILA: 64,
+  JURIS: 128,                 // um mês simulado do time tem até 16; a nossa gravação, 3
 });
 /** A versão mais nova das regras (a que as provas da rodada usam); a padrão de `novaPartida` é VERSAO_REGRAS. */
 export const VERSAO_NOVA = 4;
@@ -166,6 +224,11 @@ export const LANCES = [
   // as nossas ações (direção de 01/12/2026, 21h20): um lance só, com o campo `acao` igual ao tipo do envelope
   'acao',
 ];
+/**
+ * Lances que só a versão 4 emite (rodada 7). Ficam fora de LANCES enquanto a equipe do som não tiver o som de cada
+ * um (scripts/test-som.mjs pede um som para cada lance da lista); a direção junta quando houver.
+ */
+export const LANCES_V4 = ['marco'];
 /** Lances que nascem da passagem do tempo depois de um fato (a causa é o fato que abriu a contagem). */
 export const LANCES_DE_TEMPO = ['heroi_descansa', 'heroi_sai', 'sequencia', 'pressao', 'onda_sai', 'onda_chega', 'torre_cai', 'nucleo_cai', 'partida_fim', 'onda_cruza', 'item'];
 /** Lances que nascem só do relógio da empresa: a direção manda (linha 14). */
@@ -200,11 +263,11 @@ export const REGRAS = [
     regra: 'Subagentes: o herói invoca `paralelo` aliados (1 a 12); eles se desfazem quando o turno acaba (`ocioso`) ou a estação desliga.',
     exemplo: '`agente { paralelo: 4 }` → `invocacao { n: 4 }`; `ocioso` → `invocacao { n: 0 }`', teste: 'linha 7' },
   { id: 'torre', linha: 8, item: 'AR-PART-014', trabalho: 'tarefa concluída', partida: 'a torre racha (`torre_dano`)',
-    regra: 'Tarefa concluída (com id) racha a torre deles mais de fora na rota dela; rachar nunca derruba.',
-    exemplo: 'plano de 44 tarefas: cada uma tira 0,9 × 11 ÷ 44 = 22,5% da vida, que para em 10% (dali em diante a tarefa é `heroi_trabalha { modo: tarefa }`); sem plano, 25% por tarefa; tarefa sem id não conta', teste: 'linha 8' },
+    regra: 'Tarefa com id racha a torre de fora da rota dela: a sua parte do plano (sem plano, 25%), até 10% da vida; nunca derruba.',
+    exemplo: 'objetivo de 44 tarefas e `tarefa_concluida { id: t1 }` na rota do meio → `torre_dano { torre: eles-meio-1, vida: 0,775 }`; a mesma tarefa de novo → nada', teste: 'linha 8' },
   { id: 'marco', linha: 8, item: 'AR-PART-014', trabalho: 'marco cumprido', partida: 'torres caem (`torre_cai`)',
-    regra: 'Marco informado (`objetivo`) derruba torres, uma por vez, de fora para dentro, onde uma onda nossa chegou ao cerco.',
-    exemplo: 'objetivo de 3 marcos e `objetivo { id, cumpridos: 1 }` → caem 4 torres (11 ÷ 3, arredondado), de fora para dentro em cada rota com onda no cerco, 8 s entre uma e outra (empate: a mais rachada; depois meio, cima, baixo); o Núcleo, depois de uma rota inteira; sem rota assim, a queda espera a primeira onda chegar; a tarefa nunca derruba', teste: 'linha 8' },
+    regra: 'Marco informado derruba a sua parte das 11 torres, uma a cada 8 s, de fora para dentro, onde uma onda chegou ao cerco.',
+    exemplo: 'objetivo de 3 marcos, uma onda no cerco do meio e `objetivo { id, cumpridos: 1 }` → `torre_cai` de eles-meio-1, eles-meio-2, eles-meio-3 e eles-nucleo-a, 8 s entre uma e outra', teste: 'linha 8' },
   { id: 'nucleo', linha: 9, item: 'AR-PART-015', trabalho: 'objetivo da empresa', partida: 'o Núcleo adversário',
     regra: 'O Núcleo deles cai só com `objetivo { fim: vitoria }`, depois das torres das rotas com trabalho, e a partida acaba em vitória; o nosso Núcleo nunca cai e não existe derrota.',
     exemplo: '`objetivo { id, fim: vitoria }` → `torre_cai` das que faltam nas rotas com onda no cerco (as rotas vazias ficam de pé), uma por vez, e então `nucleo_cai { lado: eles }`, `partida_fim { resultado: vitoria }`', teste: 'linha 9' },
@@ -225,6 +288,9 @@ export const REGRAS = [
     exemplo: 'fuso −180, 21:00 UTC → 18:00 da empresa → `noite`; o primeiro lance do relógio diz o estado de partida (`dia { inicio: true }`)', teste: 'linha 14' },
 
   // ---- o que faltava na tabela da direção ----
+  { id: 'queda', linha: null, item: 'AR-PART-014', trabalho: 'marco cumprido: qual torre', partida: 'a ordem da queda (`torre_cai`)',
+    regra: 'Entre as torres que podem cair, a do anel mais de fora, depois a mais rachada (empate: meio, cima, baixo); o Núcleo, só depois de uma rota inteira; sem onda no cerco, a queda espera.',
+    exemplo: 'meio-1 rachada e cima-1 inteira, as duas com onda no cerco, marco que derruba uma → `torre_cai { torre: eles-meio-1 }`; nenhuma onda em cerco nenhum → nada, até a primeira `onda_chega`', teste: 'linha 8' },
   { id: 'push', linha: null, item: 'AR-PART-021', trabalho: 'push', partida: 'a onda cruza o rio (`onda_cruza`)',
     regra: 'Sem push, a onda para na beira do rio do nosso lado; o push do herói libera as ondas dele naquela rota, e o lance sai quando cada uma passa o meio do rio.',
     exemplo: '3 commits sem push → 3 ondas esperam; `push` → 4 s depois, `onda_cruza { ondas: 3 }` com a causa no push; a onda presa no choque antes do rio só cruza depois do abate', teste: 'push' },
@@ -352,14 +418,55 @@ export const VERSAO3 = [
 ];
 
 /**
- * A versão 4 (rodada 5, o ruído do minuto): a 3 inteira, mais o minuto do time. Pedida por configuração
- * (`novaPartida({ versao: 4 })`); é versão nova porque muda o que uma gravação da 3 dá.
+ * A versão 4 (rodada 5, o ruído do minuto; rodada 7, a camada das ações e as pedras): a 3 inteira, mais o minuto
+ * do time e as linhas abaixo. Pedida por configuração (`novaPartida({ versao: 4 })`); é versão nova porque muda o
+ * que uma gravação da 3 dá. Virar a padrão é decisão da direção depois do episódio.
  */
 export const VERSAO4 = [
   { id: 'minuto-do-time', item: 'AR-PART-043', regra: 'No máximo 6 lances por minuto no time: trabalhar fora da cova, descansar, a troca de classe e a sequência que fecha saem no fim do minuto, juntados por tipo (`n`), no espaço que sobra.', teste: 'minuto do time' },
   { id: 'presenca-que-volta', item: 'AR-PART-026', regra: 'A presença que o próprio minuto desmente não sai: quem descansa e volta no mesmo minuto não tem lance de descanso, e quem vai à cova do Guardião não "trabalha na rota" no mesmo minuto.', teste: 'minuto do time' },
   { id: 'itens-juntos', item: 'AR-PART-031', regra: 'O mesmo item ganho por vários heróis no mesmo instante sai num lance só, com `n` e a lista dos heróis.', teste: 'minuto do time' },
+  // rodada 7 (o voto do júri da rodada 6 e o roteiro 1.18): a camada das ações, as pedras e o mesmo fato
+  { id: 'pedra-e-queda', item: 'AR-PART-014', regra: 'Marco informado finca uma pedra numerada (de 11) ao pé da torre seguinte, de fora para dentro, só em rota com trabalho (onda ou ação com frente) e no Núcleo; a torre cai só quando um júri passa ou o dono aprova um marco, e só a de pedra.', teste: 'v4, pedra e queda' },
+  { id: 'vitoria-v4', item: 'AR-PART-015', regra: 'A vitória informada finca as pedras que faltam nas rotas com trabalho e no Núcleo e derruba as torres com pedra, uma a cada 20 s, e o Núcleo por último; a rota sem trabalho fica de pé, mesmo com projeto declarado.', teste: 'v4, pedra só com trabalho' },
+  { id: 'pedra-que-espera', item: 'AR-PART-014', regra: 'A pedra que o marco conta e não acha torre livre numa rota com trabalho espera o trabalho: é fincada quando uma rota ganha trabalho (a onda que sai, a ação com frente), com a causa no marco, e não só no marco seguinte.', teste: 'v4, a pedra que espera o trabalho' },
+  // conserto da rodada 7 (o voto do júri da rodada 7): a outra metade do 1.18, a guarda do júri
+  { id: 'guarda', item: 'AR-PART-046', regra: 'Júri que refaz (de 3 juízes ou mais, ou só com o resultado) põe tropas de guarda na travessia da rota da frente, com força pela distância até 9,5 (meio ponto, uma tropa; até 6): a onda que não cruzou para ali, do nosso lado, e ninguém luta; com menos de 3 juízes, é só o lance; refazer com a guarda de pé é só registro.', teste: 'v4, guarda do júri' },
+  { id: 'aprovacao', item: 'AR-PART-014', regra: 'Júri que passa sobre a equipe que voltou antes (`equipe_volta` da mesma equipe e frente) desfaz a guarda da rota (o acumulado cruza) e derruba a torre de pedra dela; sem essa volta, nada muda; o Sol do dono derruba e não abre a travessia.', teste: 'v4, aprovação com a volta' },
+  { id: 'acao-uma-vez', item: 'AR-PART-038', regra: 'Ação com o mesmo `id`, do mesmo tipo e na mesma fase, entra uma vez só: a repetida é recusada na porta, antes de o relógio andar. A carta selada tem a ordem dela, por `id`: a fase que a ordem do repasse não deixa repetir é recusada.', teste: 'v4, ação repetida' },
+  { id: 'juri-conferido', item: 'AR-PART-038', regra: 'O júri é o `id` do fecho (sem ele, a equipe e a frente, e a volta dela com o baú abre um júri novo): cada juiz vota uma vez e o júri fecha uma vez, sem sair da memória (até 128 júris; o novo além disso é recusado); resultado ou mediana que as notas desmentem e aprovação com menos de 3 juízes são recusados.', teste: 'v4, júri conferido' },
+  { id: 'porta-codigo', item: 'AR-PART-038', regra: '`quem` e `projeto` de qualquer evento passam pela mesma forma de código das ações (até 32 letras, algarismos, hífen ou sublinhado); fora dela, a porta recusa.', teste: 'v4, porta geral' },
+  { id: 'publica-sem-codigo', item: 'AR-PART-032', regra: 'Na versão pública, o lance de ação não leva código livre (id, frente, equipe, bateria, métrica, de, para, conta, alvo), e o retrato das ações só conta.', teste: 'v4, pública sem código' },
+  { id: 'publica-sem-pessoa', item: 'AR-PART-032', regra: 'Na versão pública, o lance de ação não leva `quem` (o papel, `por`, fica) e a ação não mexe na presença de ninguém (nenhum lance de herói leva a causa de uma ação); o nível de cada herói fica por dentro: fora do retrato, da entrada e do lance `nivel`.', teste: 'v4, pública sem pessoa' },
+  { id: 'presenca-por-acao', item: 'AR-PART-026', regra: 'Quem age está em campo: na versão interna, a ação de um herói renova a presença dele e o faz entrar, se estava fora (o lance vem logo depois da ação).', teste: 'v4, presença por ação' },
+  { id: 'volta-com-lance', item: 'AR-PART-026', regra: 'Quem descansava, ou estava na praça, e volta a agir tem o lance de trabalho (`heroi_trabalha`, modo `acao`) logo depois da ação, mesmo com o minuto cheio: não volta calado (na versão interna).', teste: 'v4, quem volta a agir' },
+  { id: 'mesmo-fato', item: 'AR-PART-012', regra: 'O mesmo fato por dois caminhos (pedido e ordem, subagentes e convocação, push e envio, teste e bateria), do mesmo quem, a até 10 s: a ação é o lance e o do jogo sai ao fundo, depois dela e nunca antes, um para um (a ação casa com o evento mais perto dela, um só).', teste: 'v4, o mesmo fato' },
+  { id: 'espera-declarada', item: 'AR-PART-012', regra: 'Só a fonte que declara as ações (`acoes: true`, ou uma ação já vista) faz o lance do jogo esperar a ação par, até 10 s: com ela, sai ao fundo logo depois dela; sem ela, sai na frente no fim da espera; sem a declaração, nada espera.', teste: 'v4, o mesmo fato, um para um' },
+  { id: 'teto-da-espera', item: 'AR-PART-038', regra: 'A espera do mesmo fato tem teto (64 eventos e 128 lances guardados): o evento que sai da fila solta os lances dele na hora, na frente, e nada fica preso no estado.', teste: 'v4, a espera do mesmo fato tem teto' },
+  { id: 'sem-atraso', item: 'AR-PART-003', regra: 'Nenhum lance de fato sai atrás de um mais novo: o que esperou sai com a hora em que sai (logo depois da ação, ou no fim da espera), e a travessia fechada pela janela, na hora em que fecha. O efeito de quem assiste (aplauso, marca) fica fora dessa ordem: sai com a hora dele e não empurra a de ninguém.', teste: 'v4, sem atraso' },
+  { id: 'minuto-das-acoes', item: 'AR-PART-043', regra: 'A ação que chega com o minuto já cheio (6 lances) sai no fim dele, junta com as do mesmo tipo num lance só (`n`, `causas`), nunca cortada; saem na hora a primeira de cada tipo, as que decidem (ordem, reação, júri, portão, conta, carta) e a que traz outro lance consigo (o do jogo do mesmo fato, a presença de quem age, a pedra que esperava): a causa antes do que ela causa.', teste: 'v4, o minuto das ações' },
+  { id: 'vaga-sem-eco', item: 'AR-PART-003', regra: 'O fim do minuto não guarda vaga para o lance do jogo que ainda espera a ação par: ele conta no minuto em que sai; a mesma gravação dá os mesmos lances com o relógio a cada 1 s ou só nos envelopes, também com a fonte que declara as ações.', teste: 'v4, a cadência com a fonte que declara as ações' },
+  { id: 'frente-fixa', item: 'AR-PART-008', regra: 'A frente é o projeto: a ação que chega antes do projeto fixa a rota dele pela regra da linha 2 (do 4º em diante, a rota com menos projetos), e o projeto que chega depois a segue.', teste: 'v4, frente fixa' },
+  { id: 'acao-em-ordem', item: 'AR-PART-038', regra: 'Plano: passo só com o plano aberto, adiante e até o total (só a gravação que começa no meio dele o abre pelo passo com o total). Carta: fase só na ordem do repasse, nunca começando pelo dono ou depois dele; enviada só depois de aprovada pelo dono.', teste: 'v4, em ordem' },
+  { id: 'so-o-dono', item: 'AR-PART-038', regra: 'Com `dono` na configuração, ordem, reação, troca de conta, portão e as decisões do dono sobre a carta (aprovada, recusada) só valem vindas desses códigos; enviada é a observação do repasse e vale de quem a registra, sempre depois de aprovada.', teste: 'v4, só o dono' },
+  { id: 'quem-fala', item: 'AR-PART-007', regra: 'A frase diz quem agiu pelo papel: o dono, um herói ou, sem `quem`, o papel do tipo (a direção convoca e a convocadora toca o sino; na carta, a convocadora recebe e entrega, a equipe escreve, o dono aprova e envia); código desconhecido nunca vira o dono.', teste: 'v4, quem fala' },
+  { id: 'cova-vazia', item: 'AR-PART-016', regra: 'O Guardião que se recolhe sem ninguém na cova diz quantos heróis estão na arena, em vez de "sem herói na arena".', teste: 'v4, quem fala' },
+  { id: 'carta-publica', item: 'AR-PART-032', regra: 'Na versão pública, a carta é a do lote público do repasse: só as fases chega, na_equipe e enviada, uma por carta, sem ordem a conferir; o lance leva só lado e fase, e o órgão público vira "outro". Fase de dentro é recusada.', teste: 'v4, carta pública' },
+  { id: 'git-v4', item: 'AR-PART-045', regra: 'Na importação do git, o push deduzido fecha no fim do bloco de 2 h do relógio da empresa (importar mais tarde não muda o passado) e o projeto vira código (`.github` vira `github`; `minha.app`, `minha-app`).', teste: 'v4, git' },
+  // conserto da rodada 7: o fato e a hora do fato, o roteiro da empresa, a ordem do estado
+  { id: 'push-deduzido', item: 'AR-PART-026', regra: 'O push deduzido pela fonte (o fim do bloco de 2 h do git) cruza as ondas que esperavam e não faz ninguém entrar, voltar ao trabalho, trocar de rota, descansar nem sair.', teste: 'v4, push deduzido' },
+  { id: 'frases-da-torre', item: 'AR-PART-014', regra: 'A frase da torre por um fio diz que só a aprovação a derruba (`queda: aprovacao`), e a do marco da vitória, que as torres caem com ela (`vitoria`), e não que esperam a aprovação.', teste: 'v4, o sentido das frases da torre' },
+  { id: 'roteiro', item: 'AR-PART-046', regra: 'Com `roteiro: true` (o roteiro da empresa, seção 2) não saem o Guardião, a suprema, o item, a classe de jogo (nem na entrada, nem no retrato), a troca de classe nem a reunião na praça, e a tropa nasce só do júri que refaz (tarefa travada e teste que falha são trabalho); sem ela, como antes.', teste: 'v4, roteiro da empresa' },
+  { id: 'estado-fixo', item: 'AR-PART-003', regra: 'As chaves do estado nascem com a partida: o estado cru é o mesmo, byte a byte, em qualquer cadência de quem chama o relógio.', teste: 'v4, estado em ordem fixa' },
+  // conserto da rodada 8 (o voto do júri da rodada 8): a memória dos códigos novos, as juntas que dizem o fato
+  { id: 'teto-da-memoria', item: 'AR-PART-038', regra: 'A partida lembra até 64 projetos com rota e 64 objetivos na fila: o projeto seguinte não ganha rota (o evento fica na rota do herói; o do time, na do meio) e o objetivo seguinte de outro id é recusado; código novo não faz o estado crescer.', teste: 'v4, a memória dos códigos novos' },
+  { id: 'juntas-fieis', item: 'AR-PART-043', regra: 'A junta do envio soma só os commits dos envios que deram certo e diz quantos falharam (`falharam`); a da captura de fases diferentes diz quantas em cada fase (`fases`): a frase da junta diz o que aconteceu.', teste: 'v4, as frases das juntas' },
 ];
+
+/** A regra única da torre na versão 4: a torre do júri e a do marco numa linha só (o voto do júri da rodada 6). */
+export const REGRA_DA_TORRE_V4 = VERSAO4.find((r) => r.id === 'pedra-e-queda').regra;
+/** A regra única da tropa na versão 4: a guarda do júri que refaz (ROTEIRO.md, 1.18; o voto do júri da rodada 7). */
+export const REGRA_DA_TROPA_V4 = VERSAO4.find((r) => r.id === 'guarda').regra;
 
 /**
  * Histórico: o que a versão 2 (a padrão até a rodada 5) deixava aberto, e onde a versão 3 fechou. Segue valendo
@@ -403,17 +510,33 @@ export const NAO_VIRA = [
   ['qualquer evento depois do fim da partida', 'a campanha abre a próxima'],
   ['tipo de evento desconhecido', 'sem tradução boa, não vira nada (e nunca quebra)'],
   ['texto do pedido, arquivos, saídas de comando, nomes de projeto', 'nunca entram na partida'],
-  ['na versão 4: presença num minuto que já tem 6 lances, ou desfeita no mesmo minuto', 'o retrato mostra o herói; os lances de jogo nunca são cortados'],
+  ['na versão 4: presença num minuto que já tem 6 lances, ou desfeita no mesmo minuto (o trabalho de quem volta a agir não é cortado)', 'o retrato mostra o herói; os lances de jogo nunca são cortados'],
   ['ação com texto livre, campo que o tipo não tem, número que não é número, opção fora da lista ou `quem` que não é código', 'a porta recusa o envelope inteiro, antes de o relógio andar'],
   ['ação acima de 120 no minuto, ou de 40 do mesmo tipo', 'rajada absurda; abaixo disso, nenhuma ação é cortada'],
   ['`portao` com o estado que o portão já tem', 'nada mudou'],
+  ['na versão 4: ação com `id` já visto, do mesmo tipo e na mesma fase', 'a repetição não rende: a porta recusa'],
+  ['na versão 4: fecho do júri que as notas desmentem, segundo fecho do mesmo júri, voto depois do fecho do júri (com ou sem `id`; sem `id`, até a equipe voltar com o baú), juiz que vota duas vezes, aprovação com menos de 3 juízes', 'a porta recusa; com menos de 3 notas e sem resultado, o fecho sai como refaz (`abaixoDoMinimo`)'],
+  ['na versão 4: voto ou fecho de um júri novo com 128 júris na partida', 'a porta recusa: nenhum júri sai da memória, então nenhum fecho entra duas vezes'],
+  ['na versão 4: júri que refaz com menos de 3 juízes', 'sai só o lance da ação (`abaixoDoMinimo`): sem o mínimo de juízes, nenhuma guarda'],
+  ['na versão 4: júri que refaz numa rota que já tem a guarda de pé', 'entra como registro (`registro`): a guarda segue, sem tropa nova (roteiro, regra 19)'],
+  ['na versão 4: júri que passa sem a volta da equipe julgada (`equipe_volta` da mesma equipe e frente, antes do fecho)', 'sai só o lance da ação, com `semVolta`: nada muda no mapa'],
+  ['na versão 4: passo do plano sem plano aberto (o que chega depois do fecho, inclusive) e sem ser o primeiro plano da partida, para trás ou acima do total; fechar o plano sem plano aberto; carta fora da ordem do repasse, ou vista pela primeira vez numa fase do dono ou de depois dele; `enviada` sem `aprovada`', 'a porta recusa'],
+  ['na versão 4, pública: fase da carta que o lote público do repasse não tem', 'a porta recusa; o que é de dentro fica dentro'],
+  ['na versão 4: ação do dono vinda de outro código (com `dono` na configuração)', 'a porta recusa'],
+  ['na versão 4: júri que passa ou Sol do dono num marco sem torre com pedra de pé', 'sai só o lance da ação, com `semPedra`: nenhuma torre cai'],
+  ['na versão 4: ação que chega com o minuto já cheio (6 lances), sem outro lance consigo', 'sai junta com as do mesmo tipo no fim do minuto (`n`, `causas`), ou antes, logo antes do lance do jogo do mesmo fato, se o evento de trabalho chega depois dela no mesmo minuto; nunca é cortada'],
+  ['na versão 4: marco sem torre livre numa rota com trabalho (nenhuma onda saiu, nenhuma ação com frente, ou as torres delas já com pedra)', 'a pedra espera uma rota com trabalho e é fincada quando o trabalho chega, com a causa no marco; a vitória finca as do Núcleo assim mesmo'],
+  ['na versão 4: objetivo de outro id com 64 na fila', 'a fila de objetivos tem teto: ele fica de fora, com o motivo'],
+  ['na versão 4: push deduzido pela fonte de quem não está na partida', 'nada a cruzar, e ninguém entra por causa dele'],
+  ['na versão 4, pública: `nivel`', 'o nível de cada herói fica por dentro (sem comparar pessoas)'],
+  ['na versão 4, com o roteiro da empresa: incidente, auditoria e CI vermelho', 'o Guardião e a tropa que não nasce do júri que refaz ficam fora do palco; a tarefa travada, o teste que falha e a reunião são trabalho do herói'],
 ];
 
 import { ARQUETIPOS } from '../../arquetipos.js';
-import { ACOES, CAMPOS_COMUNS, MOTIVOS_ACAO } from './acoes.js';
+import { ACOES, ACOES_V4, CAMPOS_COMUNS, MOTIVOS_ACAO, MOTIVOS_SO_V4, FASES_DO_DONO, FASES_DEPOIS_DO_DONO, FASES_PUBLICAS_CARTA, CARTA_PUBLICA } from './acoes.js';
 
 /**
- * As nossas ações (direção do dono, 01/12/2026, 21h20: as mecânicas da Arena são as nossas ações, não as do jogo).
+ * As nossas ações (direção do dono, 01/12/2026, 21h20: o que se joga é o nosso trabalho; o mapa de três rotas é o palco).
  * Valem em todas as versões das regras: uma ação é fato da empresa, e não regra do jogo. O contrato de cada tipo
  * (campos, faixas, listas) está em ./acoes.js e vira a tabela do documento; estas são as regras.
  */
@@ -439,6 +562,7 @@ function descreverCampo(k, sp) {
   if (sp.t === 'c') return `\`${k}\` (código)`;
   if (sp.t === 'b') return `\`${k}\` (sim ou não)`;
   if (sp.t === 'ln') return `\`${k}\` (até ${sp.max} notas, ${faixa(sp.min, sp.maxv)})`;
+  if (sp.t === 'lo') return `\`${k}\` (lista de até ${sp.max}, de ${LISTA(sp.lista)})`;
   return `\`${k}\``;
 }
 
@@ -451,7 +575,7 @@ export function documento() {
   L.push('# A partida: as regras que transformam o trabalho em jogo', '');
   L.push(`Versão das regras: **${VERSAO_REGRAS}**, a padrão desde 01/12/2026. Toda gravação leva a versão com que foi feita e toca com ela: as gravações da versão 1 e da 2 seguem tocando como foram feitas, byte a byte. Regra de ferro: **nenhum lance sem fato de trabalho.** Sem ouro, sem loja, sem herói adversário, sem abate de herói, sem placar por pessoa e sem derrota: o nosso Núcleo nunca cai. Nenhum sorteio decide nada: os mesmos eventos dão sempre a mesma partida.`, '');
   L.push('## As nossas ações (direção do dono, 01/12/2026, 21h20)', '');
-  L.push('As mecânicas da Arena são as nossas ações, não as do jogo: o mapa de três rotas é o palco. Cada ação real da empresa entra como um envelope do tipo dela e sai como um lance `acao`, com `acao` igual ao tipo, os campos conferidos, `quem` (código opaco) e `causa` (o `seq`). Valem em todas as versões das regras. Só números, opções de lista e códigos opacos (até 32 letras, algarismos, hífen ou sublinhado; sem espaço, ponto ou arroba): texto de mensagem, de pedido ou de cliente nunca entra.', '');
+  L.push('O que se joga na Arena é o nosso trabalho: o mapa de três rotas é o palco. Cada ação real da empresa entra como um envelope do tipo dela e sai como um lance `acao`, com `acao` igual ao tipo, os campos conferidos, `quem` (código opaco) e `causa` (o `seq`). Valem em todas as versões das regras. Só números, opções de lista e códigos opacos (até 32 letras, algarismos, hífen ou sublinhado; sem espaço, ponto ou arroba): texto de mensagem, de pedido ou de cliente nunca entra.', '');
   L.push('| Regra | Item |', '|---|---|');
   for (const r of ACOES_REGRAS) L.push(`| ${esc(r.regra)} | ${r.id} |`);
   L.push('', `Todo tipo aceita também ${Object.entries(CAMPOS_COMUNS).map(([k, sp]) => descreverCampo(k, sp)).join(', ')}. O número fora da faixa é aparado a ela; o campo que não vem fica fora do lance (ou leva o padrão, onde a tabela diz).`, '');
@@ -461,17 +585,25 @@ export function documento() {
     const pad = A.padrao ? Object.entries(A.padrao).map(([k, v]) => `\`${k}\`: ${typeof v === 'boolean' ? (v ? 'sim' : 'não') : `\`${v}\``}`).join(', ') : '-';
     L.push(`| \`${tipo}\` | ${esc(A.oQue)} | ${esc(Object.entries(A.campos).map(([k, sp]) => descreverCampo(k, sp)).join('; '))} | ${esc(vem)} | ${esc(pad)} | ${esc(A.estado || 'só o lance')} |`);
   }
-  L.push('', 'Campos que o motor acrescenta ao lance: `rota` (com frente ou projeto), `primeira` (a primeira vez do tipo), `convocadaEm` ou `semConvocacao` (na volta da equipe), `mediana`, `resultado` e `calculado` (no fecho do júri sem eles), `marco` e `semTorre` (no júri aprovado). Recusas da porta das ações: ' + Object.values(MOTIVOS_ACAO).map((m) => `\`${m}\``).join(', ') + '.', '');
+  L.push('', 'Campos que o motor acrescenta ao lance: `rota` (com frente ou projeto), `primeira` (a primeira vez do tipo), `convocadaEm` ou `semConvocacao` (na volta da equipe), `mediana`, `resultado` e `calculado` (no fecho do júri sem eles), `marco` e `semTorre` (no júri aprovado). Recusas da porta das ações: ' + Object.entries(MOTIVOS_ACAO).filter(([k]) => !MOTIVOS_SO_V4.includes(k)).map(([, m]) => `\`${m}\``).join(', ') + ' (as da versão 4 estão na seção dela).', '');
   L.push('## A tabela da direção, linha a linha', '');
   L.push('| Linha | No trabalho | Na partida | A regra | Exemplo | Item |', '|---|---|---|---|---|---|');
   for (const r of REGRAS.filter((x) => x.linha)) L.push(`| ${r.linha} | ${esc(r.trabalho)} | ${esc(r.partida)} | ${esc(r.regra)} | ${esc(r.exemplo)} | ${r.item} |`);
   L.push('', '## O que faltava na tabela', '');
   L.push('| No trabalho | Na partida | A regra | Exemplo | Item |', '|---|---|---|---|---|');
   for (const r of REGRAS.filter((x) => !x.linha)) L.push(`| ${esc(r.trabalho)} | ${esc(r.partida)} | ${esc(r.regra)} | ${esc(r.exemplo)} | ${r.item} |`);
-  L.push('', `## A versão ${VERSAO_NOVA}: o minuto do time (pedida por configuração)`, '');
-  L.push('É a versão 3 inteira, mais o teto de 6 lances por minuto no time. Entrou como versão nova, e não dentro da 3, porque muda o que uma gravação da 3 dá (a partida de demonstração pede a 3 e dá os mesmos lances, nos mesmos instantes). Virar a padrão é uma linha: `VERSAO_REGRAS` em `public/arena/partida/regras.js`.', '');
+  L.push('', `## A versão ${VERSAO_NOVA}: o minuto do time, as pedras e a camada das ações (pedida por configuração)`, '');
+  L.push('É a versão 3 inteira, mais as linhas abaixo. Entrou como versão nova, e não dentro da 3, porque muda o que uma gravação da 3 dá: a partida de demonstração e as gravações feitas na 3 tocam com a 3 e dão os mesmos lances, nos mesmos instantes. Virar a padrão é uma linha (`VERSAO_REGRAS` em `public/arena/partida/regras.js`), e a decisão é da direção.', '');
+  L.push(`**A torre, numa linha:** ${REGRA_DA_TORRE_V4} No Episódio 1 nenhuma torre cai: os marcos fincam pedra.`, '');
+  L.push(`**A tropa, numa linha:** ${REGRA_DA_TROPA_V4} Só o júri que passa a desfaz; com o roteiro da empresa, é a única tropa que nasce.`, '');
   L.push('| O que muda | A regra na versão 4 | Item |', '|---|---|---|');
   for (const r of VERSAO4) L.push(`| ${r.id} | ${esc(r.regra)} | ${r.item} |`);
+  L.push('', 'Os contratos que mudam na versão 4 (os outros tipos ficam iguais):', '');
+  L.push('| Tipo | Campos | Tem de vir | O que muda no estado |', '|---|---|---|---|');
+  for (const [tipo, A] of Object.entries(ACOES_V4)) L.push(`| \`${tipo}\` | ${esc(Object.entries(A.campos).map(([k, sp]) => descreverCampo(k, sp)).join('; '))} | ${esc((A.obrigatorio || []).map((k) => `\`${k}\``).join('; ') + (tipo === 'juri' ? '; no voto, `juiz`' : ''))} | ${esc(A.estado || 'só o lance')} |`);
+  L.push('', 'A carta selada anda na ordem do repasse: de `chega` a `triada` ou `retida`; de `com_dono` a `aprovada`, `recusada` ou de volta à equipe; `enviada` só depois de `aprovada` (ou `envio_incerto`). A primeira fase vista de uma carta pode ser qualquer uma, menos as do dono e as de depois dele (' + LISTA(FASES_DEPOIS_DO_DONO) + '). Com `dono` na configuração, as decisões do dono (' + LISTA(FASES_DO_DONO) + ') só valem vindas dele; `enviada` é a observação do repasse, que viu sair o que o dono selou. Na versão pública, a carta é a do lote público: só as fases ' + LISTA(FASES_PUBLICAS_CARTA) + ', uma por carta, e o lance leva só os campos ' + LISTA(CARTA_PUBLICA) + ' (o órgão público vira `outro`).', '');
+  L.push('Recusas da porta que só a versão 4 tem: ' + MOTIVOS_SO_V4.map((k) => `\`${MOTIVOS_ACAO[k]}\``).join(', ') + '. Todas antes de o relógio andar: a recusa não gasta `seq` nem muda o estado.', '');
+  L.push('Na versão 4 o lance ganha: `por` (quem agiu, pelo papel: `dono`, `heroi`, `time` ou o papel do tipo), `fundo` (o lance do jogo de um fato que a ação já conta), `substitui` e `passo` (plano), `juizes`, `abaixoDoMinimo` e `registro` (fecho do júri), `guarda` (a força da guarda que o fecho que refaz põe), `abre` (o fecho que passa desfaz a guarda), `semVolta` (o fecho que passa sem a volta da equipe julgada), `torre` ou `semPedra` (júri que passa, Sol do dono num marco), `naArena` (o Guardião que se recolhe com a cova vazia), `junto`, `n` e `causas` (as ações do mesmo tipo que saíram juntas no fim do minuto; a que esperou sozinha sai com `junto`, sem `n` e `causas`), `falharam` (a junta do envio com envios que falharam) e `fases` (a junta da captura de fases diferentes), `queda: aprovacao` (a torre por um fio) e `vitoria` (o marco da vitória). A guarda do júri sai como `adversarias_surgem` e `adversarias_abatidas` com `motivo: juri`, `guarda: true` (e `por: juri` quando se desfaz); no retrato, ela fica nas `adversarias` da rota, com `guarda: true`. Lance novo: `marco` (`torres`, `pedras`, `de`, `cumpridos`, `marcos`, `primeira`). Na versão pública, o lance de ação perde os códigos livres e o `quem`; a entrada e o retrato perdem o nível.');
   L.push('', '## O que a versão 3 mudou em relação à 2', '');
   L.push('| O que muda | A regra na versão 3 | Item |', '|---|---|---|');
   for (const r of VERSAO3) L.push(`| ${r.id} | ${esc(r.regra)} | ${r.item} |`);
@@ -479,7 +611,7 @@ export function documento() {
   L.push('A versão 2 foi a padrão até 01/12/2026; a 3 fechou estes caminhos. Quem toca uma gravação da versão 2 toca com eles, como ela foi feita. "Só a fonte autenticada entra" é de outra camada (o servidor e a vitrine): o motor confere a forma do envelope, não quem o mandou.', '');
   L.push('| Aberto na versão 2 | Como a versão 3 fecha | Linha da versão 3 |', '|---|---|---|');
   for (const [a, f, id] of ABERTO_NA_V2) L.push(`| ${esc(a)} | ${esc(f)} | ${id} |`);
-  L.push('', 'Envelopes recusados em todas as versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Da versão 3 em diante: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`. Na versão 4: `presença: sai no fim do minuto`.');
+  L.push('', 'Envelopes recusados em todas as versões (a porta): `quem inválido`, `projeto inválido`, `seq inválido`, `seq salta demais`, `em inválido`, `em salta demais à frente do relógio`, `heróis demais na partida`. Da versão 3 em diante: `teto de lances por minuto`, `tarefa sem id não conta`, `commit já visto (mesmo ref)`, `objetivo sem id`, `o marco espera uma onda chegar ao cerco`. Na versão 4: `presença: sai no fim do minuto`, `mesmo fato: a ação par decide` (com a fonte que declara as ações, o lance do jogo espera até 10 s pela ação do mesmo fato: sai ao fundo, logo depois dela, se ela vem; na frente, no fim da espera, se não vem), `ação: sai junta no fim do minuto`, `marco contado: a pedra espera uma rota com trabalho`, `push deduzido de quem não está na partida`, `nível: fica por dentro na versão pública`, `objetivo novo: a fila de objetivos está cheia` e, com o roteiro da empresa, `roteiro da empresa: o Guardião fica fora do palco` e `roteiro da empresa: a tropa nasce só da Volta à Forja`.');
   L.push('', '## As sete tropas e as famílias de habilidade', '');
   L.push('| Tipo do commit | Tropa |', '|---|---|');
   for (const [k, v] of Object.entries(TROPAS)) L.push(`| \`${k}\` | ${v} |`);
@@ -498,6 +630,6 @@ export function documento() {
   for (const [e, p] of NAO_VIRA) L.push(`| ${esc(e)} | ${esc(p)} |`);
   L.push('', '## Os lances', '');
   L.push('Todo lance traz `tipo`, `em` (hora do servidor, em ms) e `causa`: o `seq` do evento de trabalho que o gerou. Os lances de tempo (' + LANCES_DE_TEMPO.map((t) => `\`${t}\``).join(', ') + ') levam a causa do fato que abriu a contagem. Só `dia` e `noite` têm causa `relogio`. Na versão 4, o lance que junta vários heróis leva `heroi` (o primeiro), `herois` (todos), `n` e `causas`.', '');
-  L.push(LANCES.map((t) => `\`${t}\``).join(', ') + '.');
+  L.push(LANCES.map((t) => `\`${t}\``).join(', ') + '. Só na versão 4: ' + LANCES_V4.map((t) => `\`${t}\``).join(', ') + '.');
   return L.join('\n') + '\n';
 }
