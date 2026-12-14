@@ -8,7 +8,7 @@ A interface de quem assiste, na língua do gênero: a barra do topo com o relóg
 
 ## O que o dono vê quando a fase fecha
 
-A tela que ele conhece de quase 12 mil horas: relógio e placar em cima, minimapa no canto, registro passando, e o painel de um herói quando clica nele, com habilidades, itens, nível e histórico. Arrasta a linha do tempo e revê a queda de uma torre. Abre no celular e funciona com o dedo. Liga o modo telão e a tela se dirige sozinha.
+A tela que ele conhece bem do gênero: relógio e placar em cima, minimapa no canto, registro passando, e o painel de um herói quando clica nele, com habilidades, itens, nível e histórico. Arrasta a linha do tempo e revê a queda de uma torre. Abre no celular e funciona com o dedo. Liga o modo telão e a tela se dirige sozinha.
 
 ## Estado em 01/12/2026
 

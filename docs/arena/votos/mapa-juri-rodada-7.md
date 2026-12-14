@@ -107,7 +107,7 @@ O júri é um agente: só teve foto, medida, dois quadros da mesma câmera e lei
 | A noite numa tela de verdade | Se a mata da esquerda e a moldura fecham em preto no brilho do celular e do monitor dele | 47% dos pixels abaixo de 0,08 no mapa inteiro à noite (`r7-3-f7`, `juri7-e1`) |
 | O reticulado laranja da noite | Se cintila quando a câmera anda | `juri7-x3` e `juri7-x2` (foto parada) |
 | A virada das 18h | Ver ao vivo, pelo relógio, se o mapa clareia de novo às 18h00 | luminâncias 0,241, 0,274 e 0,223 em `juri7-t1`, `t2`, `t3` |
-| O lado adversário para quem tem 12 mil horas | Se a mata deles lê como floresta morta ou como pedra, e se dá para achar as trilhas | `r7-3-f12`, `juri7-a7`; a opinião do júri é que lê como pedra |
+| O lado adversário para um veterano do gênero | Se a mata deles lê como floresta morta ou como pedra, e se dá para achar as trilhas | `r7-3-f12`, `juri7-a7`; a opinião do júri é que lê como pedra |
 | Celular de verdade | Quadros por segundo e toque no minimapa de 148 px num aparelho fraco | 60 quadros/s em 390×844 emulado na placa integrada do notebook (`juri7-q5`); nenhum celular foi medido |
 | O mapa fora do 16:9 | Se o enquadramento em tablet e em monitor ultralargo incomoda | `juri7-d2` e `juri7-d1`: o mapa ocupa pouco mais da metade da largura |
 

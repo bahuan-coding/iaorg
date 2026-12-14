@@ -25,7 +25,7 @@ Como na rodada 3: funções públicas e campos dos lances só ganham acréscimo;
 ## Conferência
 
 - `node --check` em cada arquivo; `node scripts/test-partida.mjs` e `node scripts/test-rpg.mjs` passam inteiros.
-- O perfil de demonstração lido em texto do começo ao fim, como o jogador veterano: é a partida que você mostraria a quem joga o gênero há 12 mil horas?
+- O perfil de demonstração lido em texto do começo ao fim, como o jogador veterano: é a partida que você mostraria a quem conhece o gênero a fundo?
 - Os roteiros do júri rodados de novo. Provas em `/hd/home/obra/iaorg-apoio/partida/r4/`.
 
 ## Resposta final

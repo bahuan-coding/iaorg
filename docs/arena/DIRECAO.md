@@ -56,12 +56,22 @@ O único mapa aprovado foi a **Arena das Três Rotas**. O pedido: um nível de d
 ## Decisões
 
 1. **O jogo é um mapa só, a Arena, na tela inteira.** Sem plataforma, sem mesas. As pessoas e os agentes vivem no mapa.
-2. **A língua é a do gênero de arena de três rotas**, que o dono do produto joga há quase 12 mil horas. Quem joga entende sem explicação: o mapa em diagonal, as rotas, o rio, as torres, a selva, a barra do topo com o relógio, o minimapa, o registro de eventos, o painel do herói, a câmera de espectador. O acabamento é julgado por esse olho.
+2. **A língua é a do gênero de arena de três rotas**, que o dono do produto conhece a fundo. Quem joga entende sem explicação: o mapa em diagonal, as rotas, o rio, as torres, a selva, a barra do topo com o relógio, o minimapa, o registro de eventos, o painel do herói, a câmera de espectador. O acabamento é julgado por esse olho.
 3. **Tudo o que se move aconteceu no trabalho.** Nenhum combate inventado.
 4. **Tudo original.** As convenções do gênero são livres. Nomes, heróis, itens, criaturas, o desenho exato de um mapa e a arte de qualquer jogo existente são proibidos.
 5. **Nota mínima de 9,5**, votada pela equipe de cada head. Abaixo disso, refaz.
 6. **Nada vai a público antes de o dono ver e aprovar.** O portão do site (`mundos/portao.json`) fica fechado.
 7. **Sem pressa.** Uma equipe por vez, com rodadas de fotos e crítica.
+8. **Faixa do total do minuto (14/12/2026):** até 12 lances por minuto, contando as nossas ações e o fundo, é a faixa medida para a gravação de verdade e para os meses simulados. A demonstração com ações fica fora por regra escrita: ela mostra o gênero inteiro em poucos minutos (pior minuto 31). Não é teto no código (as ações que decidem nunca esperam); a medida se repete na gravação de verdade a cada rodada do júri.
+
+## A partida na versão 4: pedidos abertos (14/12/2026)
+
+A versão padrão segue a 3. A 4 (as nossas ações) não passou no júri: 8,5 na rodada 8, e o conserto feito depois dela ainda não foi julgado.
+
+- **Aos dados (quem emite as ações):** o fecho do júri com as `notas` (ou os votos antes, com `juiz`) e com `id`; a `equipe_volta` da equipe julgada antes do fecho, com a mesma equipe e frente; o plano com `abre`, ou com `id` por plano.
+- **À gravação de verdade, quando tocar na 4:** `dono`, `acoes: true` e `roteiro: true` na configuração.
+- **Antes de a partida ir ao público:** o eco ao fundo ainda leva o herói, e pela regra do mesmo fato se liga à ação anônima ao lado. Falta decidir o que a vitrine mostra (júri de privacidade).
+- **Ao elenco:** a guarda chega como `adversarias_surgem` e sai como `adversarias_abatidas` com `guarda: true`; a tropa que nasce fica 8 s na tela antes de qualquer mudança (regra 26): isso é da tela.
 
 ## O mapa
 

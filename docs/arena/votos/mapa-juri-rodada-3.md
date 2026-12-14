@@ -99,7 +99,7 @@ Em ordem de ganho. Há 13 notas de critério abaixo de 9 (critério 2: três; 4:
 |---|---|---|
 | Câmera (critério 10) | arrastar, aproximar e a pinça com o dedo num celular de verdade: se são suaves e sem tranco | o código de `public/arena/camera.js` limita o alvo; `juri3-11` e `juri3-12` provam o clique no minimapa |
 | Celular em pé | o losango num aparelho de verdade, na mão, e se o minimapa reto confunde | `r3-final-9`, `r3-final-13`, `juri3-6` (emulação 390×844) |
-| Leitura do veterano | a leitura final do dono, com as quase 12 mil horas | este voto de agente |
+| Leitura do veterano | a leitura final do dono, veterano do gênero | este voto de agente |
 | Vida em movimento | pássaros, vaga-lumes, vento e fumaça em movimento | nenhuma foto parada mostra pássaros ou vaga-lumes; precisa de quadros de gravação |
 
 ## Para o roadmap

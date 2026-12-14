@@ -14,7 +14,7 @@ Repositório `/games/dev/GitHub/iaorg`, ramo `feat/mundos-e-estacao-ao-vivo`. **
 
 ## O que o dono tem que ver
 
-Abrir `/arena.html` e assistir, sem tocar em nada, a uma partida simulada inteira, que ele entende sem explicação porque fala a língua do gênero que ele joga há 12 mil horas. Tudo o que se mexe nasce de um lance da partida (`public/arena/partida/`), tocada pela fonte simulada (`diaComprimido()`), com a marca "SIMULAÇÃO" na tela.
+Abrir `/arena.html` e assistir, sem tocar em nada, a uma partida simulada inteira, que ele entende sem explicação porque fala a língua do gênero que ele conhece a fundo. Tudo o que se mexe nasce de um lance da partida (`public/arena/partida/`), tocada pela fonte simulada (`diaComprimido()`), com a marca "SIMULAÇÃO" na tela.
 
 Em ordem. **Grave cedo: a cada número pronto, a página abre sem erro.**
 
